@@ -47,6 +47,8 @@ public final class RunLauncher {
         rules.get(GameRules.DO_MOB_SPAWNING).set(false, null);
         rules.get(GameRules.DO_WEATHER_CYCLE).set(false, null);
         rules.get(GameRules.ANNOUNCE_ADVANCEMENTS).set(false, null);
+        // The town's ivy is placed to hang above head height, and has to stay there.
+        rules.get(GameRules.DO_VINES_SPREAD).set(false, null);
         rules.get(GameRules.SPAWN_RADIUS).set(0, null);
 
         LevelInfo info = new LevelInfo("Kokuhaku", GameMode.ADVENTURE, false,

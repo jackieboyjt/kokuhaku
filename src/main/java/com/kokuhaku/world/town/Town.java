@@ -144,6 +144,7 @@ public final class Town {
         diary();
         registers();
         levelCrossings();
+        if (world != null) Greenery.grow(world);
     }
 
     /**
