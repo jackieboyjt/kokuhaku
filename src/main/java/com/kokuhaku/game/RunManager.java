@@ -3600,8 +3600,8 @@ public final class RunManager {
 
     /** Developer testing only: the "vista" stage flies you round the land outside the town, a view every ten seconds. */
     private static final double[][] VISTAS = {
-            {-560, 24, 205, -100, 0}, {-560, 26, 205, 80, 2}, {-600, 60, 180, 180, 8}, {-860, 46, -60, 100, 2},
-            {-640, 40, -360, 200, 25}, {-300, 34, 300, 160, 4}, {-420, 46, -60, -80, -2}, {-1000, 90, -100, 90, 4}};
+            {-560, 24, 205, -100, 0}, {520, 110, 300, 180, 40}, {-260, 100, -240, 180, 50}, {-1310, 125, -460, 180, 45},
+            {-980, 110, -130, 180, 40}, {100, 100, -90, 180, 50}, {-420, 46, -60, -80, -2}, {-1000, 90, -100, 90, 4}};
 
     /** Developer testing only: makes all the land round the town, a column of chunks a tick, then saves. */
     private static void devPregen(ServerPlayerEntity p, int cx, int cz0) {
