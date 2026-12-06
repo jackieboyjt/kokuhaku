@@ -195,7 +195,11 @@ public final class ChinetsuTerrain extends ChunkGenerator {
         if (top > 125) surface = patch > 0.3 ? GRAVEL : patch < -0.3 ? COARSE : GRASS;
         else if (top > 58 && patch > 0.45) surface = PODZOL;
         else if (patch < -0.55) surface = COARSE;
-        else if (slope == 3) surface = patch > 0 ? Blocks.ANDESITE.getDefaultState() : COARSE;
+        else if (slope == 3) {
+            // Too steep for a depth of soil: turf straight on the rock, so the rock shows in every step, and bare in places.
+            if (patch > -0.25) set(chunk, lx, top, lz, GRASS);
+            return;
+        }
         else if (top < 45 && patch > 0.6) surface = MOSS;
         else surface = GRASS;
         // Soil's thin on a slope: what shows on the side of a rise is the rock under it.
@@ -224,7 +228,7 @@ public final class ChinetsuTerrain extends ChunkGenerator {
             for (int n = 0; n < 34; n++) {
                 int x = pos.getStartX() + random.nextInt(16), z = pos.getStartZ() + random.nextInt(16);
                 int y = world.getTopY(Heightmap.Type.WORLD_SURFACE_WG, x, z);
-                if (y < 62 && soil(world, x, y - 1, z)) bambooStalk(world, random, x, y, z);
+                if (y < 62 && land.seaward(x, z) < -0.15 && soil(world, x, y - 1, z)) bambooStalk(world, random, x, y, z);
             }
         }
 

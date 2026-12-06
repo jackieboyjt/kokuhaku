@@ -111,8 +111,9 @@ public final class LandShape {
         if (coast > 0.03 && coast < 0.45 && cliffy > 0.2) {
             // Stacks: rock left standing when the cliff went back.
             // Broad and flat-topped, sheer-sided, a few of them, with grass on top where the gulls don't get it.
-            double s = fbm(stacks, x / 46.0, z / 46.0, 3);
-            if (s > 0.48) h = Math.max(h, SEA + 5 + smooth(0.48, 0.53, s) * (7 + 14 * cliffy + 2 * fine));
+            // They rise off the sea floor, so the small ones are rocks awash and only the hearts of the big ones stand tall.
+            double s = fbm(stacks, x / 60.0, z / 60.0, 3);
+            if (s > 0.3) h = Math.max(h, h + (SEA + 6 + 9 * cliffy + fine - h) * smooth(0.3, 0.42, s));
         }
         double ski = skiClear(x, z);
         if (ski > 0) h = MathHelper.lerp(ski, h, GRADE + 0.4 * fine);
