@@ -207,12 +207,14 @@ public class SettingsScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        context.fill(0, 0, width, height, 0xC8000000);
-        context.getMatrices().push();
-        context.getMatrices().translate(width / 2f, 12, 0);
-        context.getMatrices().scale(2f, 2f, 1f);
-        context.drawCenteredTextWithShadow(textRenderer, title, 0, 0, 0xFFE8E2E4);
-        context.getMatrices().pop();
+        Ui.backdrop(context, this);
+        Ui.heading(context, textRenderer, title, width / 2, 12, 2f, 1f);
+        // The rows sit on a panel, under the tabs.
+        int lowest = TOP + ROW;
+        for (var child : children()) {
+            if (child instanceof MenuButton b && b.getY() >= TOP - 4 && b.getY() < height - 30) lowest = Math.max(lowest, b.getY() + b.getHeight());
+        }
+        Ui.panel(context, left() - 12, TOP - 10, left() + WIDE + 12, Math.min(height - 32, lowest + 10), 0.85f);
         if (!note.isEmpty()) context.drawCenteredTextWithShadow(textRenderer, Text.literal(note), width / 2, height - 40, 0xFFE0283C);
         super.render(context, mouseX, mouseY, delta);
     }

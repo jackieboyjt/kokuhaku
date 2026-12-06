@@ -150,14 +150,12 @@ public class HowToPlayScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        context.fill(0, 0, width, height, 0xC8000000);
-
-        context.getMatrices().push();
-        context.getMatrices().translate(width / 2f, 12, 0);
-        context.getMatrices().scale(2f, 2f, 1f);
-        context.drawCenteredTextWithShadow(textRenderer, title, 0, 0, 0xFFE8E2E4);
-        context.getMatrices().pop();
+        Ui.backdrop(context, this);
+        Ui.heading(context, textRenderer, title, width / 2, 12, 2f, 1f);
         context.drawCenteredTextWithShadow(textRenderer, Text.literal((page + 1) + " / " + pageCount()), width / 2, height - 38, 0xFF6C6C74);
+        // A dot for each page, the one you're on lit red.
+        int dots = pageCount(), dotX = width / 2 - dots * 3;
+        for (int i = 0; i < dots; i++) context.fill(dotX + i * 6, height - 27, dotX + i * 6 + 3, height - 26, i == page ? Ui.ACCENT : 0x50FFFFFF);
 
         if (page < pages().length) {
             renderPage(context, pages()[page]);
@@ -171,6 +169,7 @@ public class HowToPlayScreen extends Screen {
     private void renderPage(DrawContext context, Page p) {
         int wide = Math.min(420, width - 40), x = (width - wide) / 2, y = 58;
         context.drawTextWithShadow(textRenderer, KokuhakuClient.menuText(p.heading()), x, y, 0xFFE0283C);
+        Ui.trailLine(context, x, x + wide * 0.6f, y + 10, 0x80E0283C);
         y += 14;
         int rowH = Math.min(46, (height - 44 - y) / p.cards().length);
         // Space the cards by how tall they really are, so long ones don't run into the next.
@@ -213,7 +212,8 @@ public class HowToPlayScreen extends Screen {
         int x = (width - w) / 2;
         int y = 58;
         for (Difficulty d : Difficulty.values()) {
-            context.fill(x, y, x + w, y + rowH - 4, 0xAA141016);
+            Ui.shadow(context, x, y, x + w, y + rowH - 4, 0.8f);
+            context.fillGradient(x, y, x + w, y + rowH - 4, 0xC0181216, 0xC00A0709);
             int accent = switch (d) {
                 case EASY -> 0xFF4A8A5A;
                 case MEDIUM -> 0xFFB08A3A;

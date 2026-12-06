@@ -48,7 +48,7 @@ public class TimetableScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        context.fill(0, 0, width, height, 0xD0000000);
+        Ui.backdrop(context, this);
         int colW = Math.min(100, (width - 90) / 5);
         int left = (width - (60 + colW * 5)) / 2;
         int top = 46;
