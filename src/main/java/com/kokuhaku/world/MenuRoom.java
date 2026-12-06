@@ -44,6 +44,26 @@ public final class MenuRoom {
     private MenuRoom() {
     }
 
+    /** Anywhere above this is up at her room's height. On its own that's no test: there are mountains taller than it. */
+    public static final int ABOVE = 90;
+    /** How far round the room and its hall still counts as being in them. */
+    private static final int AROUND = 8;
+
+    /**
+     * Whether somewhere is in her room, or the hall to it: up at its height and over its floor. Height alone used to be
+     * the test, which put anyone up a mountain in her room too: no clock, no bag, no hunger, and her in the wrong pose.
+     */
+    public static boolean holds(double x, double y, double z) {
+        return y > ABOVE && x >= HALL_FAR - AROUND && x <= MAX_X + 1 + AROUND && z >= MIN_Z - AROUND && z <= MAX_Z + 1 + AROUND;
+    }
+
+    public static boolean holds(net.minecraft.entity.Entity e) {
+        return holds(e.getX(), e.getY(), e.getZ());
+    }
+
+    /** The ground round the room that has to stay as it is: the room, its hall, and room to spare. In blocks. */
+    public static final int CLEAR_WEST = HALL_FAR - 64, CLEAR_EAST = MAX_X + 64, CLEAR_NORTH = MIN_Z - 64, CLEAR_SOUTH = MAX_Z + 64;
+
     /** How many times she heaves on the way down the hall. */
     public static final int HEAVES = 12;
     private static final double SURGE = 0.9;

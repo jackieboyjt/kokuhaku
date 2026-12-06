@@ -509,7 +509,7 @@ final class Mannerisms {
         breathe(m, s, 1f);
         m.head.yaw += s.lead * TURN_LEAD;
         // In the snow, standing about out under the sky, the cold gets into them.
-        boolean outInSnow = com.kokuhaku.game.Schedule.isSnowDay(ClientRun.day) && e.getY() <= 90 && e.getWorld().isSkyVisible(e.getBlockPos().up(2));
+        boolean outInSnow = com.kokuhaku.game.Schedule.isSnowDay(ClientRun.day) && !com.kokuhaku.world.MenuRoom.holds(e) && e.getWorld().isSkyVisible(e.getBlockPos().up(2));
         s.cold = toward(s.cold, outInSnow ? 1f : 0f, COLD_RATE, seconds);
         if (s.cold > 0.01f) cold(m, e, clock, age, s.cold * still * (1f - s.chat), s.cold * walk);
         watching(m, e, clock, sitting);

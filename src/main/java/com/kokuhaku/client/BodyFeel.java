@@ -79,7 +79,7 @@ public final class BodyFeel {
             if (slow != null && (slow.getDuration() > 200 || need >= LOW)) wantLimp = 1f;
             wantWeak = MathHelper.clamp((LOW - need) / (float) (LOW - EMPTY), 0f, 1f);
             // Out under the sky on a snow day. Running keeps you warm, standing about doesn't.
-            if (p.getY() < 90 && com.kokuhaku.game.Schedule.isSnowDay(ClientRun.day) && client.world.isSkyVisible(p.getBlockPos().up())) {
+            if (!com.kokuhaku.world.MenuRoom.holds(p) && com.kokuhaku.game.Schedule.isSnowDay(ClientRun.day) && client.world.isSkyVisible(p.getBlockPos().up())) {
                 wantCold = p.isSprinting() ? 0.4f : 1f;
             }
         }

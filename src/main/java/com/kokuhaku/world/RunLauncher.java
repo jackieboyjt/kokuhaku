@@ -1,6 +1,5 @@
 package com.kokuhaku.world;
 
-import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.resource.DataConfiguration;
@@ -11,7 +10,6 @@ import net.minecraft.world.gen.GeneratorOptions;
 import net.minecraft.world.gen.WorldPresets;
 import net.minecraft.world.gen.chunk.FlatChunkGenerator;
 import net.minecraft.world.gen.chunk.FlatChunkGeneratorConfig;
-import net.minecraft.world.gen.chunk.FlatChunkGeneratorLayer;
 import net.minecraft.world.level.LevelInfo;
 
 import java.io.IOException;
@@ -21,7 +19,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Comparator;
-import java.util.List;
 import java.util.Random;
 import java.util.stream.Stream;
 
@@ -58,12 +55,9 @@ public final class RunLauncher {
 
         client.createIntegratedServerLoader().createAndStart(dir, info, options, registries -> {
             DimensionOptionsRegistryHolder flat = registries.get(RegistryKeys.WORLD_PRESET).entryOf(WorldPresets.FLAT).value().createDimensionsRegistryHolder();
-            // Beyond the map, the ground continues at the map's level (grass at y=20).
+            // Beyond the map, the country round the town: level with it where they meet, and climbing away from it.
             FlatChunkGeneratorConfig base = ((FlatChunkGenerator) flat.getChunkGenerator()).getConfig();
-            FlatChunkGeneratorConfig ground = base.with(List.of(new FlatChunkGeneratorLayer(1, Blocks.BEDROCK),
-                    new FlatChunkGeneratorLayer(83, Blocks.DIRT), new FlatChunkGeneratorLayer(1, Blocks.GRASS_BLOCK)),
-                    base.getStructureOverrides(), base.getBiome());
-            return flat.with(registries, new FlatChunkGenerator(ground));
+            return flat.with(registries, new com.kokuhaku.world.terrain.ChinetsuTerrain(new net.minecraft.world.biome.source.FixedBiomeSource(base.getBiome()), com.kokuhaku.world.terrain.ChinetsuTerrain.SEED));
         });
     }
 
@@ -82,6 +76,8 @@ public final class RunLauncher {
                     for (Path f : files.filter(p -> p.getFileName().toString().endsWith(".mca")).toList()) Files.copy(f, regionDir.resolve(f.getFileName().toString()), StandardCopyOption.REPLACE_EXISTING);
                 }
             }
+            // The map's empty border goes, so the land round the town can grow into it.
+            com.kokuhaku.world.terrain.TownMask.stripAndMask(regionDir);
         } catch (IOException e) {
             throw new UncheckedIOException("Could not copy the map", e);
         }

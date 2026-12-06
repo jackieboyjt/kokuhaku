@@ -43,7 +43,7 @@ public final class MenuScene {
 
     /** In the menu the only student around is the girl. */
     public static boolean isMenuGirl(StudentEntity entity) {
-        return active && entity.getWorld().isClient && entity.getY() > 90;
+        return active && entity.getWorld().isClient && com.kokuhaku.world.MenuRoom.holds(entity);
     }
 
     public static StudentEntity girl(MinecraftClient client) {

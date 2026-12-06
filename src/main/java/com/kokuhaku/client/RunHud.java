@@ -111,7 +111,7 @@ public final class RunHud {
         int h = context.getScaledWindowHeight();
 
         // In her room there's no clock and nothing to carry.
-        boolean free = client.player.getY() < 90;
+        boolean free = !com.kokuhaku.world.MenuRoom.holds(client.player);
         renderDread(context, w, h);
         renderTemper(context, tr, w, h);
         renderArrow(context, tr, client, w, h);

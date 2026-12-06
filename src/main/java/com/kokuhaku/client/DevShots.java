@@ -24,6 +24,8 @@ public final class DevShots {
             if (bagTicks == 40) bag.devSuspects();
             else take();
         }
+        // Nothing in front of the view, for looking at the land.
+        if ("vista".equals(System.getenv("KOKUHAKU_STAGE"))) client.options.hudHidden = true;
         if ("swim".equals(System.getenv("KOKUHAKU_STAGE")) && client.player != null) client.options.jumpKey.setPressed(client.player.isTouchingWater());
         if (System.getenv("KOKUHAKU_CAR") != null && ClientRun.active && ++uiTicks > 240 && uiTicks % 30 == 0) {
             take();

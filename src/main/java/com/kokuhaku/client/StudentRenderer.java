@@ -75,7 +75,7 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
         if (MenuScene.isMenuGirl(entity)) return MenuScene.cycle().girl();
         // In a party you never get a proper look at her, so nobody caught has anything to tell.
         // Only the bat counts: a teacher's chalk doesn't make her anyone.
-        if (ClientRun.party > 1 && (entity.getY() > 90 || entity.getMainHandStack().isOf(ModItems.BAT))) {
+        if (ClientRun.party > 1 && (com.kokuhaku.world.MenuRoom.holds(entity) || entity.getMainHandStack().isOf(ModItems.BAT))) {
             return (int) (System.currentTimeMillis() / 90 % StudentSkins.GIRL_COUNT);
         }
         return entity.getSkin();
@@ -137,7 +137,7 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
     /** Just over their actual head, sat down or not, and not filling the screen from across a table. */
     @Override
     protected void renderLabelIfPresent(StudentEntity entity, net.minecraft.text.Text text, MatrixStack matrices, VertexConsumerProvider consumers, int light) {
-        float seated = entity.getY() <= 90 && entity.getPeek() == 0 ? Mannerisms.sat(entity) : 0f;
+        float seated = !com.kokuhaku.world.MenuRoom.holds(entity) && entity.getPeek() == 0 ? Mannerisms.sat(entity) : 0f;
         matrices.push();
         matrices.translate(0, LABEL_AT - SEATED_LOW * seated - entity.getNameLabelHeight() * LABEL_SIZE, 0);
         matrices.scale(LABEL_SIZE, LABEL_SIZE, LABEL_SIZE);
@@ -333,7 +333,7 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
 
         boolean sitting = entity.isSittingDown();
         model.child = false;
-        boolean inTown = entity.getY() <= 90 && entity.getPeek() == 0;
+        boolean inTown = !com.kokuhaku.world.MenuRoom.holds(entity) && entity.getPeek() == 0;
         Vec3d exactly = entity.getLerpedPos(tickDelta);
         if (inTown) Mannerisms.frame(entity, exactly);
         float seated = inTown ? Mannerisms.sat(entity) : sitting ? 1f : 0f;
@@ -356,10 +356,10 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
             model.head.yaw = MathHelper.sin(age * 0.45f) * 0.16f;
         }
         if (pose != Pose.NONE) plead(age);
-        boolean humanNow = pose == Pose.NONE && !MenuScene.isMenuGirl(entity) && entity.getY() <= 90 && entity.getPeek() == 0
+        boolean humanNow = pose == Pose.NONE && !MenuScene.isMenuGirl(entity) && !com.kokuhaku.world.MenuRoom.holds(entity) && entity.getPeek() == 0
                 && (entity.getMainHandStack().isEmpty() || entity.getMainHandStack().isOf(ModItems.CHALK));
         if (humanNow) Mannerisms.apply(model, entity, age, limbPos, limbSpeed, sitting);
-        boolean umbrella = humanNow && !sitting && entity.getMainHandStack().isEmpty() && (entity.getWorld().isRaining() || Schedule.isSnowDay(ClientRun.day) && entity.getY() <= 90) && entity.getWorld().isSkyVisible(entity.getBlockPos().up(2));
+        boolean umbrella = humanNow && !sitting && entity.getMainHandStack().isEmpty() && (entity.getWorld().isRaining() || Schedule.isSnowDay(ClientRun.day) && !com.kokuhaku.world.MenuRoom.holds(entity)) && entity.getWorld().isSkyVisible(entity.getBlockPos().up(2));
         if (umbrella) {
             model.rightArm.pitch = -1.2f;
             model.rightArm.yaw = -0.25f;
@@ -369,7 +369,7 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
         model.hat.copyTransform(model.head);
         ItemStack held = entity.getMainHandStack();
         // In the room at the end, the last scene drives her head and the bat.
-        boolean endRoom = entity.getY() > 90 && !MenuScene.isActive() && who < StudentEntity.DRAGGED;
+        boolean endRoom = com.kokuhaku.world.MenuRoom.holds(entity) && !MenuScene.isActive() && who < StudentEntity.DRAGGED;
         float swing = endRoom ? JumpscareScreen.batSwing : -1f;
         boolean batInHand = pose == Pose.BAT || pose == Pose.BAT_WALKING || pose == Pose.THROWING && batSwing < RELEASE;
         if (batInHand) held = new ItemStack(ModItems.BAT);

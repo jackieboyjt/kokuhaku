@@ -43,6 +43,7 @@ public class Kokuhaku implements ModInitializer {
         ModBlocks.init();
         ModItems.init();
         ModSounds.init();
+        net.minecraft.registry.Registry.register(net.minecraft.registry.Registries.CHUNK_GENERATOR, new net.minecraft.util.Identifier(MOD_ID, "chinetsu"), com.kokuhaku.world.terrain.ChinetsuTerrain.CODEC);
         FabricDefaultAttributeRegistry.register(STUDENT, StudentEntity.createStudentAttributes());
 
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {

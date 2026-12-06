@@ -659,7 +659,7 @@ public final class RunManager {
     }
 
     private static List<? extends StudentEntity> students(MinecraftServer server) {
-        return server.getOverworld().getEntitiesByType(Kokuhaku.STUDENT, e -> e.getY() < 90 && !e.isAiDisabled() && !Townsfolk.isOne(e) && e.getPeek() == 0); // not the ones who are only there for a scene, or just passing
+        return server.getOverworld().getEntitiesByType(Kokuhaku.STUDENT, e -> !com.kokuhaku.world.MenuRoom.holds(e) && !e.isAiDisabled() && !Townsfolk.isOne(e) && e.getPeek() == 0); // not the ones who are only there for a scene, or just passing
     }
 
     private static int slot(RunState s, ServerPlayerEntity p) {
@@ -2816,7 +2816,7 @@ public final class RunManager {
         ServerWorld world = p.getServerWorld();
         // While the others are still out there you can't know who she was, in case you're called back.
         boolean masked = stillOutThere(s, p);
-        for (StudentEntity e : world.getEntitiesByType(Kokuhaku.STUDENT, e -> e.getY() > 90 && e.getPeek() < StudentEntity.DRAGGED)) {
+        for (StudentEntity e : world.getEntitiesByType(Kokuhaku.STUDENT, e -> com.kokuhaku.world.MenuRoom.holds(e) && e.getPeek() < StudentEntity.DRAGGED)) {
             e.setSkin(s.freeYandere());
             e.setPeek(masked ? StudentEntity.SILHOUETTE : 0);
             e.refreshPositionAndAngles(MenuRoom.SEAT_X, MenuRoom.GIRL_Y, MenuRoom.GIRL_Z, 0f, 0f);
@@ -2873,7 +2873,7 @@ public final class RunManager {
     /** The others are mid-scene: wait for it to finish, then wake up. If their morning already woke you, that's it. */
     private static void wakeWhenFree(ServerPlayerEntity p, RunState s) {
         // Still up in her room means nobody's woken you yet.
-        if (gone.contains(p.getUuid()) || p.isRemoved() || p.getY() <= 90 || s.status != RunState.Status.PLAYING) return;
+        if (gone.contains(p.getUuid()) || p.isRemoved() || !com.kokuhaku.world.MenuRoom.holds(p) || s.status != RunState.Status.PLAYING) return;
         if (!transitioning) wakeUp(p, s, false);
         else later(20, () -> wakeWhenFree(p, s));
     }
@@ -3596,6 +3596,35 @@ public final class RunManager {
     private static int devTalkDays() {
         String days = System.getenv("KOKUHAKU_TALKDAYS");
         return days == null ? 2 : Integer.parseInt(days);
+    }
+
+    /** Developer testing only: the "vista" stage flies you round the land outside the town, a view every ten seconds. */
+    private static final double[][] VISTAS = {
+            {-560, 24, 205, -100, 0}, {-560, 26, 205, 80, 2}, {-600, 60, 180, 180, 8}, {-860, 46, -60, 100, 2},
+            {-640, 40, -360, 200, 25}, {-300, 34, 300, 160, 4}, {-420, 46, -60, -80, -2}, {-1000, 90, -100, 90, 4}};
+
+    /** Developer testing only: makes all the land round the town, a column of chunks a tick, then saves. */
+    private static void devPregen(ServerPlayerEntity p, int cx, int cz0) {
+        int x1 = Integer.parseInt(System.getenv().getOrDefault("KOKUHAKU_PREGEN_X1", "36")), z1 = Integer.parseInt(System.getenv().getOrDefault("KOKUHAKU_PREGEN_Z1", "32"));
+        if (cx > x1) {
+            p.server.saveAll(true, true, true);
+            Kokuhaku.LOG.info("PREGEN done");
+            return;
+        }
+        for (int cz = cz0; cz <= z1; cz++) p.getServerWorld().getChunk(cx, cz);
+        if (cx % 10 == 0) Kokuhaku.LOG.info("PREGEN column {}", cx);
+        later(1, () -> devPregen(p, cx + 1, cz0));
+    }
+
+    private static void devVista(ServerPlayerEntity p, int n) {
+        if (n >= VISTAS.length || p.isRemoved()) return;
+        double[] v = VISTAS[n];
+        p.getAbilities().allowFlying = true;
+        p.getAbilities().flying = true;
+        p.sendAbilitiesUpdate();
+        p.teleport(p.getServerWorld(), v[0], v[1], v[2], (float) v[3], (float) v[4]);
+        Kokuhaku.LOG.info("VISTA {} at {} {} {}", n, v[0], v[1], v[2]);
+        later(500, () -> devVista(p, n + 1));
     }
 
     /** Developer testing only: the "anim" stage. The first four stand where they're put; the rest walk up and down past you. */
@@ -4353,6 +4382,8 @@ public final class RunManager {
                 s.guessesLeft = 1;
                 loseGuess(p, s);
             });
+            case "vista" -> later(60, () -> devVista(p, 0));
+            case "pregen" -> later(60, () -> devPregen(p, -84, -44));
             case "anim" -> later(60, () -> {
                 // Out on the street with everyone in front of you, to watch them move.
                 double x = Double.parseDouble(System.getenv().getOrDefault("KOKUHAKU_ANIM_X", "-653.5"));
