@@ -1,0 +1,4 @@
+{
+  "parent": "kokuhaku:block/chochin_red",
+  "textures": {"particle": "kokuhaku:block/chochin_white", "paper": "kokuhaku:block/chochin_white", "cap": "kokuhaku:block/chochin_cap"}
+}

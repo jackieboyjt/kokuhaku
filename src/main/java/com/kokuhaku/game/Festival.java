@@ -6,12 +6,6 @@ import com.kokuhaku.entity.StudentEntity;
 import com.kokuhaku.game.Mystery.Clue;
 import com.kokuhaku.game.Roster.Student;
 import com.kokuhaku.world.town.Town;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.WallSignBlock;
-import net.minecraft.block.entity.SignBlockEntity;
-import net.minecraft.block.entity.SignText;
 import net.minecraft.entity.projectile.FireworkRocketEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -20,10 +14,7 @@ import net.minecraft.nbt.NbtList;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.state.property.Properties;
-import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 
 import java.util.ArrayList;
@@ -45,12 +36,13 @@ public final class Festival {
     public static final int DAY = 6;
     static final int INVITE_TEXT = Schedule.EVENING + 60, LAST_TRAIN = 12 * 60;
     public static final int OPENS = 9 * 60, CLOSES = 20 * 60 + 30;
-    private static final int FIREWORKS = 19 * 60, ROCKETS = 45, ROCKET_EVERY = 11, REACH = 90, SAFE_NIGHTS = 3;
-    private static final int STALL_SPACING = 8, SEARCH = 30, MOST_CHOICES = 3, ROW_NORTH = 14, QUIET_TICKS = 110;
+    static final int FIREWORKS = 19 * 60;
+    /** The show: a rocket every so often, then the finale all at once. */
+    private static final int ROCKETS = 70, ROCKET_EVERY = 10, FINALE = 14, REACH = 90, SAFE_NIGHTS = 3;
+    private static final int MOST_CHOICES = 3, QUIET_TICKS = 110;
     private static final int TAKOYAKI = 300, FORTUNE = 200, PHOTO = 100;
     private static final String STRUGGLE = "Torn off in the struggle: ";
-    private static final String[] NAMES = {"Takoyaki", "Fortunes", "Haunted House", "Photo Booth"};
-    private static final int[] COLOURS = {0xE0283C, 0xF4C430, 0x4FA8E8, 0xFFFFFF, 0xF080B0, 0x70E070};
+    private static final int[] COLOURS = {0xE0283C, 0xF4C430, 0x4FA8E8, 0xFFFFFF, 0xF080B0, 0x70E070, 0xFF8C1A, 0xB070F0};
     private static final Random RANDOM = new Random();
     // What the unknown number sends after the fireworks. The first is never sent: drawing it only after
     // someone else would clear her. Both branches draw from index 1 onwards.
@@ -60,7 +52,6 @@ public final class Festival {
             "I was watching the whole time."};
 
     private static final Map<BlockPos, Integer> stalls = new HashMap<>();
-    private static final List<BlockPos> placed = new ArrayList<>();
     private static final Set<Integer> done = new HashSet<>();
     private static boolean chose = false;
 
@@ -69,9 +60,14 @@ public final class Festival {
 
     static void clear() {
         stalls.clear();
-        placed.clear();
         done.clear();
         chose = false;
+        FestivalGrounds.clear();
+        FestivalNight.clear();
+    }
+
+    private static String name(int kind) {
+        return FestivalGrounds.KINDS.get(kind).name();
     }
 
     public static boolean on(RunState s) {
@@ -83,78 +79,22 @@ public final class Festival {
         return s.day <= s.festivalSafeUntil;
     }
 
-    private static void put(ServerWorld world, BlockPos at, BlockState state) {
-        world.setBlockState(at, state, Block.NOTIFY_LISTENERS | Block.FORCE_STATE);
-        placed.add(at.toImmutable());
-    }
-
-    private static boolean clear(ServerWorld world, Town town, Set<BlockPos> walked, BlockPos corner) {
-        for (int dx = 0; dx <= 2; dx++) {
-            for (int dz = 0; dz <= 3; dz++) {
-                BlockPos at = corner.add(dx, 0, dz);
-                if (walked.contains(at) || !world.getBlockState(at.down()).isSolidBlock(world, at.down())) return false;
-                for (int dy = 0; dy < 4; dy++) if (!world.isAir(at.up(dy))) return false;
-            }
-        }
-        return true;
-    }
-
-    /** Puts the stalls out on the field, on open ground away from where people walk. */
+    /** Puts the matsuri out on the field: stalls, lanterns, the shrine path and the drum tower. */
     static void setUp(ServerWorld world, Town town) {
         BlockPos middle = town.graph.pos(town.place("field"));
-        Set<BlockPos> walked = new HashSet<>();
-        for (int n = 0; n < town.graph.size(); n++) walked.add(town.graph.pos(n));
-        List<BlockPos> sites = new ArrayList<>();
-        for (int dx = -SEARCH; dx <= SEARCH; dx += 2) {
-            for (int dz = -SEARCH; dz <= SEARCH; dz += 2) {
-                BlockPos at = middle.add(dx, 0, dz);
-                if (clear(world, town, walked, at)) sites.add(at);
-            }
-        }
-        // In a row across the north end of the field, facing the middle.
-        BlockPos row = middle.north(ROW_NORTH);
-        sites.sort(Comparator.comparingDouble(b -> Math.abs(b.getZ() - row.getZ()) * 4.0 + Math.abs(b.getX() - row.getX())));
-        List<BlockPos> chosen = new ArrayList<>();
-        for (BlockPos site : sites) {
-            if (chosen.size() == NAMES.length) break;
-            if (chosen.stream().allMatch(c -> c.getManhattanDistance(site) >= STALL_SPACING)) chosen.add(site);
-        }
-        for (int i = 0; i < chosen.size(); i++) stall(world, chosen.get(i), i);
-        Kokuhaku.LOG.info("Festival: {} stalls at {} from {} open sites", chosen.size(), chosen.stream().map(BlockPos::toShortString).toList(), sites.size());
-    }
-
-    private static void stall(ServerWorld world, BlockPos c, int kind) {
-        BlockState post = Blocks.DARK_OAK_FENCE.getDefaultState();
-        for (int dy = 0; dy <= 2; dy++) {
-            put(world, c.add(0, dy, 0), post);
-            put(world, c.add(2, dy, 0), post);
-        }
-        for (int dx = 0; dx <= 2; dx++) {
-            BlockPos counter = c.add(dx, 0, 2);
-            put(world, counter, Blocks.SPRUCE_PLANKS.getDefaultState());
-            stalls.put(counter.toImmutable(), kind);
-            for (int dz = 0; dz <= 2; dz++) put(world, c.add(dx, 3, dz), (dx + dz) % 2 == 0 ? Blocks.RED_WOOL.getDefaultState() : Blocks.WHITE_WOOL.getDefaultState());
-        }
-        put(world, c.add(0, 1, 2), post);
-        put(world, c.add(2, 1, 2), post);
-        put(world, c.add(0, 2, 2), post);
-        put(world, c.add(2, 2, 2), post);
-        put(world, c.add(1, 2, 1), Blocks.LANTERN.getDefaultState().with(Properties.HANGING, true));
-        BlockPos sign = c.add(1, 0, 3);
-        put(world, sign, Blocks.OAK_WALL_SIGN.getDefaultState().with(WallSignBlock.FACING, Direction.SOUTH));
-        stalls.put(sign.toImmutable(), kind);
-        if (world.getBlockEntity(sign) instanceof SignBlockEntity board) {
-            board.setText(new SignText().withMessage(1, Text.literal(NAMES[kind])), true);
-            board.setWaxed(true);
-            board.markDirty();
-        }
+        stalls.clear();
+        FestivalGrounds.build(world, town, middle, stalls);
     }
 
     /** Packed away by morning, as if none of it happened. */
     static void packUp(ServerWorld world) {
-        for (BlockPos at : placed) world.setBlockState(at, Blocks.AIR.getDefaultState(), Block.NOTIFY_LISTENERS | Block.FORCE_STATE);
-        placed.clear();
+        FestivalGrounds.takeDown(world);
         stalls.clear();
+    }
+
+    /** Each tick, while it's up: the dancing, the drum, and the people. */
+    static void tick(MinecraftServer server, RunState s, Town town) {
+        if (on(s)) FestivalNight.tick(server, s, town);
     }
 
     static boolean use(ServerPlayerEntity p, RunState s, BlockPos pos) {
@@ -169,7 +109,7 @@ public final class Festival {
             return true;
         }
         switch (kind) {
-            case 0 -> Talk.say(p, NAMES[0], "\"Hot takoyaki! ¥" + TAKOYAKI + " a box. Good for sharing, if you've got someone to share with.\"",
+            case FestivalGrounds.TAKOYAKI -> Talk.say(p, name(0), "\"Hot takoyaki! ¥" + TAKOYAKI + " a box. Good for sharing, if you've got someone to share with.\"",
                     Talk.option("Buy a box, ¥" + TAKOYAKI + ".", q -> {
                         if (!pay(q, s, TAKOYAKI)) return;
                         s.gifts++;
@@ -177,9 +117,25 @@ public final class Festival {
                         RunManager.tell(q, "", "You've got something to give away. Talk to a girl.");
                     }),
                     Talk.leave("Not right now."));
-            case 1 -> fortune(p, s);
-            case 2 -> haunted(p, s);
-            default -> photo(p, s);
+            case FestivalGrounds.FORTUNES -> fortune(p, s);
+            case FestivalGrounds.HAUNTED -> haunted(p, s);
+            case FestivalGrounds.PHOTO -> photo(p, s);
+            case FestivalGrounds.YAKISOBA -> snack(p, s, kind, 500, 520, 0, "\"Yakisoba! Extra sauce, extra ginger.\"",
+                    "Out of a paper tray, standing up. There's a bit of red ginger you keep for last.");
+            case FestivalGrounds.KAKIGORI -> snack(p, s, kind, 300, 60, 280, "\"Strawberry, melon or blue Hawaii. Nobody knows what blue tastes of.\"",
+                    "You eat it too fast and your head aches. Your tongue's gone blue.");
+            case FestivalGrounds.CANDY_APPLES -> snack(p, s, kind, 200, 160, 20, "Red glass apples on sticks, shining under the lanterns.",
+                    "The sugar cracks like a window. It's sour underneath.");
+            case FestivalGrounds.GOLDFISH -> game(p, s, kind, "A paper scoop, a bowl, and a pool full of goldfish going round and round.",
+                    "The paper tears on the first one. The man gives you a fish in a bag anyway. When you look again the bag's empty and dry.");
+            case FestivalGrounds.RING_TOSS -> game(p, s, kind, "Three rings. The prizes are on steps at the back, just too far away.",
+                    "Two miss. The third drops round a little doll's neck and stays there. You don't remember the doll being on the steps.");
+            case FestivalGrounds.SHOOTING -> game(p, s, kind, "A cork gun and five corks. Knock a prize off the shelf and it's yours.",
+                    "You knock nothing off. The prize you were aiming at falls over on its own after you've put the gun down.");
+            case FestivalGrounds.MASKS -> game(p, s, kind, "Plastic faces on a board: heroes, cats, a white fox with red eyes.",
+                    "You buy the fox. \"Funny,\" says the woman. \"A girl bought the other one an hour ago. Said you'd want the pair.\"");
+            default -> game(p, s, kind, "Little silk charms on a cloth: safe travel, exams, health, and love.",
+                    "You pick one for exams. The girl at the stall swaps it for a love charm without asking, and smiles.");
         }
         return true;
     }
@@ -193,8 +149,49 @@ public final class Festival {
         return stalls.entrySet().stream().filter(e -> e.getValue() == kind).map(Map.Entry::getKey).findFirst().orElse(null);
     }
 
+    /** Developer testing only (KOKUHAKU_STAGE=matsuri): festival evening, a walk round with photographs, then the fireworks. */
+    static void devTour(ServerPlayerEntity p, RunState s, Town town) {
+        s.day = DAY;
+        s.minute = Integer.parseInt(System.getenv().getOrDefault("KOKUHAKU_FEST_MINUTE", String.valueOf(18 * 60 + 30)));
+        RunManager.sendState(p, s);
+        ServerWorld world = p.getServerWorld();
+        world.setTimeOfDay(Schedule.worldTime(s.day, s.minute));
+        setUp(world, town);
+        FestivalNight.minute(p.server, s, town);
+        // Whatever woke you is over: you're already out.
+        RunManager.later(2, () -> Talk.choose(p, 0));
+        double[][] views = {
+                {-502.0, 22, -56.0, 180, 4}, {-500.0, 34, -52.0, 180, 30}, {-504.5, 22, -73.5, 125, 8},
+                {-502.0, 22, -76.0, -125, 6}, {-502.0, 22, -86.0, 180, -2}, {-509.5, 23, -49.5, -135, 6},
+                {-488.5, 34, -28.5, 135, 26}, {-504.5, 22, -66.5, -60, 4}};
+        int end = DevViews.tour(p, 20, views);
+        RunManager.later(end, () -> {
+            p.teleport(world, -504.5, 22, -59.5, -90f, -32f);
+            devShow(world, town);
+            Kokuhaku.LOG.info("Festival tour: {} festival folk about", FestivalNight.count(p));
+        });
+        for (int i = 1; i <= 4; i++) RunManager.later(end + 60 + i * 90, () -> DevViews.shot(p));
+    }
+
     static void devWatch(ServerPlayerEntity p, RunState s, int girl) {
         watch(p, s, girl);
+    }
+
+    /** Something to eat or drink from a stall. */
+    private static void snack(ServerPlayerEntity p, RunState s, int kind, int price, int food, int water, String pitch, String eaten) {
+        Talk.say(p, name(kind), pitch, Talk.option("Buy one, ¥" + price + ".", q -> {
+            if (!pay(q, s, price)) return;
+            Body.eat(q, s, food, water);
+            RunManager.tell(q, "", eaten);
+        }), Talk.leave("Not right now."));
+    }
+
+    /** One go at a stall game. Nobody really wins these. */
+    private static void game(ServerPlayerEntity p, RunState s, int kind, String pitch, String after) {
+        int price = Integer.parseInt(FestivalGrounds.KINDS.get(kind).price().substring(1));
+        Talk.say(p, name(kind), pitch, Talk.option("Have a go, ¥" + price + ".", q -> {
+            if (pay(q, s, price)) Talk.say(q, name(kind), after, Talk.leave("..."));
+        }), Talk.leave("Not right now."));
     }
 
     private static boolean pay(ServerPlayerEntity p, RunState s, int price) {
@@ -210,10 +207,10 @@ public final class Festival {
 
     private static void fortune(ServerPlayerEntity p, RunState s) {
         if (!done.add(1)) {
-            Talk.say(p, NAMES[1], "\"One to a customer. The spirits don't repeat themselves.\"", Talk.leave("Okay."));
+            Talk.say(p, name(1), "\"One to a customer. The spirits don't repeat themselves.\"", Talk.leave("Okay."));
             return;
         }
-        Talk.say(p, NAMES[1], "A first-year in a paper hat holds out a box of folded slips. \"¥" + FORTUNE + ". They're scarily good this year. I don't write them.\"",
+        Talk.say(p, name(1), "A first-year in a paper hat holds out a box of folded slips. \"¥" + FORTUNE + ". They're scarily good this year. I don't write them.\"",
                 Talk.option("Take one, ¥" + FORTUNE + ".", q -> {
                     if (!pay(q, s, FORTUNE)) {
                         done.remove(1);
@@ -234,7 +231,7 @@ public final class Festival {
             RunManager.tell(p, "", "You're not going back in there.");
             return;
         }
-        Talk.say(p, NAMES[2], "Class 2-B built it out of desks and black curtains. Sheets, red paint, someone with a torch. It's for little kids, really.",
+        Talk.say(p, name(2), "Class 2-B built it out of desks and black curtains. Sheets, red paint, someone with a torch. It's for little kids, really.",
                 Talk.option("Go in.", q -> {
                     Shadow.saw(s, "She took the place of the girl in the haunted house, and held your wrist in the dark.");
                     RunManager.sendBlack(q, RunManager.homeFor(q, s), 90, "A cold hand takes your wrist in the dark.\nIt isn't part of the show.");
@@ -251,7 +248,7 @@ public final class Festival {
             RunManager.tell(p, "", "You don't want another one.");
             return;
         }
-        Talk.say(p, NAMES[3], "\"¥" + PHOTO + " for a strip of four. Stand on the cross. Don't blink.\"",
+        Talk.say(p, name(3), "\"¥" + PHOTO + " for a strip of four. Stand on the cross. Don't blink.\"",
                 Talk.option("Pay ¥" + PHOTO + ".", q -> {
                     if (!pay(q, s, PHOTO)) {
                         done.remove(3);
@@ -268,31 +265,58 @@ public final class Festival {
                 Talk.option("Maybe later.", q -> done.remove(3)));
     }
 
-    private static ItemStack rocket() {
+    /** One shell: mostly the big round chrysanthemums, some stars and bursts, fading to another colour as they fall. */
+    private static ItemStack rocket(boolean big) {
         ItemStack stack = new ItemStack(Items.FIREWORK_ROCKET);
         NbtCompound fireworks = stack.getOrCreateSubNbt("Fireworks");
-        fireworks.putByte("Flight", (byte) 2);
-        NbtCompound burst = new NbtCompound();
-        burst.putByte("Type", (byte) RANDOM.nextInt(3));
-        burst.putIntArray("Colors", new int[]{COLOURS[RANDOM.nextInt(COLOURS.length)], COLOURS[RANDOM.nextInt(COLOURS.length)]});
-        burst.putByte("Trail", (byte) 1);
+        fireworks.putByte("Flight", (byte) (big ? 3 : 2));
         NbtList bursts = new NbtList();
-        bursts.add(burst);
+        int[] types = {1, 1, 1, 0, 2, 4};
+        for (int i = 0; i < (big ? 2 : 1); i++) {
+            NbtCompound burst = new NbtCompound();
+            burst.putByte("Type", (byte) types[RANDOM.nextInt(types.length)]);
+            int colour = COLOURS[RANDOM.nextInt(COLOURS.length)];
+            burst.putIntArray("Colors", new int[]{colour, colour, COLOURS[RANDOM.nextInt(COLOURS.length)]});
+            burst.putIntArray("FadeColors", new int[]{COLOURS[RANDOM.nextInt(COLOURS.length)]});
+            burst.putByte("Trail", (byte) 1);
+            burst.putByte("Flicker", (byte) (RANDOM.nextInt(3) == 0 ? 1 : 0));
+            bursts.add(burst);
+        }
         fireworks.put("Explosions", bursts);
         return stack;
     }
 
-    private static void launch(ServerWorld world, Town town) {
+    /** Off the bank east of the field, where the train comes in, out over everyone's heads. */
+    private static void launch(ServerWorld world, Town town, boolean big) {
         BlockPos middle = town.graph.pos(town.place("field"));
-        double x = middle.getX() + 22 + RANDOM.nextInt(16), z = middle.getZ() - 20 + RANDOM.nextInt(40);
-        world.spawnEntity(new FireworkRocketEntity(world, x, middle.getY() + 1, z, rocket()));
+        int x = middle.getX() + 22 + RANDOM.nextInt(16), z = middle.getZ() - 24 + RANDOM.nextInt(48);
+        int y = world.getTopY(net.minecraft.world.Heightmap.Type.MOTION_BLOCKING, x, z);
+        world.spawnEntity(new FireworkRocketEntity(world, x + 0.5, Math.max(middle.getY(), y) + 1, z + 0.5, rocket(big)));
+    }
+
+    /** Developer testing only: the show, without any of the rest. */
+    static void devShow(ServerWorld world, Town town) {
+        show(world, town);
+    }
+
+    private static void show(ServerWorld world, Town town) {
+        for (int i = 0; i < ROCKETS; i++) {
+            // In twos now and then, the way a real show breathes.
+            boolean pair = i % 7 == 3;
+            RunManager.later(i * ROCKET_EVERY, () -> {
+                launch(world, town, false);
+                if (pair) launch(world, town, true);
+            });
+        }
+        for (int i = 0; i < FINALE; i++) RunManager.later(ROCKETS * ROCKET_EVERY + i * 3, () -> launch(world, town, true));
     }
 
     /** Checked each game minute. */
     static void minute(MinecraftServer server, RunState s, List<ServerPlayerEntity> living, Town town) {
+        if (on(s)) FestivalNight.minute(server, s, town);
         if (!on(s) || s.minute != FIREWORKS || chose) return;
         chose = true;
-        for (int i = 0; i < ROCKETS; i++) RunManager.later(i * ROCKET_EVERY, () -> launch(server.getOverworld(), town));
+        show(server.getOverworld(), town);
         Kokuhaku.LOG.info("Fireworks");
         BlockPos middle = town.graph.pos(town.place("field"));
         boolean anyFar = false, anyNear = false;

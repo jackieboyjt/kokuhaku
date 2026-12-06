@@ -104,6 +104,15 @@ public final class Cutscene {
     private static boolean masked = false;
     /** Sent as the text of a walk nobody can skip: down the slope, or to the lunch counter. */
     public static final String NO_SKIP = "noskip";
+    /** Sent as the text of a walk that isn't one: down the mountain on skis, or up it on the chairlift. Nobody skips these either. */
+    public static final String SKI = "ski", LIFT = "lift";
+    private static String glide = "";
+    /** How much the way ahead bends, in degrees over a few blocks: the skis carve, and throw snow off the outside. */
+    private static float bend = 0f;
+    private static long lastWind = 0;
+    /** Your eyes over the run's line, which already rides a little above the snow; sat on the chair, under the cable. */
+    private static final double SKI_EYE = 0.25, LIFT_EYE = -1.15;
+    private static final float LEAN = 0.55f, MOST_LEAN = 8f, LIFT_PITCH = 16f;
     private static boolean skippable = true;
     private static final float STRIDE_BOB = 0.05f, STRIDE_ROLL = 0.35f, STRIDE_SWAY = 0.018f;
     /** Which time this is, and whose hand. */
@@ -147,7 +156,8 @@ public final class Cutscene {
         bedFoot = foot;
         lightsOut = LIGHTS_OUT.equals(news);
         masked = t == Type.DRAG && MASKED.equals(news);
-        skippable = !NO_SKIP.equals(news);
+        glide = SKI.equals(news) || LIFT.equals(news) ? news : "";
+        skippable = !NO_SKIP.equals(news) && glide.isEmpty();
         text = lightsOut || masked || !skippable ? "" : news;
         if (client.player != null) {
             startEye = client.player.getCameraPosVec(1f);
@@ -453,7 +463,8 @@ public final class Cutscene {
             lastStep = System.currentTimeMillis();
             sound(SoundEvents.ENTITY_WARDEN_HEARTBEAT, 1f, 0.9f);
         }
-        if (type == Type.WALK && heldSince == 0 && System.currentTimeMillis() - lastStep > 430 && blackness() < 0.5f) {
+        if (type == Type.WALK && !glide.isEmpty() && blackness() < 0.5f) glideTick();
+        if (type == Type.WALK && glide.isEmpty() && heldSince == 0 && System.currentTimeMillis() - lastStep > 430 && blackness() < 0.5f) {
             lastStep = System.currentTimeMillis();
             sound(SoundEvents.BLOCK_STONE_STEP, 1f, 0.12f);
         }
@@ -638,8 +649,67 @@ public final class Cutscene {
         return new Vec3d(at.x, y / (to - from + 1), at.z);
     }
 
+    /** Skiing or on the chairlift: no steps, the speed building and easing off, leaning into the turns. */
+    private static double[] glideCamera() {
+        boolean ski = SKI.equals(glide);
+        double q = ski ? PathWalker.glide(progress()) : progress();
+        Vec3d at = walker.at(q);
+        float wanted = yawOf(walker.heading(q));
+        double ahead = Math.min(1, q + 4 / Math.max(4, walker.length()));
+        bend = MathHelper.wrapDegrees(yawOf(walker.heading(ahead)) - wanted);
+        float pitch = ski ? 7f + (float) Math.toDegrees(Math.atan(Math.max(0, walker.drop(q)))) * 0.6f : LIFT_PITCH;
+        long now = System.currentTimeMillis();
+        float turn = 1f - (float) Math.exp(-(now - lastFrame) / (ski ? 150.0 : 400.0));
+        lastFrame = now;
+        walkYaw += MathHelper.wrapDegrees(wanted - walkYaw) * turn;
+        walkPitch += (pitch - walkPitch) * turn;
+        // On skis you lean into a turn; on the chair you swing a little in the wind.
+        float lean = ski ? MathHelper.clamp(bend * LEAN, -MOST_LEAN, MOST_LEAN) : (float) Math.sin(now / 1100.0) * 1.5f;
+        roll += (lean * bobbing() - roll) * turn;
+        double chatter = ski ? Math.sin(now / 37.0) * 0.012 * bobbing() : 0;
+        return new double[]{at.x, at.y + (ski ? SKI_EYE : LIFT_EYE) + chatter, at.z, walkYaw, walkPitch};
+    }
+
+    /** The noise of it, and on skis the snow thrown up off the edges, more of it the harder you turn. */
+    private static void glideTick() {
+        MinecraftClient client = MinecraftClient.getInstance();
+        long now = System.currentTimeMillis();
+        boolean ski = SKI.equals(glide);
+        if (!ski) {
+            if (now - lastStep > 2600) {
+                lastStep = now;
+                sound(SoundEvents.BLOCK_CHAIN_STEP, 0.55f, 0.5f);
+            }
+            return;
+        }
+        if (now - lastWind > 3800) {
+            lastWind = now;
+            sound(SoundEvents.ITEM_ELYTRA_FLYING, 1.1f, 0.18f);
+        }
+        float hard = Math.min(1f, Math.abs(bend) / 30f);
+        if (now - lastStep > 380 - hard * 200) {
+            lastStep = now;
+            sound(SoundEvents.BLOCK_POWDER_SNOW_STEP, 0.8f + hard * 0.5f, 0.35f + hard * 0.5f);
+        }
+        if (client.world == null || walker == null) return;
+        double q = PathWalker.glide(progress());
+        Vec3d at = walker.at(q), heading = walker.heading(q), right = new Vec3d(-heading.z, 0, heading.x);
+        // Off the outside of the turn: away from the way you're leaning.
+        Vec3d out = right.multiply(bend > 0 ? -1 : 1);
+        Vec3d feet = at.add(heading.multiply(2.4)).add(0, -1.5, 0);
+        int count = 1 + (int) (hard * 5);
+        net.minecraft.particle.ParticleEffect snow = new net.minecraft.particle.BlockStateParticleEffect(net.minecraft.particle.ParticleTypes.BLOCK, net.minecraft.block.Blocks.SNOW_BLOCK.getDefaultState());
+        for (int i = 0; i < count; i++) {
+            double spread = (client.world.random.nextDouble() - 0.5) * 0.6;
+            Vec3d from = feet.add(out.multiply(0.4 + client.world.random.nextDouble() * 0.3)).add(heading.multiply(spread));
+            Vec3d v = out.multiply(0.12 + hard * 0.2).add(0, 0.06 + client.world.random.nextDouble() * 0.08, 0);
+            client.world.addParticle(i % 3 != 0 ? net.minecraft.particle.ParticleTypes.SNOWFLAKE : snow, from.x, from.y, from.z, v.x, v.y, v.z);
+        }
+    }
+
     /** Steady along the route, looking where you're going, and round at whoever's speaking. */
     private static double[] walkCamera() {
+        if (!glide.isEmpty()) return glideCamera();
         float p = progress();
         Vec3d at = walker.at(p);
         float wanted = yawOf(walker.heading(p));

@@ -31,6 +31,15 @@ public final class PathWalker {
         return out;
     }
 
+    /**
+     * How far down a ski run you are, for how far through it the clock is: slow off the top, flat out in the
+     * middle, easing up into the finish. The same on the server and the client, so you go down together.
+     */
+    public static double glide(double progress) {
+        double t = Math.max(0, Math.min(1, progress));
+        return t - 0.42 * Math.sin(2 * Math.PI * t) / (2 * Math.PI);
+    }
+
     public double length() {
         return along[along.length - 1];
     }

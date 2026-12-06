@@ -68,7 +68,8 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
 
     @Override
     public Identifier getTexture(StudentEntity entity) {
-        return StudentSkins.texture(skinOf(entity));
+        int skin = skinOf(entity);
+        return Yukata.dress(skin, StudentSkins.texture(skin));
     }
 
     private int skinOf(StudentEntity entity) {
@@ -549,7 +550,7 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
 
         boolean youItself = (dragged || tiedUp) && MinecraftClient.getInstance().player != null;
         // A shape is the same shape whoever it is: one girl's outline for all of them.
-        Identifier skinTexture = shape ? StudentSkins.texture(0) : StudentSkins.texture(skin);
+        Identifier skinTexture = shape ? StudentSkins.texture(0) : Yukata.dress(skin, StudentSkins.texture(skin));
         VertexConsumer vc = consumers.getBuffer(RenderLayer.getEntityTranslucent(youItself ? MinecraftClient.getInstance().player.getSkinTexture() : skinTexture));
         if (glitch) {
             // Chromatic ghosts either side, jittering, then the real girl.

@@ -28,7 +28,15 @@ public final class ModBlocks {
     /** One and a half blocks wide and one tall: the rock on the beach. */
     public static final Block ROCK = register("rock", new RockBlock(AbstractBlock.Settings.copy(Blocks.STONE).nonOpaque()));
 
+    /** Paper festival lanterns, red and white, strung over the stalls and round the drum tower. */
+    public static final Block CHOCHIN_RED = register("chochin_red", chochin());
+    public static final Block CHOCHIN_WHITE = register("chochin_white", chochin());
+
     private ModBlocks() {
+    }
+
+    private static Block chochin() {
+        return new ChochinBlock(AbstractBlock.Settings.copy(Blocks.WHITE_WOOL).nonOpaque().noCollision().luminance(s -> s.get(ChochinBlock.LIT) ? 15 : 0));
     }
 
     /** The upper half of a vending machine. The block below draws the model; this one only answers the crosshair. */

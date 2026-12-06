@@ -1152,6 +1152,7 @@ public final class RunManager {
         SchoolLife.tick(server, s, living(server), town);
         TrainRide.tick(s, living(server), town);
         if (ticks % 20 == 0) SkiSlope.tick(s, living(server), town);
+        Festival.tick(server, s, town);
         Pe.tick(s);
         Chase.tick(s);
         if (ticks % GHOST_GLOW_EVERY == 0) {
@@ -2608,6 +2609,11 @@ public final class RunManager {
 
     /** The way to school, then the walk itself. skippable: only a real walk with people can be skipped. */
     static void sendWalk(ServerPlayerEntity p, List<Vec3d> route, int length, boolean skippable) {
+        sendWalk(p, route, length, skippable ? "" : "noskip");
+    }
+
+    /** A walk the client shows its own way: the scene's name goes where a skippable walk's text would. */
+    static void sendWalk(ServerPlayerEntity p, List<Vec3d> route, int length, String scene) {
         PacketByteBuf path = PacketByteBufs.create();
         path.writeVarInt(route.size());
         for (Vec3d v : route) {
@@ -2625,7 +2631,7 @@ public final class RunManager {
         }
         buf.writeVarInt(length);
         // Cutscene.NO_SKIP: Space does nothing here, so don't offer it.
-        buf.writeString(skippable ? "" : "noskip");
+        buf.writeString(scene);
         ServerPlayNetworking.send(p, Net.CUTSCENE, buf);
     }
 
@@ -3534,7 +3540,7 @@ public final class RunManager {
     /** What your parents leave out every Monday. */
     private static final int POCKET_MONEY = 2000;
 
-    private static void sendState(ServerPlayerEntity player, RunState s) {
+    static void sendState(ServerPlayerEntity player, RunState s) {
         Schedule.snowSeed = s.started ? s.seed : 0;
         PacketByteBuf buf = PacketByteBufs.create();
         buf.writeVarInt(s.day);
@@ -4314,6 +4320,8 @@ public final class RunManager {
                 }
                 Kokuhaku.LOG.info("SURVEY done");
             });
+            case "matsuri" -> later(60, () -> Festival.devTour(p, s, town));
+            case "slopes" -> later(60, () -> SkiSlope.devTour(p, s, town));
             case "festride" -> later(60, () -> {
                 s.day = Festival.DAY;
                 s.minute = 9 * 60;
