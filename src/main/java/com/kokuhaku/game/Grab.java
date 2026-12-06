@@ -106,6 +106,11 @@ public final class Grab {
         }
     }
 
+    /** Whether she's had nobody yet today: once a day is all she tries, wherever it is. */
+    static boolean rested(RunState s) {
+        return s.day >= FIRST_DAY && (lastDay == 0 || s.day - lastDay >= DAYS_BETWEEN);
+    }
+
     static void start(ServerPlayerEntity p, RunState s) {
         lastDay = s.day;
         Stalker.vanish();

@@ -91,6 +91,8 @@ public class RunState extends PersistentState {
     public int chains = 0, sprays = 0, gifts = 0;
     /** Nights the admirer left something at your door, one bit a day. */
     public int admirerNights = 0;
+    /** The last day someone knocked at one of your front doors, so it's days before anyone does again; 0 for never. */
+    public int knockedOn = 0;
     /** Whose house you live in now, or -1. How many times she's caught you, and whether she's stopped forgiving it. */
     public int livingWith = -1, jealous = 0;
     public boolean bonk = false;
@@ -101,6 +103,8 @@ public class RunState extends PersistentState {
     /** Once-a-run things, kept so a Continue doesn't give you them again: how often your bedroom light's been on, whether you've been told it went off, and whether you've found the clearing. */
     public int lightsLit = 0;
     public boolean lightToldOf = false, clearingSeen = false;
+    /** What's been found out in the country (see Zones): one bit each, so a Continue doesn't leave it all out again. */
+    public int zonesSeen = 0;
     /** The last day something happened to you, and what's already happened. */
     public int scenarioDay = 0;
     public final Set<Integer> scenarios = new LinkedHashSet<>();
@@ -233,6 +237,7 @@ public class RunState extends PersistentState {
         nbt.putInt("Sprays", sprays);
         nbt.putInt("Gifts", gifts);
         nbt.putInt("AdmirerNights", admirerNights);
+        nbt.putInt("KnockedOn", knockedOn);
         nbt.putInt("Dating", dating);
         nbt.putInt("DatingSince", datingSince);
         nbt.putInt("DateOn", dateOn);
@@ -245,6 +250,7 @@ public class RunState extends PersistentState {
         nbt.putInt("LightsLit", lightsLit);
         nbt.putBoolean("LightToldOf", lightToldOf);
         nbt.putBoolean("ClearingSeen", clearingSeen);
+        nbt.putInt("ZonesSeen", zonesSeen);
         nbt.putInt("ScenarioDay", scenarioDay);
         nbt.putIntArray("Scenarios", scenarios.stream().mapToInt(Integer::intValue).toArray());
         nbt.putIntArray("Pages", pages.stream().mapToInt(Integer::intValue).toArray());
@@ -373,6 +379,8 @@ public class RunState extends PersistentState {
         s.sprays = nbt.getInt("Sprays");
         s.gifts = nbt.getInt("Gifts");
         s.admirerNights = nbt.getInt("AdmirerNights");
+        // Older saves don't have it: nobody's knocked yet.
+        s.knockedOn = nbt.getInt("KnockedOn");
         s.dating = nbt.contains("Dating") ? nbt.getInt("Dating") : -1;
         s.datingSince = nbt.getInt("DatingSince");
         s.dateOn = nbt.getInt("DateOn");
@@ -387,6 +395,7 @@ public class RunState extends PersistentState {
         s.lightsLit = nbt.getInt("LightsLit");
         s.lightToldOf = nbt.getBoolean("LightToldOf");
         s.clearingSeen = nbt.getBoolean("ClearingSeen");
+        s.zonesSeen = nbt.getInt("ZonesSeen");
         s.scenarioDay = nbt.getInt("ScenarioDay");
         for (int i : nbt.getIntArray("Scenarios")) s.scenarios.add(i);
         for (int i : nbt.getIntArray("Pages")) s.pages.add(i);

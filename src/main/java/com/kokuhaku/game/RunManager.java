@@ -228,8 +228,10 @@ public final class RunManager {
         LunchScene.clear();
         Paths.clear();
         ForestScares.clear();
+        Zones.clear();
         SchoolLife.clear();
         Rain.clear();
+        Knock.clear();
         HomeChanges.clear();
         Living.clear();
         Gossip.clear();
@@ -1148,6 +1150,7 @@ public final class RunManager {
         if (ticks % 10 == 0 && !watchers.isEmpty()) keepWatching(server, s);
         Paths.tick();
         ForestScares.tick(s, living(server));
+        Zones.tick(s, living(server));
         LunchScene.tick(server, s, living(server), town);
         SchoolLife.tick(server, s, living(server), town);
         TrainRide.tick(s, living(server), town);
@@ -1162,6 +1165,7 @@ public final class RunManager {
         Stalker.tick(s, living(server), town, !transitioning, ticks);
         // Only the living keep you company: a watcher or a ghost at your shoulder doesn't count.
         Grab.tick(s, living(server), living(server), !transitioning, ticks);
+        Storm.tick(s, living(server), !transitioning, ticks);
         devAutoTalk(server);
         if (ticks % 10 == 0) {
             watchExits(server, s);
@@ -1302,6 +1306,7 @@ public final class RunManager {
         }
         Blackout.minute(s, living(server), town);
         Rain.minute(server, s, living(server));
+        Knock.minute(s, living(server));
         Teachers.update(server, s, town);
         Festival.minute(server, s, living(server), town);
         Phone.minute(server, s, living(server), town);
@@ -4394,6 +4399,7 @@ public final class RunManager {
                 loseGuess(p, s);
             });
             case "vista" -> later(60, () -> devVista(p, 0));
+            case "zones" -> later(60, () -> Zones.dev(p, s));
             case "pregen" -> later(60, () -> devPregen(p, -84, -44));
             case "anim" -> later(60, () -> {
                 // Out on the street with everyone in front of you, to watch them move.
@@ -4576,6 +4582,48 @@ public final class RunManager {
                 later(120, () -> ServerPlayNetworking.send(p, Net.SHOT, PacketByteBufs.empty()));
             }
             case "crowd" -> devCrowd(p, s, 0);
+            case "storm" -> {
+                // Out on the street in a thunderstorm: bolts, wind, someone in the flash; then indoors for the lights.
+                s.day = 5;
+                s.minute = Schedule.EVENING + 20;
+                Rain.devStorm();
+                p.getServerWorld().setTimeOfDay(Schedule.worldTime(s.day, s.minute));
+                sendState(p, s);
+                int x = -642, z = -100, y = p.getServerWorld().getTopY(net.minecraft.world.Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, x, z);
+                later(20, () -> p.teleport(p.getServerWorld(), x + 0.5, y, z + 0.5, 0f, -5f));
+                for (int i = 0; i < 4; i++) later(80 + i * 50, () -> Storm.dev(p, s, "strike"));
+                for (int i = 0; i < 4; i++) later(82 + i * 50, () -> ServerPlayNetworking.send(p, Net.SHOT, PacketByteBufs.empty()));
+                later(300, () -> Storm.dev(p, s, "gust"));
+                later(340, () -> Storm.dev(p, s, "figure"));
+                later(350, () -> ServerPlayNetworking.send(p, Net.SHOT, PacketByteBufs.empty()));
+                later(420, () -> {
+                    BlockPos inside = town.graph.pos(homeOf(s, p).inside());
+                    p.teleport(p.getServerWorld(), inside.getX() + 0.5, inside.getY(), inside.getZ() + 0.5, p.getYaw(), 0f);
+                });
+                later(470, () -> Storm.dev(p, s, "gust"));
+                later(520, () -> Storm.dev(p, s, "flicker"));
+                later(526, () -> ServerPlayNetworking.send(p, Net.SHOT, PacketByteBufs.empty()));
+            }
+            case "knock" -> {
+                // At home on a stormy evening, and someone at the door. KOKUHAKU_VISITOR=her|other says who, KOKUHAKU_KNOCK_PICKS=0,1 answers.
+                s.day = 4;
+                s.minute = Schedule.EVENING + 30;
+                Rain.devStorm();
+                p.getServerWorld().setTimeOfDay(Schedule.worldTime(s.day, s.minute));
+                sendState(p, s);
+                BlockPos inside = town.graph.pos(homeOf(s, p).inside());
+                later(20, () -> p.teleport(p.getServerWorld(), inside.getX() + 0.5, inside.getY(), inside.getZ() + 0.5, p.getYaw(), 0f));
+                later(80, () -> Knock.devKnock(p, s));
+                String picks = System.getenv("KOKUHAKU_KNOCK_PICKS");
+                if (picks != null) {
+                    String[] each = picks.split(",");
+                    for (int i = 0; i < each.length; i++) {
+                        int pick = Integer.parseInt(each[i].trim());
+                        later(200 + i * 120, () -> Talk.choose(p, pick));
+                    }
+                    later(200 + each.length * 120, () -> Kokuhaku.LOG.info("Knock test: knocked on {}, fondness {}, longing {}, gone {}", s.knockedOn, java.util.Arrays.toString(s.fondness), s.longing, gone.contains(p.getUuid())));
+                }
+            }
             case "grab" -> {
                 s.day = 6;
                 s.minute = Schedule.EVENING;
