@@ -3,7 +3,7 @@
 Kokuhaku runs on Minecraft 1.20.1 (Fabric), launched through Prism Launcher.
 Versions before 1.3.0 weren't tagged at the time; their entries were written up afterwards.
 
-## Unreleased
+## 1.6.0 — 6 December 2026
 
 ### New
 - **Thunderstorms.** The middle of some rainy days is a storm. Lightning comes down on the trees and up on the mountain, never on anyone, and nothing catches fire. The wind gets up, branches crack somewhere close, and at home your front door rattles in its frame. Now and then the power goes for a second. And once in a while, from the third day, the flash shows you someone standing out in the rain, looking your way. Storms fall on the same days on a Continue and for everyone in a party. Never on festival day or a snow day.
