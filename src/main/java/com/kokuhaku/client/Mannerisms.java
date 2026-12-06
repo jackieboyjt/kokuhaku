@@ -35,7 +35,7 @@ final class Mannerisms {
     /** Startled: how close something has to come and how fast (blocks a tick); for a car, how near, how fast, and how close to hitting them its line runs; then how long it lasts and how long till the next. */
     private static final double STARTLE_REACH = 2.2, STARTLE_SPEED = 0.26, CAR_REACH = 4, CAR_SPEED = 0.35, CAR_MISS = 1.1;
     /** Come up behind someone: how close before they notice, how far to go before it can happen again, and what counts as behind (degrees off their face). */
-    private static final double CREPT_REACH = 1.4, CREPT_GONE = 3.5;
+    private static final double CREPT_REACH = 1.4, CREPT_GONE = 3.5, TELEPORTED = 2.5;
     private static final float UNSEEN_FROM = 110f;
     private static final long STARTLE_RISE_MS = 90, STARTLE_FADE_MS = 450, STARTLE_REST_MS = 6000, STARTLE_LOOK_MS = 150;
     /** Afraid or grieving: now and then they look at you, for a moment, from across the room. */
@@ -43,11 +43,19 @@ final class Mannerisms {
     private static final double WATCH_REACH = 12;
     /** Out in the snow: how quickly the cold comes over them, and the stamping and shivering. */
     private static final float COLD_RATE = 1.5f;
+    /** Breaths a second at rest and flat out, how quickly walking gets you puffing and how slowly it goes, and how far into a turn the eyes go first. */
+    private static final float BREATH_REST = 0.24f, BREATH_PUFFED = 0.62f, PUFF_RISE = 0.35f, PUFF_FALL = 0.12f, TURN_LEAD = 0.28f, LEAD_RATE = 6f;
+    /** How far behind the legs the arms swing (radians of the stride), and how far the forward swing comes across the body. */
+    private static final float ARM_LAG = 0.3f, ARM_ACROSS = 0.16f;
+    /** After a fright: how long until the hand goes to the chest, and when it's back down again. */
+    private static final long RELIEF_FROM_MS = 650, RELIEF_UNTIL_MS = 3200;
     private static final int LUNCH_SLOT = 120, HALL_FLOOR = 25, HALL_WEST = -601, HALL_EAST = -585, HALL_NORTH = -120, HALL_SOUTH = -102;
 
     /** Everyone goes from one thing to the next at their own pace, so each of them keeps track of how far they've got. */
     private static final class Easing {
         float sat, chat, speak, wave, turn, clock, lastTurn, lastMoved, cold;
+        /** How out of breath they are (0..1), how far through the current breath, and which way they're turning (-1..1). */
+        float puff, breath, lead;
         long last, lastFrame;
         /** When something last made them jump, when they last checked, and which way it came from (degrees). */
         long startledAt, lookedAt;
@@ -186,6 +194,28 @@ final class Mannerisms {
         return ease(t / FADE) * ease((1f - t) / FADE);
     }
 
+    /**
+     * One breath at phase t (in breaths), 0 all the way out to 1 all the way in. The draw in is
+     * quicker than the letting go, and there's a moment's rest at the bottom before the next one.
+     */
+    static float breath(float t) {
+        float p = t - MathHelper.floor(t);
+        if (p < 0.36f) return ease(p / 0.36f);
+        if (p < 0.86f) return 1f - ease((p - 0.36f) / 0.5f);
+        return 0f;
+    }
+
+    /** The chest rises and the shoulders with it, the arms swing out a hair, and the head lifts. More of it the harder they're breathing. */
+    private static void breathe(PlayerEntityModel<StudentEntity> m, Easing s, float amount) {
+        float b = breath(s.breath) * (0.55f + 1.1f * s.puff) * amount;
+        m.rightArm.pivotY -= 0.22f * b;
+        m.leftArm.pivotY -= 0.22f * b;
+        m.rightArm.roll += 0.03f * b;
+        m.leftArm.roll -= 0.03f * b;
+        m.head.pivotY -= 0.12f * b;
+        m.head.pitch -= 0.025f * b;
+    }
+
     private static void arm(ModelPart part, float weight, float pitch, float yaw, float roll) {
         part.pitch = MathHelper.lerp(weight, part.pitch, pitch);
         part.yaw = MathHelper.lerp(weight, part.yaw, yaw);
@@ -264,7 +294,7 @@ final class Mannerisms {
     }
 
     /** The stride's own shape: the hips go round, the shoulders go the other way, and the head stays level. */
-    private static void gait(PlayerEntityModel<StudentEntity> m, StudentEntity e, float limbPos, float amount) {
+    private static void gait(PlayerEntityModel<StudentEntity> m, StudentEntity e, float limbPos, float limbSpeed, float amount) {
         float step = switch (kind(e)) {
             case SHY -> 0.72f;
             case COLD -> 0.84f;
@@ -272,6 +302,10 @@ final class Mannerisms {
             default -> 0.92f;
         };
         float phase = limbPos * STRIDE_RATE, turn = MathHelper.sin(phase) * 0.09f * amount;
+        // The arms are only along for the ride: they trail the legs a little, rather than swinging in lockstep with them.
+        float lag = (MathHelper.cos(phase + MathHelper.PI - ARM_LAG) - MathHelper.cos(phase + MathHelper.PI)) * limbSpeed * amount;
+        m.rightArm.pitch += lag;
+        m.leftArm.pitch -= lag;
         m.rightLeg.pitch = stride(m.rightLeg.pitch * MathHelper.lerp(amount, 1f, step), phase, amount);
         m.leftLeg.pitch = stride(m.leftLeg.pitch * MathHelper.lerp(amount, 1f, step), phase + MathHelper.PI, amount);
         // Feet turned out a touch, the way nobody walks with them dead straight.
@@ -285,7 +319,12 @@ final class Mannerisms {
         m.leftArm.pitch = armSwing(m.leftArm.pitch, amount) - 0.07f * amount;
         m.rightArm.roll += 0.07f * amount;
         m.leftArm.roll -= 0.07f * amount;
+        // Swinging forward, a hand comes in across the front a little; swinging back, it goes straight.
+        m.rightArm.yaw -= ARM_ACROSS * Math.max(0f, -m.rightArm.pitch) * amount;
+        m.leftArm.yaw += ARM_ACROSS * Math.max(0f, -m.leftArm.pitch) * amount;
         m.head.yaw -= turn * 0.6f;
+        // Each foot coming down jars the head the smallest bit, and the neck catches it.
+        m.head.pitch += Math.abs(MathHelper.cos(phase)) * 0.035f * amount;
     }
 
     /** A leg pushes back off the ground slowly and swings through quicker: weight on it, then none. */
@@ -431,6 +470,14 @@ final class Mannerisms {
         // Degrees a second over the last tick, which comes out the same however often they're drawn.
         float turning = Math.abs(MathHelper.wrapDegrees(e.bodyYaw - e.prevBodyYaw)) * 20f;
         s.turn = toward(s.turn, turning > SHUFFLE_FROM && limbSpeed < SHUFFLE_BELOW ? 1f : 0f, TURN_RATE, seconds);
+        // Turning, the head goes first and the body comes round after it.
+        float signed = MathHelper.clamp(MathHelper.wrapDegrees(e.bodyYaw - e.prevBodyYaw) * 20f / 180f, -1f, 1f);
+        s.lead = toward(s.lead, sitting ? 0f : signed, LEAD_RATE, seconds);
+        // Walking gets them breathing harder, and it takes a while to settle again. A fright does it all at once.
+        float puffed = walkAmount(limbSpeed) * (kind(e) == Personality.SPORTY ? 0.35f : 0.7f);
+        s.puff = toward(s.puff, puffed, puffed > s.puff ? PUFF_RISE : PUFF_FALL, seconds);
+        s.breath += seconds * MathHelper.lerp(s.puff, BREATH_REST, BREATH_PUFFED) * (e.getMood() == StudentEntity.AFRAID ? 1.25f : 1f);
+        if (s.breath > 1000f) s.breath -= 1000f;
 
         // Sitting down and standing up go through the pose, not round it.
         float up = 1f - s.sat;
@@ -446,7 +493,7 @@ final class Mannerisms {
         if (s.sat > 0.01f) seated(m, e, clock, age, s.sat, s.speak);
         if (walk > 0.001f) {
             walking(m, e, clock, age, walk, s.speak);
-            gait(m, e, limbPos, walk);
+            gait(m, e, limbPos, limbSpeed, walk);
         }
         float still = (1f - walk) * up;
         if (still > 0.001f) {
@@ -459,6 +506,8 @@ final class Mannerisms {
         m.rightLeg.pitch += shuffle;
         m.leftLeg.pitch -= shuffle;
         if (s.wave > 0.01f) waving(m, age, s.wave);
+        breathe(m, s, 1f);
+        m.head.yaw += s.lead * TURN_LEAD;
         // In the snow, standing about out under the sky, the cold gets into them.
         boolean outInSnow = com.kokuhaku.game.Schedule.isSnowDay(ClientRun.day) && e.getY() <= 90 && e.getWorld().isSkyVisible(e.getBlockPos().up(2));
         s.cold = toward(s.cold, outInSnow ? 1f : 0f, COLD_RATE, seconds);
@@ -551,6 +600,8 @@ final class Mannerisms {
                     boolean car = "trepscars".equals(net.minecraft.registry.Registries.ENTITY_TYPE.getId(o.getType()).getNamespace());
                     double reach = car ? CAR_REACH : STARTLE_REACH;
                     if (speed < (car ? CAR_SPEED : STARTLE_SPEED) || o.squaredDistanceTo(e) > reach * reach) continue;
+                    // Further in a tick than anything runs or drives: it was put there, it didn't come rushing past.
+                    if (speed > TELEPORTED) continue;
                     if (o instanceof StudentEntity other && other.getPeek() != 0) continue;
                     // Cars going by in their lane are just traffic. One coming straight at them isn't.
                     if (car) {
@@ -584,7 +635,8 @@ final class Mannerisms {
             }
         }
         long since = now - s.startledAt;
-        if (s.startledAt == 0 || since > STARTLE_RISE_MS + STARTLE_FADE_MS * 5) return;
+        if (s.startledAt == 0 || since > RELIEF_UNTIL_MS) return;
+        if (since < STARTLE_RISE_MS) s.puff = Math.max(s.puff, 0.9f);
         float w = since < STARTLE_RISE_MS ? ease(since / (float) STARTLE_RISE_MS) : (float) Math.exp(-(since - STARTLE_RISE_MS) / (double) STARTLE_FADE_MS);
         // The quiet ones jump the most; the cold ones barely.
         w *= switch (kind(e)) {
@@ -600,6 +652,12 @@ final class Mannerisms {
         float arms = sitting ? 0.5f : 1f;
         arm(m.rightArm, w * arms, -1.45f, -0.55f, 0f);
         arm(m.leftArm, w * arms, -1.35f, 0.55f, 0f);
+        // Then it's nothing, and a hand goes to the chest while the heart slows down. Not the cold ones.
+        if (kind(e) != Personality.COLD) {
+            float relief = ease((since - RELIEF_FROM_MS) / 450f) * ease((RELIEF_UNTIL_MS - since) / 700f) * (1f - w);
+            arm(m.rightArm, relief, -1.15f, -0.7f, 0f);
+            m.head.pitch += 0.12f * relief;
+        }
         if (!sitting) {
             // Back onto the heels.
             m.rightLeg.pitch -= 0.12f * w;

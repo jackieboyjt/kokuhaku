@@ -3598,6 +3598,32 @@ public final class RunManager {
         return days == null ? 2 : Integer.parseInt(days);
     }
 
+    /** Developer testing only: the "anim" stage. The first four stand where they're put; the rest walk up and down past you. */
+    private static void devHoldAnim(List<? extends StudentEntity> near, double x, int tick) {
+        for (int i = 0; i < near.size(); i++) {
+            StudentEntity e = near.get(i);
+            if (e.isRemoved()) continue;
+            if (i < 4) {
+                Vec3d spot = new Vec3d(x + (i % 2 - 0.5) * 1.4, 22, -120.5 + 3.5 + (i / 2) * 1.6);
+                // The second one runs on the spot side-on, the way she does when she's seen you.
+                float yaw = i == 1 ? 90f : 180f;
+                if (i == 1 && e.getPeek() != StudentEntity.RUNNING) e.setPeek(StudentEntity.RUNNING);
+                if (e.getPos().squaredDistanceTo(spot) > 0.09 || Math.abs(MathHelper.wrapDegrees(e.bodyYaw - yaw)) > 50f) {
+                    e.placeAt("", spot);
+                    e.setYaw(yaw);
+                    e.setBodyYaw(yaw);
+                    e.setHeadYaw(yaw);
+                }
+            } else if (tick % 200 == (i - 4) * 40) {
+                boolean away = (tick / 200) % 2 == 0;
+                double z0 = -120.5 + (away ? 2 : 16), z1 = -120.5 + (away ? 16 : 2);
+                e.placeAt("anim", new Vec3d(x + 0.9, 22, z0));
+                e.setRoute("anim", List.of(new Vec3d(x + 0.9, 22, z1)), null, 0f);
+            }
+        }
+        later(5, () -> devHoldAnim(near, x, tick + 5));
+    }
+
     /** Developer testing only: KOKUHAKU_STAGE sets up one of the new scenes. */
     private static void devStage(ServerPlayerEntity p, RunState s) {
         switch (System.getenv("KOKUHAKU_STAGE")) {
@@ -4326,6 +4352,15 @@ public final class RunManager {
             case "cornered" -> later(60, () -> {
                 s.guessesLeft = 1;
                 loseGuess(p, s);
+            });
+            case "anim" -> later(60, () -> {
+                // Out on the street with everyone in front of you, to watch them move.
+                double x = Double.parseDouble(System.getenv().getOrDefault("KOKUHAKU_ANIM_X", "-653.5"));
+                p.teleport(p.getServerWorld(), x, 22, -120.5, 0f, 8f);
+                var near = students(p.server).stream().filter(e -> e.getSkin() < Roster.TOTAL).limit(8).toList();
+                if (!near.isEmpty()) near.get(0).setMood(StudentEntity.GRIEVING);
+                if (near.size() > 3) near.get(2).startChat(near.get(3), 20 * 60 * 5);
+                devHoldAnim(near, x, 0);
             });
             case "human" -> later(60, () -> {
                 var near = students(p.server).stream().filter(e -> e.getSkin() < Roster.TOTAL).limit(8).toList();

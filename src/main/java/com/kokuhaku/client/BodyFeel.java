@@ -9,7 +9,8 @@ import net.minecraft.util.math.MathHelper;
 /**
  * Your own body, through your own eyes. A bad leg you favour on every other step,
  * the slow swim of the view when you haven't eaten or drunk, shivering out in the
- * snow, and the jolt when something makes you jump.
+ * snow, the jolt when something makes you jump, getting your breath back after a
+ * sprint, and the knees taking it when you drop off something.
  *
  * Only ever the camera, only in first person, never in a scene (scenes have their
  * own camera), and all of it scaled by the game's own Distortion Effects setting,
@@ -28,10 +29,15 @@ public final class BodyFeel {
     private static final float SHIVER = 0.22f, SHIVER_WAVES = 0.45f;
     /** Startled: the kick back, in degrees, the shake after it, and how quickly it's gone (per second). */
     private static final float JOLT_PITCH = -3.2f, JOLT_ROLL = 2.2f, JOLT_SHAKE = 1.1f, JOLT_FADE = 5f;
+    /** Winded: how quickly sprinting takes your breath and standing gives it back (per tick), breaths a second either end, and how much each one heaves the view (blocks, degrees). */
+    private static final float PUFF_RISE = 0.0045f, PUFF_FALL = 0.0025f, BREATH_REST = 0.22f, BREATH_WINDED = 0.85f, HEAVE_RISE = 0.035f, HEAVE_PITCH = 0.7f;
+    /** Landing: falls shorter than this don't count (blocks), how far the knees give at worst (blocks, degrees), and how quickly you're back up (per second). */
+    private static final float LAND_FROM = 1.3f, LAND_DIP = 0.16f, LAND_PITCH = 2.4f, LAND_RATE = 4.5f;
     /** How quickly each feeling comes on and wears off, per tick, so nothing starts or stops with a snap. */
     private static final float SETTLE = 0.04f;
 
-    private static float limp = 0f, weak = 0f, cold = 0f;
+    private static float limp = 0f, weak = 0f, cold = 0f, puff = 0f, breath = 0f, landing = 0f, falling = 0f;
+    private static long landedAt = 0L;
     private static long joltAt = 0L;
     private static float joltSide = 1f, joltStrength = 0f;
     private static int lastChase = -1;
@@ -53,7 +59,7 @@ public final class BodyFeel {
     }
 
     public static void reset() {
-        limp = weak = cold = 0f;
+        limp = weak = cold = puff = landing = falling = 0f;
         joltStrength = 0f;
         lastChase = -1;
     }
@@ -77,9 +83,42 @@ public final class BodyFeel {
                 wantCold = p.isSprinting() ? 0.4f : 1f;
             }
         }
+        if (on) {
+            // Sprinting takes it out of you; worse on an empty stomach. It comes back once you stop.
+            if (p.isSprinting()) puff = Math.min(1f, puff + PUFF_RISE * (1f + weak));
+            else puff = Math.max(0f, puff - PUFF_FALL * (p.getVelocity().horizontalLengthSquared() > 0.003 ? 0.5f : 1f));
+            breath += MathHelper.lerp(puff, BREATH_REST, BREATH_WINDED) / 20f;
+            if (breath > 1000f) breath -= 1000f;
+            // Remember how far you've dropped, and when you hit the ground, how hard.
+            if (!p.isOnGround()) falling = Math.max(falling, p.fallDistance);
+            else {
+                if (falling > LAND_FROM && !p.isTouchingWater()) {
+                    landing = MathHelper.clamp((falling - LAND_FROM) / 4f + 0.25f, 0f, 1f);
+                    landedAt = System.currentTimeMillis();
+                }
+                falling = 0f;
+            }
+        } else {
+            puff = 0f;
+            falling = 0f;
+        }
         limp = approach(limp, wantLimp);
         weak = approach(weak, wantWeak);
         cold = approach(cold, wantCold);
+    }
+
+    /** How far the knees have given from the last landing right now, 0..1: down fast, back up slower. */
+    private static float landed(long now) {
+        if (landing <= 0f) return 0f;
+        float t = (now - landedAt) / 1000f;
+        if (t > 1.2f) return 0f;
+        return landing * MathHelper.sin(Math.min(1f, t * LAND_RATE * 2f) * MathHelper.HALF_PI) * (float) Math.exp(-t * LAND_RATE);
+    }
+
+    /** -1..1 with the breath: up as you draw in, down as you let it go. Only while you're winded. */
+    private static float heave() {
+        // A breath is in a little under half the time on average, so that's the middle: the view doesn't settle lower for being winded.
+        return puff <= 0.02f ? 0f : (Mannerisms.breath(breath) - 0.43f) * 2f * puff;
     }
 
     private static float approach(float now, float want) {
@@ -108,6 +147,7 @@ public final class BodyFeel {
             yaw += MathHelper.sin(t * 45f) * SHIVER * 0.5f * bout * cold;
         }
         long now = System.currentTimeMillis();
+        pitch += -heave() * HEAVE_PITCH + landed(now) * LAND_PITCH;
         float jolt = joltStrength * joltLeft(now);
         if (jolt > 0.01f) {
             float since = (now - joltAt) / 1000f;
@@ -133,8 +173,9 @@ public final class BodyFeel {
     /** Blocks to lower the view by this frame. */
     public static float dip(MinecraftClient client, float tickDelta) {
         float k = scale(client);
-        if (k <= 0f || client.player == null || limp <= 0f) return 0f;
-        return LIMP_DIP * onBadLeg(client.player, tickDelta) * limp * k;
+        if (k <= 0f || client.player == null) return 0f;
+        float dip = LIMP_DIP * onBadLeg(client.player, tickDelta) * limp - heave() * HEAVE_RISE + landed(System.currentTimeMillis()) * LAND_DIP;
+        return dip * k;
     }
 
     /**
