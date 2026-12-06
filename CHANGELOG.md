@@ -3,6 +3,12 @@
 Kokuhaku runs on Minecraft 1.20.1 (Fabric), launched through Prism Launcher.
 Versions before 1.3.0 weren't tagged at the time; their entries were written up afterwards.
 
+## Unreleased
+
+### New
+- **Thunderstorms.** The middle of some rainy days is a storm. Lightning comes down on the trees and up on the mountain, never on anyone, and nothing catches fire. The wind gets up, branches crack somewhere close, and at home your front door rattles in its frame. Now and then the power goes for a second. And once in a while, from the third day, the flash shows you someone standing out in the rain, looking your way. Storms fall on the same days on a Continue and for everyone in a party. Never on festival day or a snow day.
+- **Someone at your door.** Some evenings, and more often in a storm, one of the girls knocks at your front door and asks to come in. Let her in, talk through the door, send her home, or don't answer. Most of the time it's only a classmate caught in the rain: she'll like you a little more or a little less, and she might tell you something while she dries off. Sometimes it's her. She wants to be let in, and to be the only one you would; she wants you careful; and she always knows when you're lying. Say the wrong thing and one time in five she doesn't go home. Never on the first day, and never more than once every three days. In a party, only the one whose door it is hears it.
+
 ## 1.5.1 — 23 November 2026
 
 ### Fixed

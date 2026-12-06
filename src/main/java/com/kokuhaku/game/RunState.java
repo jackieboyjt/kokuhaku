@@ -91,6 +91,8 @@ public class RunState extends PersistentState {
     public int chains = 0, sprays = 0, gifts = 0;
     /** Nights the admirer left something at your door, one bit a day. */
     public int admirerNights = 0;
+    /** The last day someone knocked at one of your front doors, so it's days before anyone does again; 0 for never. */
+    public int knockedOn = 0;
     /** Whose house you live in now, or -1. How many times she's caught you, and whether she's stopped forgiving it. */
     public int livingWith = -1, jealous = 0;
     public boolean bonk = false;
@@ -228,6 +230,7 @@ public class RunState extends PersistentState {
         nbt.putInt("Sprays", sprays);
         nbt.putInt("Gifts", gifts);
         nbt.putInt("AdmirerNights", admirerNights);
+        nbt.putInt("KnockedOn", knockedOn);
         nbt.putInt("Dating", dating);
         nbt.putInt("DatingSince", datingSince);
         nbt.putInt("DateOn", dateOn);
@@ -364,6 +367,8 @@ public class RunState extends PersistentState {
         s.sprays = nbt.getInt("Sprays");
         s.gifts = nbt.getInt("Gifts");
         s.admirerNights = nbt.getInt("AdmirerNights");
+        // Older saves don't have it: nobody's knocked yet.
+        s.knockedOn = nbt.getInt("KnockedOn");
         s.dating = nbt.contains("Dating") ? nbt.getInt("Dating") : -1;
         s.datingSince = nbt.getInt("DatingSince");
         s.dateOn = nbt.getInt("DateOn");
