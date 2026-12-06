@@ -50,7 +50,7 @@ final class Zones {
     /** Figures, footsteps and hunts move every STEP ticks; where you are is only worked out every SENSE. */
     private static final int STEP = 5, SENSE = 20, SWEEP = 400;
     /** Gone this many senses in a row before you've left: a gap in the trees isn't leaving the woods. */
-    private static final int MISSES_TO_LEAVE = 3;
+    private static final int MISSES_TO_LEAVE = 4;
     /** Quiet after you get there, then this long between one thing and the next. In ticks. */
     private static final int FIRST_FROM = 900, FIRST_MORE = 1500, GAP_FROM = 2400, GAP_MORE = 3000;
     /** How often nothing happens when something could. */
@@ -264,7 +264,8 @@ final class Zones {
         vanish(v, false);
         v.echoUntil = 0;
         if (v.zone != null && !busy && TESTING) Kokuhaku.LOG.info("{} left the {}", c.p().getGameProfile().getName(), v.zone.name);
-        if (!busy) v.zone = null;
+        if (busy) return;
+        v.zone = null;
         v.anchor = null;
     }
 
@@ -389,7 +390,10 @@ final class Zones {
                 p.lookAt(net.minecraft.command.argument.EntityAnchorArgumentType.EntityAnchor.EYES, Vec3d.ofCenter(at));
             });
             RunManager.later(130, () -> ServerPlayNetworking.send(p, com.kokuhaku.net.Net.SHOT, PacketByteBufs.empty()));
-            RunManager.later(150, () -> p.teleport(p.getServerWorld(), at.getX() + 0.5, ground(p.getServerWorld(), at.getX() + 0.5, at.getZ() + 0.5), at.getZ() + 0.5, p.getYaw(), 30f));
+            RunManager.later(150, () -> {
+                Vec3d close = Vec3d.ofBottomCenter(at).add(new Vec3d(p.getX() - at.getX() - 0.5, 0, p.getZ() - at.getZ() - 0.5).normalize().multiply(Math.max(0.8, reach - 1)));
+                p.teleport(p.getServerWorld(), close.x, at.getY(), close.z, p.getYaw(), 30f);
+            });
             RunManager.later(190, () -> ServerPlayNetworking.send(p, com.kokuhaku.net.Net.SHOT, PacketByteBufs.empty()));
             RunManager.later(230, () -> {
                 if (Talk.waiting(p)) Talk.choose(p, 0);
@@ -402,9 +406,10 @@ final class Zones {
             Vec3d at = Vec3d.ofBottomCenter(f.at());
             boolean near = false;
             for (ServerPlayerEntity p : players) {
-                double d = p.getPos().squaredDistanceTo(at);
+                double dx = p.getX() - at.x, dz = p.getZ() - at.z, d = dx * dx + dz * dz;
                 if (d < 48 * 48) near = true;
-                if ((s.zonesSeen & f.bit()) != 0 || d > f.reach() * f.reach() || busy(p, s)) continue;
+                // Within reach across the ground, and on about the same level: not on the roof of it.
+                if ((s.zonesSeen & f.bit()) != 0 || d > f.reach() * f.reach() || Math.abs(p.getY() - at.y) > 3 || busy(p, s)) continue;
                 s.zonesSeen |= f.bit();
                 s.markDirty();
                 f.found().accept(p, s);
@@ -581,7 +586,9 @@ final class Zones {
         Zone z = c.v().zone;
         if (z.signs() == null || !z.huntable(c)) return false;
         if (!TESTING && (!Grab.rested(s) || s.difficulty == Difficulty.EASY && s.day < EASY_FROM_DAY)) return false;
-        return !Accomplice.is(p) && !p.isTouchingWater() && Grab.alone(p, living) && !RunManager.isHomeNow(p, s);
+        boolean can = !Accomplice.is(p) && !p.isTouchingWater() && Grab.alone(p, living) && !RunManager.isHomeNow(p, s);
+        if (TESTING && !can) Kokuhaku.LOG.info("No hunt: accomplice {} water {} alone {} home {}", Accomplice.is(p), p.isTouchingWater(), Grab.alone(p, living), RunManager.isHomeNow(p, s));
+        return can;
     }
 
     /** The first sign. From here you've got as long as the difficulty gives you to get out. */
@@ -676,7 +683,7 @@ final class Zones {
         List<Event> all = new ArrayList<>();
         z.events(new Ctx(p, s, v), all);
         v.forced.clear();
-        v.next = 0;
+        v.next = ticks + 60;
         all.forEach(e -> v.forced.add(e.id()));
         if (z.signs() != null) v.forced.add("hunt");
         Kokuhaku.LOG.info("ZONES {} will show {}", z.name, v.forced);

@@ -30,8 +30,8 @@ import java.util.List;
  */
 final class Woods extends Zones.Zone {
     /** Far enough out that it's the woods, not the edge of town; up the hillside, where the cedars are. */
-    private static final double FROM_TOWN = 40, THICK = 0.5;
-    private static final int LOWEST = 38, REACH = 8, TRIES = 8, CANOPY = 2;
+    private static final double FROM_TOWN = 40, THICK = 0.5, STAYING = 0.75;
+    private static final int LOWEST = 38, REACH = 8, TRIES = 8, CANOPY = 2, TRUNK_REACH = 12;
     /** The forest north of the mountains is ForestScares' own. */
     private static final int NORTH_FOREST = -1210;
 
@@ -44,7 +44,9 @@ final class Woods extends Zones.Zone {
         if (p.getZ() < NORTH_FOREST || p.getBlockY() < LOWEST || !Zones.wild(p, FROM_TOWN)) return false;
         LandShape land = Zones.land(p.getServerWorld());
         if (land.woods(p.getBlockX(), p.getBlockZ(), p.getBlockY()) < THICK) return false;
-        return canopy(p.getServerWorld(), p.getBlockPos()) >= CANOPY;
+        // Harder to get into than to stay in: once you're under the trees, a thinner patch of them doesn't count as out.
+        if (v.zone == this && land.woods(p.getBlockX(), p.getBlockZ(), p.getBlockY()) > STAYING) return true;
+        return canopy(p.getServerWorld(), p.getBlockPos()) >= (v.zone == this ? 1 : CANOPY);
     }
 
     /** Needles overhead, here and there round you. */
@@ -109,14 +111,16 @@ final class Woods extends Zones.Zone {
         ServerWorld world = p.getServerWorld();
         BlockPos best = null;
         double nearest = Double.MAX_VALUE;
-        for (int dx = -9; dx <= 9; dx++) {
-            for (int dz = -9; dz <= 9; dz++) {
-                if (dx * dx + dz * dz < 9) continue;
-                BlockPos at = p.getBlockPos().add(dx, 1, dz);
-                BlockState log = world.getBlockState(at);
-                if (!log.isIn(BlockTags.LOGS) || !log.contains(PillarBlock.AXIS) || log.get(PillarBlock.AXIS) != Direction.Axis.Y) continue;
-                // A standing tree, not a fallen one: log above and below.
-                if (!world.getBlockState(at.up()).isIn(BlockTags.LOGS) || !world.getBlockState(at.down()).isIn(BlockTags.LOGS) && !world.getBlockState(at.down()).isSolidBlock(world, at.down())) continue;
+        for (int dx = -TRUNK_REACH; dx <= TRUNK_REACH; dx++) {
+            for (int dz = -TRUNK_REACH; dz <= TRUNK_REACH; dz++) {
+                if (dx * dx + dz * dz < 4) continue;
+                // On a hillside the trunk's foot can be a little above or below yours.
+                BlockPos at = null;
+                for (int dy = -1; dy <= 3 && at == null; dy++) {
+                    BlockPos here = p.getBlockPos().add(dx, dy, dz);
+                    if (standing(world, here) && !world.getBlockState(here.down()).isIn(BlockTags.LOGS)) at = here.up();
+                }
+                if (at == null || !standing(world, at)) continue;
                 double d = dx * dx + dz * dz;
                 if (d < nearest) {
                     nearest = d;
@@ -125,6 +129,12 @@ final class Woods extends Zones.Zone {
             }
         }
         return best;
+    }
+
+    /** Upright trunk, with more of it above: a standing tree, not a fallen one. */
+    private static boolean standing(ServerWorld world, BlockPos at) {
+        BlockState log = world.getBlockState(at);
+        return log.isIn(BlockTags.LOGS) && log.contains(PillarBlock.AXIS) && log.get(PillarBlock.AXIS) == Direction.Axis.Y && world.getBlockState(at.up()).isIn(BlockTags.LOGS);
     }
 
     /** The bark peeled back on one trunk, pale against the rest. Close up, it's been carved. */
@@ -147,7 +157,10 @@ final class Woods extends Zones.Zone {
     /** A ribbon tied round a trunk at the height of your eyes. Something's caught in the knot. */
     private static void ribbon(Ctx c) {
         BlockPos at = trunk(c.p());
-        if (at == null) return;
+        if (at == null) {
+            Zones.murmur(c.p(), "Something red, far off between the trunks. When you look again, it isn't there.");
+            return;
+        }
         ServerPlayerEntity p = c.p();
         Vec3d face = Vec3d.ofCenter(at).add(new Vec3d(p.getX() - at.getX() - 0.5, 0, p.getZ() - at.getZ() - 0.5).normalize().multiply(0.56)).add(0, 0.1, 0);
         float yaw = (float) Math.toDegrees(Math.atan2(at.getX() + 0.5 - p.getX(), p.getZ() - at.getZ() - 0.5));
