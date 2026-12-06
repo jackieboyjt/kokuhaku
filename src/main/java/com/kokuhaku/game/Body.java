@@ -87,7 +87,7 @@ public final class Body {
     static void minute(RunState s, List<ServerPlayerEntity> living) {
         boolean fed = fedForYou(s);
         for (ServerPlayerEntity p : living) {
-            if (RunManager.isGhost(p) || p.getY() > 90) continue;
+            if (RunManager.isGhost(p) || com.kokuhaku.world.MenuRoom.holds(p)) continue;
             int i = slot(s, p);
             if (!fed) {
                 s.food[i] = Math.max(0, s.food[i] - FOOD_A_MINUTE);

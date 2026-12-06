@@ -24,6 +24,8 @@ public final class DevShots {
             if (bagTicks == 40) bag.devSuspects();
             else take();
         }
+        // Nothing in front of the view, for looking at the land.
+        if ("vista".equals(System.getenv("KOKUHAKU_STAGE"))) client.options.hudHidden = true;
         if ("swim".equals(System.getenv("KOKUHAKU_STAGE")) && client.player != null) client.options.jumpKey.setPressed(client.player.isTouchingWater());
         if (System.getenv("KOKUHAKU_CAR") != null && ClientRun.active && ++uiTicks > 240 && uiTicks % 30 == 0) {
             take();
@@ -71,6 +73,11 @@ public final class DevShots {
             if (menuShot == 200) client.setScreen(new com.kokuhaku.screen.SettingsScreen(title));
             if (menuShot == 270) client.currentScreen.mouseClicked(client.currentScreen.width / 2 - 100 + 75, 44, 0);
             if (menuShot == 320) client.currentScreen.mouseClicked(client.currentScreen.width / 2 - 100 + 145, 44, 0);
+            if (menuShot == 55 || menuShot == 400 || menuShot == 450 || menuShot == 500) take();
+            if (menuShot == 370) client.setScreen(new com.kokuhaku.screen.PartyScreen(title));
+            if (menuShot == 420) client.setScreen(new com.kokuhaku.screen.QuitScreen(title));
+            if (menuShot == 470) client.setScreen(new com.kokuhaku.screen.DifficultyScreen(title));
+            if (menuShot == 520) client.setScreen(title);
         }
         if (!UI || !ClientRun.active) return;
         uiTicks++;

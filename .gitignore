@@ -28,3 +28,7 @@ tools/launcher/map.txt.bak
 .idea/
 *.iml
 .vscode/
+
+# Local tool output
+/logs/
+/.claude/worktrees/

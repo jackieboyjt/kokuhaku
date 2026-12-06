@@ -116,6 +116,7 @@ public class KokuhakuClient implements ClientModInitializer {
                 new Identifier(MOD_ID, "shota"), mod, ResourcePackActivationType.ALWAYS_ENABLED));
         KeyBindings.init();
         HudRenderCallback.EVENT.register(RunHud::render);
+        HudRenderCallback.EVENT.register(DialogueScreen::renderLeaving);
         HudRenderCallback.EVENT.register(com.kokuhaku.client.PhoneBanner::render);
         ClientTickEvents.END_CLIENT_TICK.register(com.kokuhaku.client.PhotoAlbum::tick);
         ClientTickEvents.END_CLIENT_TICK.register(com.kokuhaku.client.Snowfall::tick);
@@ -132,6 +133,7 @@ public class KokuhakuClient implements ClientModInitializer {
             unbindTheRest(client);
             StepRule.tick(client);
             com.kokuhaku.client.Unease.tick(client);
+            com.kokuhaku.client.BodyFeel.tick(client);
             if (client.player != null && ClientRun.active) {
                 // Only two slots to your name.
                 if (client.player.getInventory().selectedSlot > 1) client.player.getInventory().selectedSlot = 0;
@@ -150,6 +152,7 @@ public class KokuhakuClient implements ClientModInitializer {
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             sameVersion = false;
             ClientRun.reset();
+            com.kokuhaku.client.BodyFeel.reset();
             com.kokuhaku.client.RadioPlayer.stop(client);
             Cutscene.stop();
             Party.reset();

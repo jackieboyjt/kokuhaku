@@ -140,9 +140,12 @@ final class HerPoses {
     static void inTheRoom(PlayerEntityModel<StudentEntity> m, float age, int mood, float weight, float idling, float winded) {
         idle(m, age, idling);
         // She's breathing. It's the first thing you notice. After the bat, you can see it from across the room.
-        float breath = MathHelper.sin(age * (0.09f + 0.16f * winded)), deep = 1f + 3f * winded;
+        // In quickly and out slowly, with a rest between; winded, there's no rest, and the shoulders heave with it.
+        float breath = Mannerisms.breath(age * (0.014f + 0.03f * winded)) * 2f - 1f, deep = 1f + 3f * winded;
         m.rightArm.roll += breath * 0.025f * deep;
         m.leftArm.roll -= breath * 0.025f * deep;
+        m.rightArm.pivotY -= (breath + 1f) * 0.12f * deep;
+        m.leftArm.pivotY -= (breath + 1f) * 0.12f * deep;
         m.head.pitch += breath * 0.018f * deep;
         switch (mood) {
             case DELIGHTED -> {
@@ -175,11 +178,20 @@ final class HerPoses {
      */
     static void placed(PlayerEntityModel<StudentEntity> m, float age, float stride, float phase, float kneel, float flat, float kick, float sit) {
         if (stride > 0.01f) {
+            // Unhurried: a leg reaches further forward than it pushes back, the arms trail the legs a little and
+            // come in across her front on the forward swing, and the head holds still against the hips.
             float swing = MathHelper.sin(phase) * 0.62f * stride;
-            m.rightLeg.pitch = swing;
-            m.leftLeg.pitch = -swing;
-            m.rightArm.pitch -= swing * 0.6f;
-            m.leftArm.pitch += swing * 0.6f;
+            m.rightLeg.pitch = swing < 0f ? swing * 1.1f : swing * 0.85f;
+            m.leftLeg.pitch = -swing > 0f ? -swing * 0.85f : -swing * 1.1f;
+            m.rightLeg.yaw = 0.05f * stride;
+            m.leftLeg.yaw = -0.05f * stride;
+            float arms = MathHelper.sin(phase - 0.3f) * 0.62f * stride * 0.6f;
+            m.rightArm.pitch -= arms;
+            m.leftArm.pitch += arms;
+            m.rightArm.yaw -= 0.14f * Math.max(0f, arms);
+            m.leftArm.yaw += 0.14f * Math.max(0f, -arms);
+            m.head.yaw -= MathHelper.sin(phase) * 0.06f * stride;
+            m.head.pitch += Math.abs(MathHelper.cos(phase)) * 0.03f * stride;
         }
         if (kneel > 0.01f) {
             float hands = ease(flat / 0.5f), under = ease((flat - 0.5f) / 0.5f);

@@ -35,7 +35,7 @@ public class JobScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        context.fill(0, 0, width, height, 0xB0000000);
+        Ui.backdrop(context, this);
         int x = width / 2 - 120, y = height / 2 - 40;
         context.drawTextWithShadow(textRenderer, title, x, y, 0xFFE8E2E4);
         context.drawTextWrapped(textRenderer, Text.literal(job.description + " Mistakes come off your pay. Too many and you're sent home. Coworkers love to gossip."), x, y + 14, 240, 0xFF9A9AA2);

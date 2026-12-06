@@ -41,6 +41,8 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
     /** How far through a throw the bat leaves her hand. */
     public static final float RELEASE = 0.5f;
     private static final float BAT_HANGS = 55f, WALK_BOB = 0.04f;
+    /** Her sprint, running away: strides a tick (radians), and how high each one carries her, in blocks. */
+    private static final float SPRINT_RATE = 0.85f, SPRINT_LIFT = 0.11f;
     /** Hips on the seat, which puts their eyes level with yours when you're sat down too. */
     private static final double SEATED_LOW = 0.62, LABEL_AT = 2.05;
     private static final float LABEL_SIZE = 0.72f;
@@ -73,7 +75,7 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
         if (MenuScene.isMenuGirl(entity)) return MenuScene.cycle().girl();
         // In a party you never get a proper look at her, so nobody caught has anything to tell.
         // Only the bat counts: a teacher's chalk doesn't make her anyone.
-        if (ClientRun.party > 1 && (entity.getY() > 90 || entity.getMainHandStack().isOf(ModItems.BAT))) {
+        if (ClientRun.party > 1 && (com.kokuhaku.world.MenuRoom.holds(entity) || entity.getMainHandStack().isOf(ModItems.BAT))) {
             return (int) (System.currentTimeMillis() / 90 % StudentSkins.GIRL_COUNT);
         }
         return entity.getSkin();
@@ -135,7 +137,7 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
     /** Just over their actual head, sat down or not, and not filling the screen from across a table. */
     @Override
     protected void renderLabelIfPresent(StudentEntity entity, net.minecraft.text.Text text, MatrixStack matrices, VertexConsumerProvider consumers, int light) {
-        float seated = entity.getY() <= 90 && entity.getPeek() == 0 ? Mannerisms.sat(entity) : 0f;
+        float seated = !com.kokuhaku.world.MenuRoom.holds(entity) && entity.getPeek() == 0 ? Mannerisms.sat(entity) : 0f;
         matrices.push();
         matrices.translate(0, LABEL_AT - SEATED_LOW * seated - entity.getNameLabelHeight() * LABEL_SIZE, 0);
         matrices.scale(LABEL_SIZE, LABEL_SIZE, LABEL_SIZE);
@@ -184,6 +186,13 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
         if (s < 0.42f) return MathHelper.lerp(smooth(s / 0.42f), 0f, 0.5f);
         if (s < 0.58f) return MathHelper.lerp((s - 0.42f) / 0.16f, 0.5f, -0.55f);
         return MathHelper.lerp(smooth((s - 0.58f) / 0.42f), -0.55f, 0f);
+    }
+
+    /** A sprinting leg: forward is negative. It reaches further forward than back, and comes through quicker than it pushes off. */
+    private static float sprintLeg(float phase) {
+        float skewed = phase + 0.35f * MathHelper.cos(phase);
+        float v = MathHelper.sin(skewed);
+        return v < 0f ? v * 1.3f : v * 0.85f;
     }
 
     private void twist(float yaw) {
@@ -324,7 +333,7 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
 
         boolean sitting = entity.isSittingDown();
         model.child = false;
-        boolean inTown = entity.getY() <= 90 && entity.getPeek() == 0;
+        boolean inTown = !com.kokuhaku.world.MenuRoom.holds(entity) && entity.getPeek() == 0;
         Vec3d exactly = entity.getLerpedPos(tickDelta);
         if (inTown) Mannerisms.frame(entity, exactly);
         float seated = inTown ? Mannerisms.sat(entity) : sitting ? 1f : 0f;
@@ -347,10 +356,10 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
             model.head.yaw = MathHelper.sin(age * 0.45f) * 0.16f;
         }
         if (pose != Pose.NONE) plead(age);
-        boolean humanNow = pose == Pose.NONE && !MenuScene.isMenuGirl(entity) && entity.getY() <= 90 && entity.getPeek() == 0
+        boolean humanNow = pose == Pose.NONE && !MenuScene.isMenuGirl(entity) && !com.kokuhaku.world.MenuRoom.holds(entity) && entity.getPeek() == 0
                 && (entity.getMainHandStack().isEmpty() || entity.getMainHandStack().isOf(ModItems.CHALK));
         if (humanNow) Mannerisms.apply(model, entity, age, limbPos, limbSpeed, sitting);
-        boolean umbrella = humanNow && !sitting && entity.getMainHandStack().isEmpty() && (entity.getWorld().isRaining() || Schedule.isSnowDay(ClientRun.day) && entity.getY() <= 90) && entity.getWorld().isSkyVisible(entity.getBlockPos().up(2));
+        boolean umbrella = humanNow && !sitting && entity.getMainHandStack().isEmpty() && (entity.getWorld().isRaining() || Schedule.isSnowDay(ClientRun.day) && !com.kokuhaku.world.MenuRoom.holds(entity)) && entity.getWorld().isSkyVisible(entity.getBlockPos().up(2));
         if (umbrella) {
             model.rightArm.pitch = -1.2f;
             model.rightArm.yaw = -0.25f;
@@ -360,7 +369,7 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
         model.hat.copyTransform(model.head);
         ItemStack held = entity.getMainHandStack();
         // In the room at the end, the last scene drives her head and the bat.
-        boolean endRoom = entity.getY() > 90 && !MenuScene.isActive() && who < StudentEntity.DRAGGED;
+        boolean endRoom = com.kokuhaku.world.MenuRoom.holds(entity) && !MenuScene.isActive() && who < StudentEntity.DRAGGED;
         float swing = endRoom ? JumpscareScreen.batSwing : -1f;
         boolean batInHand = pose == Pose.BAT || pose == Pose.BAT_WALKING || pose == Pose.THROWING && batSwing < RELEASE;
         if (batInHand) held = new ItemStack(ModItems.BAT);
@@ -436,11 +445,25 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
             model.head.roll = peek * -0.45f * leanIn + MathHelper.sin(age * 0.07f) * 0.07f;
             model.hat.copyTransform(model.head);
         } else if (peek == StudentEntity.RUNNING) {
-            float stride = MathHelper.sin(age * 0.9f) * 1.25f;
-            model.rightLeg.pitch = stride;
-            model.leftLeg.pitch = -stride;
-            model.rightArm.pitch = -stride;
-            model.leftArm.pitch = stride;
+            // Flat out: each knee driven high and through, the foot pawing back under her, arms bent and pumping
+            // across her front, shoulders working against the hips, and her head held still through all of it.
+            float phase = age * SPRINT_RATE, s = MathHelper.sin(phase);
+            float right = sprintLeg(phase), left = sprintLeg(phase + MathHelper.PI);
+            model.rightLeg.pitch = right;
+            model.leftLeg.pitch = left;
+            model.rightLeg.yaw = 0f;
+            model.leftLeg.yaw = 0f;
+            twist(s * 0.2f);
+            model.rightArm.pitch = -left * 0.9f - 0.35f;
+            model.leftArm.pitch = -right * 0.9f - 0.35f;
+            model.rightArm.yaw = -0.3f * Math.max(0f, -model.rightArm.pitch);
+            model.leftArm.yaw = 0.3f * Math.max(0f, -model.leftArm.pitch);
+            model.rightArm.roll = 0.14f;
+            model.leftArm.roll = -0.14f;
+            model.head.yaw = -s * 0.16f;
+            model.head.pitch = -0.28f;
+            model.head.roll = 0f;
+            model.hat.copyTransform(model.head);
             model.rightPants.copyTransform(model.rightLeg);
             model.leftPants.copyTransform(model.leftLeg);
             model.rightSleeve.copyTransform(model.rightArm);
@@ -493,7 +516,13 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
         }
         matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180f - bodyYaw + spin + (pose == Pose.NONE ? 0f : eased[TURN])));
         if (leaning) matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-peek * 13f * leanIn));
-        if (peek == StudentEntity.RUNNING) matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-18f));
+        if (peek == StudentEntity.RUNNING) {
+            // Off the ground between strides, highest as her legs pass each other, rolling a little over each foot.
+            float phase = age * SPRINT_RATE;
+            matrices.translate(0, Math.abs(MathHelper.cos(phase)) * SPRINT_LIFT, 0);
+            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(MathHelper.sin(phase) * 3.5f));
+            matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-16f - 4f * Math.abs(MathHelper.sin(phase))));
+        }
         if (who == StudentEntity.HAULING) {
             // Bent to your ankle between heaves, thrown back into each one, and turning to look.
             matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(Cutscene.heaveLook() * 24f));

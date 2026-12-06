@@ -41,7 +41,7 @@ public final class Living {
     }
 
     private static StudentEntity her(MinecraftServer server, RunState s) {
-        return server.getOverworld().getEntitiesByType(Kokuhaku.STUDENT, e -> e.getSkin() == s.livingWith && e.getY() < 90).stream().findFirst().orElse(null);
+        return server.getOverworld().getEntitiesByType(Kokuhaku.STUDENT, e -> e.getSkin() == s.livingWith && !com.kokuhaku.world.MenuRoom.holds(e)).stream().findFirst().orElse(null);
     }
 
     static void clear() {
@@ -160,7 +160,7 @@ public final class Living {
         if (!active(s)) return null;
         int id = s.livingWith;
         if (id < 0 || s.bonk || s.dead.contains(id) || s.caught.contains(id)) return null;
-        return p.server.getOverworld().getEntitiesByType(Kokuhaku.STUDENT, e -> e.getSkin() == id && e.getY() < 90).stream().findFirst().orElse(null);
+        return p.server.getOverworld().getEntitiesByType(Kokuhaku.STUDENT, e -> e.getSkin() == id && !com.kokuhaku.world.MenuRoom.holds(e)).stream().findFirst().orElse(null);
     }
 
     /** What she'd rather hear than the lesson. The first answer is the one she wants. */

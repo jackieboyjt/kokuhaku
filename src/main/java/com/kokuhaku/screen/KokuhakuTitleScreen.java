@@ -46,6 +46,8 @@ public class KokuhakuTitleScreen extends Screen {
     private static final float SPECTATOR_ALPHA = 0.3f;
     /** Whose box has its little menu open, or -1. */
     private int menuFor = -1;
+    /** Who that menu was opened for, so it can close if they leave or the boxes shuffle round. */
+    private java.util.UUID menuMember = null;
 
     private final Random random = new Random();
     private final MenuAmbience ambience = new MenuAmbience();
@@ -59,6 +61,10 @@ public class KokuhakuTitleScreen extends Screen {
 
     private final long opened = cameUp ? 0L : System.currentTimeMillis();
     private static final long FADE_IN_MS = 1800;
+    /** When the petals and dust started, so they carry on from where they were when you come back from Settings. */
+    private static final long SCENE_START = System.currentTimeMillis();
+    /** How long after the menu comes up the first button arrives, and the gap before each one after it. */
+    private static final long BUTTONS_AFTER_MS = 1500, BUTTON_GAP_MS = 120;
 
     public KokuhakuTitleScreen() {
         super(Text.literal("Kokuhaku"));
@@ -104,7 +110,23 @@ public class KokuhakuTitleScreen extends Screen {
                 b -> client.setScreen(new HowToPlayScreen(this))));
         addDrawableChild(new MenuButton(x, y + below + (Party.isGuest(client) ? 72 : 48), 150, 20, KokuhakuClient.menuText("Settings"),
                 b -> client.setScreen(new SettingsScreen(this))));
+        // The first time, the buttons come in one after another once the room's come up out of the dark.
+        if (opened != 0L && System.currentTimeMillis() - opened < BUTTONS_AFTER_MS) {
+            int i = 0;
+            for (var child : children()) if (child instanceof MenuButton b) b.appearAt(opened + BUTTONS_AFTER_MS + BUTTON_GAP_MS * i++);
+        }
         memberMenu();
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        // The party changed under an open menu: someone left, or everyone moved along a box.
+        if (menuFor >= 0 && (menuFor >= Party.members.size() || !Party.members.get(menuFor).id().equals(menuMember))) {
+            menuFor = -1;
+            menuMember = null;
+            clearAndInit();
+        }
     }
 
     private boolean mine(Party.Member m) {
@@ -115,6 +137,7 @@ public class KokuhakuTitleScreen extends Screen {
     private void memberMenu() {
         if (menuFor < 0 || menuFor >= Party.members.size()) return;
         Party.Member m = Party.members.get(menuFor);
+        menuMember = m.id();
         int x = menuX(), y = menuY();
         addDrawableChild(new MenuButton(x + 6, y + 4, MENU_W - 8, 14, KokuhakuClient.menuText("View profile"), b -> {
             menuFor = -1;
@@ -153,8 +176,11 @@ public class KokuhakuTitleScreen extends Screen {
         for (int i = 0; i < BOXES; i++) {
             int x = boxX(i), y = boxY();
             boolean hover = mouseX >= x && mouseX < x + BOX && mouseY >= y && mouseY < y + BOX;
-            context.fill(x, y, x + BOX, y + BOX, hover && !guest ? 0x70200810 : 0x60000000);
-            context.drawBorder(x, y, BOX, BOX, hover && !guest ? 0xFFE0283C : 0x50FFFFFF);
+            boolean lit = hover && (!guest || i < members.size());
+            Ui.shadow(context, x, y, x + BOX, y + BOX, 1f);
+            context.fillGradient(x, y, x + BOX, y + BOX, lit ? 0x90301018 : 0x80141016, lit ? 0xA0180810 : 0x90060406);
+            context.drawBorder(x, y, BOX, BOX, lit ? 0xFFE0283C : 0x30FFFFFF);
+            if (!lit) Ui.fadeLine(context, x, x + BOX, y, 0x80E0283C);
             if (i < members.size()) {
                 Party.Member m = members.get(i);
                 PlayerListEntry entry = client.getNetworkHandler().getPlayerListEntry(m.id());
@@ -260,32 +286,30 @@ public class KokuhakuTitleScreen extends Screen {
                 context.fill(0, y, width, y + h, random.nextBoolean() ? 0x30FFFFFF : 0x60000000);
             }
         }
-        // Shade the left side so the menu text stays readable.
-        for (int i = 0; i < 8; i++) {
-            context.fill(0, 0, width * (8 - i) / 20, height, 0x10000000);
-        }
+        double t = (now - SCENE_START) / 1000.0;
+        float in = opened == 0L ? 1f : Ui.easeOut((now - opened) / (float) (FADE_IN_MS + 600));
+        TitleAtmosphere.light(context, width, height, t);
+        TitleAtmosphere.dust(context, width, height, t, in);
+        TitleAtmosphere.petals(context, width, height, t, in, Math.max(1f, height / 240f));
+        // Shade the left side so the menu text stays readable, softly, with no edge to it.
+        Ui.hGradient(context, 0, 0, width * 0.5f, height, 0xB0050306, 0x00050306);
+        Ui.vignette(context, width, height, 0.7f);
+        // Darker bands top and bottom, like a film.
+        context.fillGradient(0, 0, width, height / 7, 0x90000000, 0x00000000);
+        context.fillGradient(0, height - height / 6, width, height, 0x00000000, 0xA0000000);
 
         int x = Math.max(24, width / 12);
-        context.getMatrices().push();
-        context.getMatrices().translate(x, height / 2f - 50, 0);
-        context.getMatrices().scale(3f, 3f, 1f);
-        // Minecraft's own &k: the letters never hold still, and there's nothing underneath to read.
-        context.drawTextWithShadow(textRenderer, Text.literal("xxxxxxxx").formatted(Formatting.OBFUSCATED), 0, 0, 0xFFE8E2E4);
-        context.getMatrices().pop();
-        context.drawTextWithShadow(textRenderer, KokuhakuClient.menuText(endings), x, height - 18, 0xFF6C6C74);
-        context.drawTextWithShadow(textRenderer, KokuhakuClient.menuText("someone left a note in your locker"),
-                x, height / 2 - 18, 0xFF8C7C80);
+        renderTitle(context, x, now, in);
+        Ui.small(context, textRenderer, endings, x, height - 16, 0xFF6C6C74, false);
 
         if (Party.isGuest(client)) {
             context.drawTextWithShadow(textRenderer, KokuhakuClient.menuText("Waiting for the host..."), x, height / 2 + 6, 0xFF8C7C80);
         }
-        if (menuFor >= 0) {
-            context.fill(menuX(), menuY(), menuX() + MENU_W, menuY() + MENU_H, 0xE0100C10);
-            context.drawBorder(menuX(), menuY(), MENU_W, MENU_H, 0x50FFFFFF);
-        }
+        if (menuFor >= 0) Ui.panel(context, menuX(), menuY(), menuX() + MENU_W, menuY() + MENU_H, 1f);
         super.render(context, mouseX, mouseY, delta);
         renderParty(context, mouseX, mouseY);
         renderIdle(context, idle);
+        Ui.lifting(context, this);
         renderFadeIn(context, now);
     }
 
@@ -293,6 +317,51 @@ public class KokuhakuTitleScreen extends Screen {
      * Turns her head towards the point in the room that sits under the mouse,
      * or straight at the camera when you've gone still.
      */
+    /**
+     * The name of the game, which never holds still long enough to read: big,
+     * with a red ghost of it that slips out of line now and then, a line under it
+     * that draws itself across when the menu comes up, and the note's words
+     * typed out beneath.
+     */
+    private void renderTitle(DrawContext context, int x, long now, float in) {
+        int y = height / 2 - 50;
+        Text name = Text.literal("xxxxxxxx").formatted(Formatting.OBFUSCATED);
+        // Every few seconds the red copy jumps out of register for a moment.
+        long beat = now / 90;
+        boolean slip = (beat % 47) < 3 || MenuScene.cycle().glitching();
+        float dx = slip ? (beat % 2 == 0 ? 2.5f : -1.5f) : 0.6f;
+        var m = context.getMatrices();
+        m.push();
+        m.translate(x + dx, y + (slip ? 0.5f : 0f), 0);
+        m.scale(3f, 3f, 1f);
+        context.drawText(textRenderer, name, 0, 0, Ui.fade(0xFFE0283C, (slip ? 0.75f : 0.4f) * in), false);
+        m.pop();
+        m.push();
+        m.translate(x, y, 0);
+        m.scale(3f, 3f, 1f);
+        // Minecraft's own &k: the letters never hold still, and there's nothing underneath to read.
+        context.drawTextWithShadow(textRenderer, name, 0, 0, Ui.fade(0xFFF0EAEC, in));
+        m.pop();
+        int full = textRenderer.getWidth(name) * 3 + 30;
+        float drawn = Ui.easeOut(opened == 0L ? 1f : (now - opened - 900) / 1100f);
+        if (drawn > 0f) {
+            Ui.trailLine(context, x, x + full * drawn, y + 30, 0xD0E0283C);
+            Ui.diamond(context, x + (int) (full * drawn), y + 30, Ui.fade(0xFFE0283C, drawn));
+        }
+        // The note's words, a letter at a time.
+        String tag = "someone left a note in your locker";
+        long typing = opened == 0L ? Long.MAX_VALUE : now - opened - 1400;
+        int letters = typing < 0 ? 0 : (int) Math.min(tag.length(), typing / 45);
+        if (letters > 0) {
+            String part = tag.substring(0, letters);
+            context.drawTextWithShadow(textRenderer, KokuhakuClient.menuText(part), x, y + 36, 0xFFA89498);
+            if (letters < tag.length() || (now / 500) % 2 == 0) {
+                int cx = x + textRenderer.getWidth(KokuhakuClient.menuText(part)) + 1;
+                context.fill(cx, y + 36, cx + 1, y + 45, 0xA0E0283C);
+            }
+        }
+    }
+
     private void aimGirlHead(int mouseX, int mouseY, boolean stare) {
         StudentEntity girl = MenuScene.girl(client);
         if (girl == null) {

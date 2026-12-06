@@ -44,7 +44,7 @@ public class VendingScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        context.fill(0, 0, width, height, 0xB0000000);
+        Ui.backdrop(context, this);
         int x = width / 2 - 110, y = height / 2 - 56;
         context.drawTextWithShadow(textRenderer, title, x, y, 0xFFE8E2E4);
         context.drawTextWithShadow(textRenderer, Text.literal("You have " + Schedule.yen(yen)), x, y + 12, 0xFFD8B860);

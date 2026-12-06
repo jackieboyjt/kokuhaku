@@ -111,7 +111,7 @@ public final class RunHud {
         int h = context.getScaledWindowHeight();
 
         // In her room there's no clock and nothing to carry.
-        boolean free = client.player.getY() < 90;
+        boolean free = !com.kokuhaku.world.MenuRoom.holds(client.player);
         renderDread(context, w, h);
         renderTemper(context, tr, w, h);
         renderArrow(context, tr, client, w, h);
@@ -120,6 +120,9 @@ public final class RunHud {
         Text day = KokuhakuClient.menuText("Day " + ClientRun.day + "  ·  " + Schedule.WEEKDAYS[Schedule.weekday(ClientRun.day)]);
         Text time = KokuhakuClient.menuText(Schedule.clock(ClientRun.minute));
         if (free) {
+            // A soft dark corner behind the clock, so it reads over a bright sky without a box round it.
+            int reach = Math.max(tr.getWidth(day), 120) + 40;
+            com.kokuhaku.screen.Ui.glow(context, w, 0, reach, 100, 0x68000000);
             context.drawTextWithShadow(tr, day, w - tr.getWidth(day) - 8, 8, 0xFFD8D0D4);
             context.drawTextWithShadow(tr, time, w - tr.getWidth(time) - 8, 20, 0xFF9A9AA2);
         }
@@ -176,6 +179,9 @@ public final class RunHud {
             context.getMatrices().scale(2.2f, 2.2f, 1f);
             context.drawCenteredTextWithShadow(tr, KokuhakuClient.menuText(a.title()), 0, 0, a8 | 0xE8E2E4);
             context.getMatrices().pop();
+            // A red line under the day's title that fades at its ends, as the menus have.
+            int half = (int) (tr.getWidth(KokuhakuClient.menuText(a.title())) * 1.1f) + 30;
+            com.kokuhaku.screen.Ui.fadeLine(context, w / 2f - half, w / 2f + half, 51, (int) (alpha * 0xB0) << 24 | 0xE0283C);
         }
         if (!a.subtitle().isEmpty()) {
             // Long lines wrap, or both ends fall off a narrow screen.

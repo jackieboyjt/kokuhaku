@@ -34,7 +34,7 @@ public final class Snowfall {
 
     public static void tick(MinecraftClient client) {
         if (client.world == null || client.player == null || client.isPaused() || !ClientRun.active || MenuScene.isActive()) return;
-        if (client.player.getY() > 90 || !Schedule.isSnowDay(ClientRun.day)) return;
+        if (com.kokuhaku.world.MenuRoom.holds(client.player) || !Schedule.isSnowDay(ClientRun.day)) return;
         for (int i = 0; i < FLAKES_A_TICK; i++) {
             double x = client.player.getX() + (RANDOM.nextDouble() * 2 - 1) * REACH;
             double z = client.player.getZ() + (RANDOM.nextDouble() * 2 - 1) * REACH;
@@ -51,7 +51,7 @@ public final class Snowfall {
     private static void breath(MinecraftClient client) {
         ClientPlayerEntity you = client.player;
         for (Entity e : client.world.getEntities()) {
-            if (e == you || !e.isAlive() || e.isInvisible() || e.isSpectator() || e.hasVehicle() || e.getY() > 90) continue;
+            if (e == you || !e.isAlive() || e.isInvisible() || e.isSpectator() || e.hasVehicle() || com.kokuhaku.world.MenuRoom.holds(e)) continue;
             if (e instanceof StudentEntity s) {
                 if (s.getPeek() != 0) continue;
             } else if (!(e instanceof AbstractClientPlayerEntity)) {

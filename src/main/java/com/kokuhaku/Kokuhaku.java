@@ -43,6 +43,7 @@ public class Kokuhaku implements ModInitializer {
         ModBlocks.init();
         ModItems.init();
         ModSounds.init();
+        net.minecraft.registry.Registry.register(net.minecraft.registry.Registries.CHUNK_GENERATOR, new net.minecraft.util.Identifier(MOD_ID, "chinetsu"), com.kokuhaku.world.terrain.ChinetsuTerrain.CODEC);
         FabricDefaultAttributeRegistry.register(STUDENT, StudentEntity.createStudentAttributes());
 
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
@@ -99,7 +100,7 @@ public class Kokuhaku implements ModInitializer {
             server.execute(() -> com.kokuhaku.game.Phone.open(player, refresh));
         });
         ServerPlayNetworking.registerGlobalReceiver(Net.GHOST_SAY, (server, player, handler, buf, sender) -> {
-            int count = Math.min(buf.readVarInt(), com.kokuhaku.game.Phone.GHOST_MOST + 1);
+            int count = Math.max(0, Math.min(buf.readVarInt(), com.kokuhaku.game.Phone.GHOST_MOST + 1));
             int[] words = new int[count];
             for (int i = 0; i < count; i++) words[i] = buf.readVarInt();
             server.execute(() -> com.kokuhaku.game.Phone.ghostSays(player, words));

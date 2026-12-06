@@ -41,9 +41,27 @@ public final class MenuScene {
         return active;
     }
 
+    private static final long DRIFT_START = System.currentTimeMillis();
+
+    /**
+     * How far the menu camera has wandered from where it's put, as x, y, z
+     * offsets in blocks and yaw, pitch in degrees. A few slow waves that never
+     * line up, so it breathes and sways without ever visibly repeating, and
+     * small enough that she stays framed where the room was built to frame her.
+     */
+    public static double[] drift() {
+        double t = (System.currentTimeMillis() - DRIFT_START) / 1000.0;
+        double yaw = Math.sin(t * 0.21) * 1.1 + Math.sin(t * 0.077 + 1.3) * 0.7;
+        double pitch = Math.sin(t * 0.17 + 0.4) * 0.45 + Math.sin(t * 0.05) * 0.35;
+        double x = Math.sin(t * 0.13 + 2.0) * 0.05;
+        double y = Math.sin(t * 0.31) * 0.025;
+        double z = Math.sin(t * 0.11 + 0.7) * 0.05;
+        return new double[] {x, y, z, yaw, pitch};
+    }
+
     /** In the menu the only student around is the girl. */
     public static boolean isMenuGirl(StudentEntity entity) {
-        return active && entity.getWorld().isClient && entity.getY() > 90;
+        return active && entity.getWorld().isClient && com.kokuhaku.world.MenuRoom.holds(entity);
     }
 
     public static StudentEntity girl(MinecraftClient client) {

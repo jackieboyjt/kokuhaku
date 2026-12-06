@@ -1,6 +1,7 @@
 package com.kokuhaku.mixin;
 
 import com.kokuhaku.client.Cutscene;
+import com.kokuhaku.client.MenuScene;
 import net.minecraft.client.render.Camera;
 import net.minecraft.entity.Entity;
 import net.minecraft.world.BlockView;
@@ -12,7 +13,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * During a cutscene the camera goes wherever the scene says. It stays in
- * first-person mode, so your body is never drawn.
+ * first-person mode, so your body is never drawn. Behind the main menu it
+ * drifts a little instead (see MenuScene.drift).
  */
 @Mixin(Camera.class)
 public abstract class CameraMixin {
@@ -22,9 +24,36 @@ public abstract class CameraMixin {
     @Shadow
     protected abstract void setRotation(float yaw, float pitch);
 
+    @Shadow
+    public abstract net.minecraft.util.math.Vec3d getPos();
+
+    /** Your own body: a bad leg, an empty stomach, the cold, a fright. Nothing during a scene, which has its own camera. */
+    @Inject(method = "update", at = @At("TAIL"))
+    private void kokuhaku$bodyFeel(BlockView area, Entity focused, boolean third, boolean inverse, float tickDelta, CallbackInfo ci) {
+        if (third || focused == null || com.kokuhaku.client.Cutscene.active()) return;
+        net.minecraft.client.MinecraftClient client = net.minecraft.client.MinecraftClient.getInstance();
+        if (focused != client.player) return;
+        // Only the height here. The turn and tilt go on the view itself (GameRendererMixin), like the game's own bobbing,
+        // so the camera that culling, sound and aiming go by stays where you're really looking.
+        float dip = com.kokuhaku.client.BodyFeel.dip(client, tickDelta);
+        if (dip != 0f) {
+            net.minecraft.util.math.Vec3d at = getPos();
+            setPos(at.x, at.y - dip, at.z);
+        }
+    }
+
     @Inject(method = "update", at = @At("TAIL"))
     private void kokuhaku$cutsceneCamera(BlockView area, Entity focused, boolean third, boolean inverse, float tickDelta, CallbackInfo ci) {
-        if (!Cutscene.active() || focused == null) return;
+        if (focused == null) return;
+        if (!Cutscene.active() && MenuScene.isActive()) {
+            // Behind the main menu the camera's never quite still, as if someone's holding it.
+            Camera self = (Camera) (Object) this;
+            double[] d = MenuScene.drift();
+            setRotation(self.getYaw() + (float) d[3], self.getPitch() + (float) d[4]);
+            setPos(self.getPos().x + d[0], self.getPos().y + d[1], self.getPos().z + d[2]);
+            return;
+        }
+        if (!Cutscene.active()) return;
         double[] c = Cutscene.camera(focused, tickDelta);
         setRotation((float) c[3], (float) c[4]);
         setPos(c[0], c[1], c[2]);

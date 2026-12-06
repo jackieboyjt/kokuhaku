@@ -159,8 +159,9 @@ public class BagScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        context.fill(0, 0, width, height, 0xD0000000);
+        Ui.backdrop(context, this);
         int x = Math.max(16, width / 2 - 220);
+        Ui.fadeLine(context, x - 8, Math.min(width - 8, width / 2 + 228), 31, 0x90E0283C);
         Icons.draw(context, Icons.BAG, x, 10, 1);
         context.drawTextWithShadow(textRenderer, title, x + 22, 15, 0xFFE8E2E4);
 

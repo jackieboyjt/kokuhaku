@@ -93,7 +93,7 @@ public final class Pe {
         java.util.Collections.shuffle(classmates, RANDOM);
         // The ones on the deck get in the water themselves, so nobody's in two places at once.
         List<StudentEntity> onDeck = new ArrayList<>(world.getEntitiesByType(Kokuhaku.STUDENT, e -> classmates.contains(e.getSkin())
-                && e.getSkin() != s.livingWith && e.getY() < 90 && !e.isAiDisabled() && e.getPeek() == 0 && !e.hasVehicle()
+                && e.getSkin() != s.livingWith && !com.kokuhaku.world.MenuRoom.holds(e) && !e.isAiDisabled() && e.getPeek() == 0 && !e.hasVehicle()
                 && !Townsfolk.isOne(e) && !Teachers.isOne(e) && !e.isTalking() && !e.isChatting() && !e.isSittingDown() && there(e.getPos(), s.day)));
         java.util.Collections.shuffle(onDeck, RANDOM);
         List<Integer> elsewhere = new ArrayList<>(classmates);
