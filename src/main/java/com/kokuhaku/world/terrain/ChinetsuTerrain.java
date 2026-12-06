@@ -193,17 +193,18 @@ public final class ChinetsuTerrain extends ChunkGenerator {
         if (steep) return; // bare rock, in its bands
         BlockState surface;
         if (top > 125) surface = patch > 0.3 ? GRAVEL : patch < -0.3 ? COARSE : GRASS;
-        else if (top > 58 && patch > 0.45) surface = PODZOL;
-        else if (patch < -0.55) surface = COARSE;
-        else if (slope == 3) {
-            // Too steep for a depth of soil: turf straight on the rock, so the rock shows in every step, and bare in places.
-            if (patch > -0.25) set(chunk, lx, top, lz, GRASS);
+        else if (slope >= 2) {
+            // Too steep for a depth of soil. Moss holds on straight over the rock, green down the face of
+            // each step as a grass bank wouldn't be, and here and there the rock is bare.
+            if (slope == 3 && patch < -0.3) return;
+            set(chunk, lx, top, lz, patch > -0.45 ? MOSS : GRASS);
             return;
         }
+        else if (top > 58 && patch > 0.45) surface = PODZOL;
+        else if (patch < -0.55) surface = COARSE;
         else if (top < 45 && patch > 0.6) surface = MOSS;
         else surface = GRASS;
-        // Soil's thin on a slope: what shows on the side of a rise is the rock under it.
-        for (int y = top - (slope >= 2 ? 1 : 3); y < top; y++) set(chunk, lx, y, lz, DIRT);
+        for (int y = top - 3; y < top; y++) set(chunk, lx, y, lz, DIRT);
         set(chunk, lx, top, lz, surface);
     }
 
@@ -232,7 +233,7 @@ public final class ChinetsuTerrain extends ChunkGenerator {
             }
         }
 
-        int tries = 18;
+        int tries = 26;
         for (int n = 0; n < tries; n++) {
             int x = pos.getStartX() + random.nextInt(16), z = pos.getStartZ() + random.nextInt(16);
             int y = world.getTopY(Heightmap.Type.WORLD_SURFACE_WG, x, z);
@@ -247,7 +248,8 @@ public final class ChinetsuTerrain extends ChunkGenerator {
             int x = pos.getStartX() + random.nextInt(16), z = pos.getStartZ() + random.nextInt(16);
             int y = world.getTopY(Heightmap.Type.WORLD_SURFACE_WG, x, z);
             BlockPos at = new BlockPos(x, y, z);
-            if (!world.getBlockState(at.down()).isOf(Blocks.GRASS_BLOCK) || !world.getBlockState(at).isAir()) continue;
+            BlockState under = world.getBlockState(at.down());
+            if (!(under.isOf(Blocks.GRASS_BLOCK) || under.isOf(Blocks.MOSS_BLOCK)) || !world.getBlockState(at).isAir()) continue;
             double kind = land.kinds.sample(x / 200.0, z / 200.0);
             int roll = random.nextInt(100);
             BlockState plant = roll < 4 && y < 60 ? (random.nextBoolean() ? Blocks.CORNFLOWER : Blocks.OXEYE_DAISY).getDefaultState()
@@ -271,7 +273,7 @@ public final class ChinetsuTerrain extends ChunkGenerator {
         double coast = land.seaward(x, z), kind = land.kinds.sample(x / 200.0, z / 200.0), cherry = land.cherries.sample(x / 110.0, z / 110.0);
         RegistryKey<ConfiguredFeature<?, ?>> pick;
         if (y > 112) {
-            density *= 0.45;
+            density *= 0.7;
             pick = random.nextInt(5) < 3 ? TreeConfiguredFeatures.SPRUCE : TreeConfiguredFeatures.PINE;
         } else if (coast > -0.3) {
             // Pines, on the cliffs over the sea.

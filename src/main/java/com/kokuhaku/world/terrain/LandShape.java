@@ -126,7 +126,8 @@ public final class LandShape {
 
     /** 0 in a clearing, 1 in the thick of the woods: meadows open up here and there, more of them lower down. */
     double woods(int x, int z, int y) {
-        double open = fbm(patches, x / 140.0 + 300, z / 140.0, 2) + (y > 70 ? 0.15 : 0);
+        // The mountainsides are wooded nearly to the top; the clearings are lower down, by the fields.
+        double open = fbm(patches, x / 140.0 + 300, z / 140.0, 2) - (y > 50 ? 0.2 : 0);
         return smooth(-0.35, 0.05, open);
     }
 
