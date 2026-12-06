@@ -352,6 +352,9 @@ public class DifficultyScreen extends Screen {
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         context.fill(0, 0, width, height, BACKGROUND);
+        // A little warmth on her side of the room, and the dark closing in round the edges.
+        Ui.glow(context, width * 0.78f, height * 0.6f, width * 0.45f, height * 0.6f, 0x1C701020);
+        Ui.vignette(context, width, height, 0.75f);
         int x = Math.max(24, width / 12);
         // Once she's seen you looking at it, she doesn't let it go until you look at something else.
         int impossibleY = height / 2 - 50 + 72;
@@ -370,7 +373,10 @@ public class DifficultyScreen extends Screen {
             if (begging) renderHer(context, mouseX, mouseY);
         }
         renderShards(context, System.currentTimeMillis());
-        if (!smashing) context.drawTextWithShadow(textRenderer, title, x, height / 2 - 72, 0xFFE8E2E4);
+        if (!smashing) {
+            context.drawTextWithShadow(textRenderer, title, x, height / 2 - 72, 0xFFE8E2E4);
+            Ui.trailLine(context, x, x + 170, height / 2 - 61, 0xC0E0283C);
+        }
         super.render(context, mouseX, mouseY, delta);
 
         if (smashing) {

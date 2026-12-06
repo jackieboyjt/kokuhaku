@@ -55,10 +55,15 @@ public class ProfileScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        context.fill(0, 0, width, height, 0xE0000000);
+        Ui.backdrop(context, this);
         int left = Math.max(16, width / 2 - WIDE / 2), right = Math.min(width - 16, width / 2 + WIDE / 2);
         int y = 20;
-        context.drawTextWithShadow(textRenderer, Text.literal(member.name()), left, y, 0xFFE8E2E4);
+        context.getMatrices().push();
+        context.getMatrices().translate(left, y - 4, 0);
+        context.getMatrices().scale(1.5f, 1.5f, 1f);
+        context.drawTextWithShadow(textRenderer, Text.literal(member.name()), 0, 0, 0xFFE8E2E4);
+        context.getMatrices().pop();
+        Ui.trailLine(context, left, Math.min(right, left + 220), y + 11, 0xC0E0283C);
         y += 22;
         stat(context, left + COLUMN / 2, y, "Wins", Integer.toString(member.wins()), GREEN);
         stat(context, left + COLUMN * 3 / 2, y, "Losses", Integer.toString(member.losses()), RED);

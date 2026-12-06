@@ -3619,8 +3619,11 @@ public final class RunManager {
     }
 
     private static void devVista(ServerPlayerEntity p, int n) {
-        if (n >= VISTAS.length || p.isRemoved()) return;
-        double[] v = VISTAS[n];
+        double[][] vistas = VISTAS;
+        String own = System.getenv("KOKUHAKU_VISTAS");
+        if (own != null) vistas = java.util.Arrays.stream(own.split(";")).map(v -> java.util.Arrays.stream(v.split(",")).mapToDouble(Double::parseDouble).toArray()).toArray(double[][]::new);
+        if (n >= vistas.length || p.isRemoved()) return;
+        double[] v = vistas[n];
         p.getAbilities().allowFlying = true;
         p.getAbilities().flying = true;
         p.sendAbilitiesUpdate();
