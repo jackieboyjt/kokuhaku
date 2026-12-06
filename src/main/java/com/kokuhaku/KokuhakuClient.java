@@ -122,6 +122,20 @@ public class KokuhakuClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(com.kokuhaku.client.Snowfall::tick);
         ClientTickEvents.END_CLIENT_TICK.register(com.kokuhaku.client.VoicePlayer::tick);
         WorldRenderEvents.END.register(context -> com.kokuhaku.client.PhotoAlbum.frameDrawn());
+        WorldRenderEvents.END.register(context -> com.kokuhaku.client.FilmLook.worldDrawn());
+        // The film look's shaders come from resources, so a reload (F3+T, a pack switched) builds them again.
+        ResourceManagerHelper.get(net.minecraft.resource.ResourceType.CLIENT_RESOURCES).registerReloadListener(
+                new net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener() {
+                    @Override
+                    public Identifier getFabricId() {
+                        return new Identifier(MOD_ID, "film_look");
+                    }
+
+                    @Override
+                    public void reload(net.minecraft.resource.ResourceManager manager) {
+                        com.kokuhaku.client.FilmLook.reload();
+                    }
+                });
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             com.kokuhaku.client.GameSettings.tick(client);

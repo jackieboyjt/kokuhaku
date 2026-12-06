@@ -14,7 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Properties;
 
-/** What the Settings screen keeps that Minecraft doesn't: how the window sits, the blood, the microphone. */
+/** What the Settings screen keeps that Minecraft doesn't: how the window sits, the blood, the microphone, the look. */
 public final class GameSettings {
     public enum WindowMode { WINDOWED("Windowed"), BORDERLESS("Borderless"), FULLSCREEN("Fullscreen");
 
@@ -36,6 +36,18 @@ public final class GameSettings {
         }
     }
 
+    /** How strongly the game's own film look is laid over the world. */
+    public enum Visuals { OFF("Off", 0f), SUBTLE("Subtle", 0.5f), FULL("Full", 1f);
+
+        public final String label;
+        public final float strength;
+
+        Visuals(String label, float strength) {
+            this.label = label;
+            this.strength = strength;
+        }
+    }
+
     private static final int WINDOW_W = 1280, WINDOW_H = 720;
 
     public static WindowMode windowMode = WindowMode.FULLSCREEN;
@@ -43,6 +55,7 @@ public final class GameSettings {
     public static float radioLevel = 1f;
     public static Quality quality = Quality.MEDIUM;
     public static boolean noBlood = false;
+    public static Visuals visuals = Visuals.FULL;
     /** The name of the microphone, or empty for whatever Windows says. */
     public static String microphone = "";
     private static boolean loaded = false, applied = false;
@@ -76,6 +89,7 @@ public final class GameSettings {
             Kokuhaku.LOG.warn("Ignoring a setting I don't recognise: {}", e.getMessage());
         }
         quality = parse(Quality.class, p.getProperty("quality"), quality);
+        visuals = parse(Visuals.class, p.getProperty("visuals"), visuals);
         RadioPlayer.level = radioLevel;
         noBlood = Boolean.parseBoolean(p.getProperty("noBlood", "false"));
         microphone = p.getProperty("microphone", "");
@@ -96,6 +110,7 @@ public final class GameSettings {
         p.setProperty("windowMode", windowMode.name());
         p.setProperty("radioLevel", Float.toString(radioLevel));
         p.setProperty("quality", quality.name());
+        p.setProperty("visuals", visuals.name());
         p.setProperty("noBlood", Boolean.toString(noBlood));
         p.setProperty("microphone", microphone);
         try (Writer out = Files.newBufferedWriter(file())) {
