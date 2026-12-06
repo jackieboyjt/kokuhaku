@@ -75,7 +75,7 @@ public final class LandShape {
     }
 
     /** Above 0 is sea, and the further above, the deeper. The coast runs east to west a little south of the railway. */
-    double seaward(int x, int z) {
+    public double seaward(int x, int z) {
         // Bays and points along it, and smaller coves in those.
         return (z - 200) / 110.0 + 0.3 * fbm(continent, x / 520.0, z / 520.0, 3) + 0.32 * fbm(coastLine, x / 150.0, z / 150.0, 3)
                 + 0.1 * fbm(coastLine, x / 40.0 + 91, z / 40.0, 2);
@@ -90,7 +90,7 @@ public final class LandShape {
     }
 
     /** The ground's height here, as a fraction of a block. */
-    double height(int x, int z) {
+    public double height(int x, int z) {
         TownMask mask = TownMask.current();
         double d = mask.distance(x, z);
         double c = fbm(continent, x / 520.0, z / 520.0, 3);
@@ -143,20 +143,20 @@ public final class LandShape {
     }
 
     /** About how many blocks to the middle of the nearest river: the noise's distance from its zero, over how fast it's changing. */
-    double riverDistance(int x, int z) {
+    public double riverDistance(int x, int z) {
         double n = riverNoise(x, z);
         double gx = (riverNoise(x + 1.5, z) - riverNoise(x - 1.5, z)) / 3, gz = (riverNoise(x, z + 1.5) - riverNoise(x, z - 1.5)) / 3;
         return Math.abs(n) / Math.max(1e-5, Math.sqrt(gx * gx + gz * gz));
     }
 
     /** The top block's height: the land's own, or a paddy's level where the fields have been made. */
-    int top(int x, int z) {
+    public int top(int x, int z) {
         Field f = field(x, z);
         return f != null ? f.level() : (int) Math.floor(height(x, z));
     }
 
     /** 0 in a clearing, 1 in the thick of the woods: meadows open up here and there, more of them lower down. */
-    double woods(int x, int z, int y) {
+    public double woods(int x, int z, int y) {
         // The mountainsides are wooded nearly to the top; the clearings are lower down, by the fields.
         double open = fbm(patches, x / 140.0 + 300, z / 140.0, 2) - (y > 50 ? 0.2 : 0);
         return smooth(-0.35, 0.05, open);

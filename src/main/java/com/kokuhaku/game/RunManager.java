@@ -228,6 +228,7 @@ public final class RunManager {
         LunchScene.clear();
         Paths.clear();
         ForestScares.clear();
+        Zones.clear();
         SchoolLife.clear();
         Rain.clear();
         Knock.clear();
@@ -1149,6 +1150,7 @@ public final class RunManager {
         if (ticks % 10 == 0 && !watchers.isEmpty()) keepWatching(server, s);
         Paths.tick();
         ForestScares.tick(s, living(server));
+        Zones.tick(s, living(server));
         LunchScene.tick(server, s, living(server), town);
         SchoolLife.tick(server, s, living(server), town);
         TrainRide.tick(s, living(server), town);
@@ -4389,6 +4391,7 @@ public final class RunManager {
                 loseGuess(p, s);
             });
             case "vista" -> later(60, () -> devVista(p, 0));
+            case "zones" -> later(60, () -> Zones.dev(p, s));
             case "pregen" -> later(60, () -> devPregen(p, -84, -44));
             case "anim" -> later(60, () -> {
                 // Out on the street with everyone in front of you, to watch them move.

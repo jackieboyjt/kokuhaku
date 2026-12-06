@@ -63,7 +63,7 @@ public final class ChinetsuTerrain extends ChunkGenerator {
     public static final long SEED = 0x4B6F6B7568616B75L;
 
     /** The map's grass is at this height; the sea comes up to this one. */
-    static final int GRADE = 20, SEA = 19;
+    public static final int GRADE = 20, SEA = 19;
     private static final int BOTTOM = -64, WORLD_HEIGHT = 384;
 
     private static final BlockState AIR = Blocks.AIR.getDefaultState(), BEDROCK = Blocks.BEDROCK.getDefaultState(),
@@ -199,7 +199,7 @@ public final class ChinetsuTerrain extends ChunkGenerator {
         ChunkPos pos = chunk.getPos();
         TownMask mask = TownMask.current();
         if (mask.kept(pos.x, pos.z)) return;
-        Random random = Random.create(seed ^ (pos.x * 341873128712L + pos.z * 132897987541L));
+        Random random = features(seed, pos.x, pos.z);
         Registry<ConfiguredFeature<?, ?>> features = world.getRegistryManager().get(RegistryKeys.CONFIGURED_FEATURE);
         int cx = pos.getStartX() + 8, cz = pos.getStartZ() + 8;
         double d = mask.distance(cx, cz);
@@ -245,6 +245,19 @@ public final class ChinetsuTerrain extends ChunkGenerator {
                     : roll < 75 ? Blocks.GRASS.getDefaultState() : null;
             if (plant != null) world.setBlockState(at, plant, 2);
         }
+    }
+
+    /** The dice a chunk's things are placed with. The first throw says whether a shrine gate is tried there. */
+    private static Random features(long seed, int cx, int cz) {
+        return Random.create(seed ^ (cx * 341873128712L + cz * 132897987541L));
+    }
+
+    /**
+     * Whether a shrine gate may stand in the middle of this chunk. Only may: the hilltop has to suit it too. It lets
+     * the game look for the gates without searching the ground for them.
+     */
+    public static boolean mayHaveShrine(int cx, int cz) {
+        return features(SEED, cx, cz).nextInt(16) == 0;
     }
 
     private static boolean soil(StructureWorldAccess world, int x, int y, int z) {
