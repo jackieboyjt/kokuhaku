@@ -480,6 +480,12 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
         // She's only ever a shape: nobody can say who it was.
         boolean shape = peek != 0 && peek < StudentEntity.DRAGGED || peek == StudentEntity.HAULING && Cutscene.dragMasked();
         float r = shape ? 0.1f : 1f, g = r, b = r;
+        // Out in the world she takes the light of where she's standing, not a cut-out's.
+        if (!com.kokuhaku.world.MenuRoom.holds(entity) && !MenuScene.isMenuGirl(entity)) {
+            CharacterLight.sample(entity, exactly, tickDelta, light);
+            light = CharacterLight.light;
+            r *= CharacterLight.r; g *= CharacterLight.g; b *= CharacterLight.b;
+        }
         // The candles reach this far: you've got to be able to see the ropes.
         if (tiedUp) light = LightmapTextureManager.pack(11, 0);
 
