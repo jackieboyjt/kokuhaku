@@ -3,6 +3,13 @@
 Kokuhaku runs on Minecraft 1.20.1 (Fabric), launched through Prism Launcher.
 Versions before 1.3.0 weren't tagged at the time; their entries were written up afterwards.
 
+## Unreleased
+
+### New
+- **A new look for talking and the menus.** Conversations come up in a dark box that rises in from the bottom of the screen, with the speaker's name on a plate along the top and a thin red line across it. The words type themselves out in place, so nothing jumps down a line halfway through a word, and when they've finished what you can say slides in one answer at a time. Hover one and a red arrow points at it; the way out of a conversation is greyed a little, so you don't pick it by accident. When it's over the box sinks away rather than vanishing.
+- **Her room behind the main menu has come alive.** Cold moonlight from the window, the candle on her desk flickering warm, dust turning in the light and the odd pale petal falling from somewhere. The camera's never quite still, as though someone's holding it, and the dark closes in round the edges. The title slips in and out of red now and then, a line draws itself under it, and the note's words type themselves out before the buttons come in one after another.
+- **Every menu matches.** Buttons light up with a red bar and a soft glow as you hover them, panels have a thin red line along the top, and the bag, the diary, settings, How to Play, the party screen and the rest fade in over the same darkened backdrop. Going from one menu to the next no longer flickers.
+
 ## 1.5.1 — 23 November 2026
 
 ### Fixed

@@ -66,8 +66,9 @@ public class PartyScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        context.fill(0, 0, width, height, 0xC8000000);
+        Ui.backdrop(context, this);
         int x = left(), y = height / 2 - 66;
+        Ui.panel(context, x - 14, y - 12, x + 274, y + 166, 0.9f);
         context.getMatrices().push();
         context.getMatrices().translate(x, y - 30, 0);
         context.getMatrices().scale(2f, 2f, 1f);
@@ -77,7 +78,9 @@ public class PartyScreen extends Screen {
         context.drawTextWithShadow(textRenderer, KokuhakuClient.menuText("Invite your friends"), x, y, 0xFF8C7C80);
         if (!Party.code.isEmpty()) context.drawTextWithShadow(textRenderer, Text.literal(Party.code), x, y + 20, 0xFFE0283C);
         context.drawTextWithShadow(textRenderer, KokuhakuClient.menuText("Or join theirs"), x, y + 74, 0xFF8C7C80);
-        context.fill(x, y + 104, x + 260, y + 105, field.isFocused() ? 0xFFE0283C : 0x60FFFFFF);
+        context.fill(x - 2, y + 88, x + 262, y + 105, 0x50000000);
+        if (field.isFocused()) Ui.trailLine(context, x, x + 260, y + 104, Ui.ACCENT);
+        else context.fill(x, y + 104, x + 260, y + 105, 0x60FFFFFF);
         if (!Party.error.isEmpty()) context.drawTextWithShadow(textRenderer, Text.literal(Party.error), x, y + 130, 0xFFD01C30);
         super.render(context, mouseX, mouseY, delta);
     }

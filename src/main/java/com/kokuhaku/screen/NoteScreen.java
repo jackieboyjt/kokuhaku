@@ -58,8 +58,8 @@ public class NoteScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        context.fill(0, 0, width, height, 0xE0000000);
-        context.drawCenteredTextWithShadow(textRenderer, title, width / 2, height / 2 - 52, 0xFFE8E2E4);
+        Ui.backdrop(context, this);
+        Ui.heading(context, textRenderer, title, width / 2, height / 2 - 52, 1f, 1f);
         super.render(context, mouseX, mouseY, delta);
     }
 }

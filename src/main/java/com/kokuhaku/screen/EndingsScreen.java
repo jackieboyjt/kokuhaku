@@ -68,7 +68,8 @@ public class EndingsScreen extends Screen {
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         context.fill(0, 0, width, height, 0xFF000000);
-        context.drawCenteredTextWithShadow(textRenderer, KokuhakuClient.menuText("Every ending"), width / 2, 14, 0xFFE8D0D4);
+        Ui.vignette(context, width, height, 0.6f);
+        Ui.heading(context, textRenderer, KokuhakuClient.menuText("Every ending"), width / 2, 12, 1f, 1f);
         context.drawCenteredTextWithShadow(textRenderer, KokuhakuClient.menuText("Click skips the wake-up. Esc comes back here."), width / 2, height - 16, 0xFF8C7C80);
         super.render(context, mouseX, mouseY, delta);
     }

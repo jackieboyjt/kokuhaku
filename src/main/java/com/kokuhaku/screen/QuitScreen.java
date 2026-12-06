@@ -18,9 +18,12 @@ public class QuitScreen extends Screen {
 
     @Override
     protected void init() {
-        int x = width / 2 - 40, y = height / 2 + 2;
-        addDrawableChild(new MenuButton(x, y, 80, 18, KokuhakuClient.menuText("Quit"), b -> client.scheduleStop()));
-        addDrawableChild(new MenuButton(x, y + 20, 80, 18, KokuhakuClient.menuText("Stay"), b -> close()));
+        int y = height / 2 + 2;
+        // Each one centred under the question, as wide as its word.
+        Text quit = KokuhakuClient.menuText("Quit"), stay = KokuhakuClient.menuText("Stay");
+        int qw = textRenderer.getWidth(quit) + 10, sw = textRenderer.getWidth(stay) + 10;
+        addDrawableChild(new MenuButton(width / 2 - qw / 2, y, qw, 18, quit, b -> client.scheduleStop()));
+        addDrawableChild(new MenuButton(width / 2 - sw / 2, y + 20, sw, 18, stay, b -> close()));
     }
 
     @Override
@@ -35,12 +38,12 @@ public class QuitScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        context.fill(0, 0, width, height, 0xC8000000);
-        context.getMatrices().push();
-        context.getMatrices().translate(width / 2f, height / 2f - 34, 0);
-        context.getMatrices().scale(1.5f, 1.5f, 1f);
-        context.drawCenteredTextWithShadow(textRenderer, title, 0, 0, 0xFFE8E2E4);
-        context.getMatrices().pop();
+        Ui.backdrop(context, this);
+        // Wide enough for the question at its size, and never wider than the screen.
+        int half = Math.min(width / 2 - 8, Math.max(110, (int) (textRenderer.getWidth(title) * 1.5f / 2) + 24));
+        Ui.panel(context, width / 2 - half, height / 2 - 50, width / 2 + half, height / 2 + 48, 1f);
+        float scale = Math.min(1.5f, (half * 2 - 16) / (float) Math.max(1, textRenderer.getWidth(title)));
+        Ui.heading(context, textRenderer, title, width / 2, height / 2 - 38, scale, 1f);
         // In the lobby the party count isn't known yet, so count who's in the room.
         boolean host = client.isIntegratedServerRunning() && (ClientRun.party > 1 || Party.members.size() > 1);
         // A run you're hosting saves every morning; anything else doesn't.

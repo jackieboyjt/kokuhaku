@@ -71,6 +71,11 @@ public final class DevShots {
             if (menuShot == 200) client.setScreen(new com.kokuhaku.screen.SettingsScreen(title));
             if (menuShot == 270) client.currentScreen.mouseClicked(client.currentScreen.width / 2 - 100 + 75, 44, 0);
             if (menuShot == 320) client.currentScreen.mouseClicked(client.currentScreen.width / 2 - 100 + 145, 44, 0);
+            if (menuShot == 55 || menuShot == 400 || menuShot == 450 || menuShot == 500) take();
+            if (menuShot == 370) client.setScreen(new com.kokuhaku.screen.PartyScreen(title));
+            if (menuShot == 420) client.setScreen(new com.kokuhaku.screen.QuitScreen(title));
+            if (menuShot == 470) client.setScreen(new com.kokuhaku.screen.DifficultyScreen(title));
+            if (menuShot == 520) client.setScreen(title);
         }
         if (!UI || !ClientRun.active) return;
         uiTicks++;
