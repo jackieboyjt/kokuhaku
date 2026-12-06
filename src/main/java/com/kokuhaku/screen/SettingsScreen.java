@@ -3,6 +3,7 @@ package com.kokuhaku.screen;
 import com.kokuhaku.KokuhakuClient;
 import com.kokuhaku.client.GameSettings;
 import com.kokuhaku.client.Voice;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.option.SimpleOption;
@@ -181,13 +182,22 @@ public class SettingsScreen extends Screen {
     }
 
     private void shader() {
-        boolean on = GameSettings.shadersOn();
-        row(0, "Shaders: " + (on ? "On" : "Off"), () -> {
-            if (!GameSettings.setShaders(!on)) note = "Shaders aren't available here.";
-            else if (!on && !GameSettings.shaderPackRunning()) note = "Switched on, but there's no shader pack installed to run.";
-            else note = "";
+        row(0, "Visuals: " + GameSettings.visuals.label, () -> {
+            GameSettings.Visuals[] all = GameSettings.Visuals.values();
+            GameSettings.visuals = all[(GameSettings.visuals.ordinal() + 1) % all.length];
+            GameSettings.save();
         });
-        row(1, "Quality: " + GameSettings.quality.label, () -> {
+        int line = 1;
+        // Only when someone's added Iris themselves: the game doesn't come with it.
+        if (FabricLoader.getInstance().isModLoaded("iris")) {
+            boolean on = GameSettings.shadersOn();
+            row(line++, "Shader pack: " + (on ? "On" : "Off"), () -> {
+                if (!GameSettings.setShaders(!on)) note = "Shaders aren't available here.";
+                else if (!on && !GameSettings.shaderPackRunning()) note = "Switched on, but there's no shader pack installed to run.";
+                else note = "";
+            });
+        }
+        row(line, "Quality: " + GameSettings.quality.label, () -> {
             GameSettings.Quality[] all = GameSettings.Quality.values();
             GameSettings.quality = all[(GameSettings.quality.ordinal() + 1) % all.length];
             GameSettings.save();

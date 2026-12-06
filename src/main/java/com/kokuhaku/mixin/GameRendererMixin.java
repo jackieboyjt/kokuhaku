@@ -1,6 +1,7 @@
 package com.kokuhaku.mixin;
 
 import com.kokuhaku.client.Cutscene;
+import com.kokuhaku.client.FilmLook;
 import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.RotationAxis;
@@ -9,7 +10,11 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** The camera has no roll of its own, so a cutscene's sideways tilt, and your own body's, go in here. */
+/**
+ * The camera has no roll of its own, so a cutscene's sideways tilt, and your own body's, go in here.
+ * And the film look goes over the finished world here, where vanilla puts its own
+ * post effects: after the hand, before the HUD and any screen.
+ */
 @Mixin(GameRenderer.class)
 public class GameRendererMixin {
     @Inject(method = "tiltViewWhenHurt", at = @At("HEAD"))
@@ -21,5 +26,10 @@ public class GameRendererMixin {
         float[] turn = com.kokuhaku.client.BodyFeel.turn(client, tickDelta);
         if (turn[1] != 0f) matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(turn[1]));
         if (turn[0] != 0f) matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(turn[0]));
+    }
+
+    @Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/WorldRenderer;drawEntityOutlinesFramebuffer()V", shift = At.Shift.AFTER))
+    private void kokuhaku$filmLook(float tickDelta, long startTime, boolean tick, CallbackInfo ci) {
+        FilmLook.render(tickDelta);
     }
 }

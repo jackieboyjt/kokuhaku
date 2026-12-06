@@ -17,6 +17,7 @@ Versions before 1.3.0 weren't tagged at the time; their entries were written up 
 - **After the jump.** Once a fright has passed, people put a hand to their chest while it settles. Not the cold ones.
 - **Out of breath, and landing hard.** Sprint for a while and you're winded: the view heaves with each breath until you get it back, sooner if you stand still, slower when you're hungry. Drop off something high and your knees take it. Both follow the Distortion Effects setting like the rest.
 - **The cold gets into them.** On a snow day, anyone standing about outside hugs themselves with their free hand, keeps their chin down, stamps their feet now and then and shivers.
+- **The game has its own look.** The town now looks more like a film: warm sunlight and cool shade, gold at sunset, soft blacks, a gentle glow round the sun, bright cloud and lamps, faint grain and darker corners. Far-off hills fade into blue haze by day, grey in the rain and white in the snow, and at night the dark swallows them and everything goes cold and blue. It costs very little, works without any shader pack, and never touches the menus, the HUD or your phone. Settings → Shader → Visuals: Full, Subtle or Off. It's on Full to start with.
 
 ### Fixed
 - On a mountain top high enough, you counted as being in her room: the HUD hid, hunger stopped and people stood as if in there. The room is now checked by where it actually is.

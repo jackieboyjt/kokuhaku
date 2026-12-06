@@ -15,6 +15,7 @@
     "CreateSodiumMixin",
     "DisconnectedScreenAccessor",
     "GameRendererMixin",
+    "GlBlendStateAccessor",
     "InGameHudMixin",
     "KeyboardMixin",
     "LoadingScreenMixin",
