@@ -18,9 +18,6 @@ public final class Settle {
     private static boolean wasRiding;
     private static long changedAt, lastFrame;
     private static Vec3d lastEye, offset = Vec3d.ZERO;
-    /** Developer testing only: where your eyes are while you're sat, in the log now and then. */
-    private static final boolean DEV_LOG = System.getenv("KOKUHAKU_STAGE") != null;
-    private static long lastLog;
 
     private Settle() {
     }
@@ -44,10 +41,6 @@ public final class Settle {
         offset = offset.multiply(Math.exp(-seconds / SETTLE_SECONDS));
         if (offset.lengthSquared() < 1e-6) offset = Vec3d.ZERO;
         lastEye = eye;
-        if (DEV_LOG && riding && now - lastLog > 3000) {
-            lastLog = now;
-            com.kokuhaku.Kokuhaku.LOG.info("Settle: eye {}, feet {}, riding {} at {}, offset {}", eye, client.player.getPos(), client.player.getVehicle().getClass().getSimpleName(), client.player.getVehicle().getPos(), offset);
-        }
         return offset;
     }
 }

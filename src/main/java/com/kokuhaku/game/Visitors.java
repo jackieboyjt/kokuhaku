@@ -512,6 +512,15 @@ public final class Visitors {
      * each other if not, and the edge of a bed if that's all there is. Hers first, then yours.
      */
     static Seat[] twoSeats(ServerWorld world, House house, Bed fallback) {
+        // Either end of a sofa three long, a cushion between you, if there's one.
+        for (Seat a : house.seats()) {
+            for (Seat b : house.seats()) {
+                if (a == b || a.yaw() != b.yaw() || a.block().getY() != b.block().getY() || a.block().getManhattanDistance(b.block()) != 2
+                        || a.block().getX() != b.block().getX() && a.block().getZ() != b.block().getZ()) continue;
+                BlockPos middle = new BlockPos((a.block().getX() + b.block().getX()) / 2, a.block().getY(), (a.block().getZ() + b.block().getZ()) / 2);
+                if (house.seats().stream().anyMatch(m -> m.block().equals(middle) && m.yaw() == a.yaw())) return new Seat[]{b, a};
+            }
+        }
         for (Seat a : house.seats()) {
             for (Seat b : house.seats()) {
                 if (a == b || a.yaw() != b.yaw() || a.block().getY() != b.block().getY()) continue;

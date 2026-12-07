@@ -247,6 +247,11 @@ final class Knock {
         return line.replace("%n", who.firstName()).replace("%f", who.name());
     }
 
+    /** Someone's on your step right now, or on her way up to it. */
+    static boolean atTheDoor(ServerPlayerEntity p) {
+        return calling.containsKey(p.getUuid());
+    }
+
     static boolean isHer(RunState s, Student who) {
         return s.mystery().isYandere(who.id());
     }

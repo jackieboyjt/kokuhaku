@@ -71,6 +71,12 @@ public final class Talk {
         ServerPlayNetworking.send(p, Net.DIALOGUE, buf);
     }
 
+    /** How many answers the line you're on has; none if you're not on one. */
+    public static int options(ServerPlayerEntity p) {
+        List<Option> options = open.get(p.getUuid());
+        return options == null ? 0 : options.size();
+    }
+
     public static void choose(ServerPlayerEntity p, int option) {
         List<Option> options = open.remove(p.getUuid());
         if (options == null || option < 0 || option >= options.size()) return;

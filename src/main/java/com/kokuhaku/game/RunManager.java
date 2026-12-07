@@ -3774,7 +3774,6 @@ public final class RunManager {
         }
     }
 
-    /** Developer testing only: KOKUHAKU_STAGE sets up one of the new scenes. */
     /**
      * Developer testing only: answers each line as it comes up, a couple of seconds after it does, and
      * sits you down when she's waiting for you to. KOKUHAKU_THEN_SLEEP=1 goes to bed once she's in hers.
@@ -3795,7 +3794,8 @@ public final class RunManager {
             return;
         }
         later(50, () -> {
-            int pick = Integer.parseInt(picks[next].trim());
+            // A line with fewer answers than asked for (it depends how the talk went) takes its last one.
+            int pick = Math.min(Integer.parseInt(picks[next].trim()), Talk.options(p) - 1);
             Kokuhaku.LOG.info("Knock test: pick {} is {}", next, pick);
             Talk.choose(p, pick);
             later(10, () -> devPicks(p, s, picks, next + 1, 0));
@@ -3884,6 +3884,7 @@ public final class RunManager {
         }
     }
 
+    /** Developer testing only: KOKUHAKU_STAGE sets up one of the new scenes. */
     private static void devStage(ServerPlayerEntity p, RunState s) {
         switch (System.getenv("KOKUHAKU_STAGE")) {
             case "hurt" -> {

@@ -45,7 +45,7 @@ final class MorningCall {
         StudentEntity caller, other;
         BlockPos door;
         Vec3d step, hall;
-        int wait, beat, round, turning = -1;
+        int day, wait, beat, round, turning = -1;
         boolean opened, guest;
     }
 
@@ -66,11 +66,12 @@ final class MorningCall {
     /** They come up the path while you're still upstairs, and the knocking starts. False if there's nobody to come. */
     static boolean begin(ServerPlayerEntity p, RunState s, BlockPos door) {
         List<StudentEntity> people = WalkScene.whoWalks(p, s);
-        if (people.isEmpty() || door == null) return false;
+        if (people.isEmpty() || door == null || s.minute >= RunManager.GIVE_UP_WAITING) return false;
         Call was = calls.get(p.getUuid());
         if (was != null) end(was, false);
         Call c = new Call();
         c.player = p;
+        c.day = s.day;
         c.door = door;
         c.caller = people.get(0);
         c.other = people.size() > 1 ? people.get(1) : null;
@@ -82,10 +83,11 @@ final class MorningCall {
     }
 
     /** She stayed the night, and she's already gone down and out to wait for you on the step. */
-    static boolean waitingOutside(ServerPlayerEntity p, StudentEntity guest, BlockPos door) {
+    static boolean waitingOutside(ServerPlayerEntity p, RunState s, StudentEntity guest, BlockPos door) {
         if (door == null) return false;
         Call c = new Call();
         c.player = p;
+        c.day = s.day;
         c.door = door;
         c.caller = guest;
         c.guest = true;
@@ -129,7 +131,8 @@ final class MorningCall {
     static void tick(RunState s) {
         for (Call c : new ArrayList<>(calls.values())) {
             ServerPlayerEntity p = c.player;
-            if (p.isRemoved() || c.caller.isRemoved() || s.status != RunState.Status.PLAYING || Ward.isAdmitted(p)) {
+            // A morning that's somehow become another day (a skip, a jump in testing) has nobody left on the step.
+            if (p.isRemoved() || c.caller.isRemoved() || s.status != RunState.Status.PLAYING || Ward.isAdmitted(p) || s.day != c.day) {
                 end(c, false);
                 continue;
             }

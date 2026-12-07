@@ -787,7 +787,7 @@ final class Overnight {
                 "\"Morning! I'll wait out front. Don't let anyone see you letting me out.\"",
                 "\"Good morning. Thank you for having me. I'll wait for you outside.\"",
                 "\"Morning! I'll be out front. Warming up.\""), () -> {
-            if (!MorningCall.waitingOutside(p, g.e, door)) Visitors.release(g.e);
+            if (!MorningCall.waitingOutside(p, s, g.e, door)) Visitors.release(g.e);
         });
         return true;
     }
