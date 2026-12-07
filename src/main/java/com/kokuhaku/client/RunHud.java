@@ -162,7 +162,9 @@ public final class RunHud {
 
     public static void render(DrawContext context, float tickDelta) {
         MinecraftClient client = MinecraftClient.getInstance();
-        if (!ClientRun.active || client.options.hudHidden || MenuScene.isActive()) {
+        // A full-screen menu over the game has its own heading: the HUD's lines would only show through it.
+        boolean covered = client.currentScreen instanceof com.kokuhaku.screen.BagScreen || client.currentScreen instanceof net.minecraft.client.gui.screen.GameMenuScreen;
+        if (!ClientRun.active || client.options.hudHidden || MenuScene.isActive() || covered) {
             return;
         }
         TextRenderer tr = client.textRenderer;
