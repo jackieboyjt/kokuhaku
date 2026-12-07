@@ -58,6 +58,11 @@ Versions before 1.3.0 weren't tagged at the time; their entries were written up 
 ### Fixed
 - Waking up when the world hadn't finished drawing round you (a slow machine, or the first morning of a run) could show the bare blue sky for a moment before your room appeared. Your eyes now stay shut until the room's there, then open softly.
 - On a mountain top high enough, you counted as being in her room: the HUD hid, hunger stopped and people stood as if in there. The room is now checked by where it actually is.
+- Saying yes to a sleepover and then going back to your own place still counted as being out after curfew, and she came for you at midnight behind your own locked door. Your own home counts again once you're back in it.
+- Some rooms had their only way out cut from the paths people walk, so people (and the way-finding arrow) couldn't get out of them. A room's only doorway is now always kept.
+- The HUD's words showed through the bag when you opened it. They're hidden while the bag or the pause menu is up.
+- "You hear footsteps behind you" could go off at home in the middle of talking to someone at your door. It waits now.
+- Thunder made nobody flinch. Now people close to a strike start at it, a moment after the flash, later the further off they are.
 - Someone put somewhere in a hurry (into their seat, say) counted as rushing past anyone near them, who jumped out of their skin. A jump that far in a tick is now taken as being put there.
 - The hospital's upper floors couldn't be reached. Both flights of stairs were built in the same place, so the second filled the headroom of the first, and you couldn't climb past the fourth step. The flights now sit either side of the walkway, so the records room on the top floor, and the diary page in it, can be found again.
 - Hours in a hospital bed, or the two hours she takes from you, skipped straight over the end of school. Detention you weren't there for followed you into the next day, and on a note day the note in your coat pocket was lost. Detention is let off now, and after a hospital stay the note is in your pocket when you're back on your feet.

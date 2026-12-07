@@ -57,9 +57,23 @@ Spend time in the woods, paddies, riverbank, hill shrine, shore and by the railw
 
 ## 10. Knock at the door
 Stay home during a storm.
-- [ ] A girl knocks and you can answer her
+- [ ] A girl walks up your street and knocks; look out and she's really on the step, soaked
+- [ ] Let her in: she sits on the sofa; sit next to her and you talk
+- [ ] Ask her to stay: she takes the spare bed, or yours and you get a futon (or the sofa)
+- [ ] Next morning she waits on the step and walks in with you
+- [ ] Send her home / don't answer: she walks off into the rain
 - [ ] If it's her and you answer wrong, sometimes (1 in 5) you're taken straight away
-- Known issue: locking the door doesn't stop the knock yet
+
+## 10b. Morning caller
+- [ ] Someone knocks, calls up, checks their watch, gets impatient
+- [ ] Step out and they greet you and walk with you, no fade
+- [ ] Take too long and they leave without you
+
+## 11a. Dialogue and the bag
+- [ ] People sound different from each other
+- [ ] No Suspects tab, no class/club/likes-you notes in the bag
+- [ ] Typing a name at the top of the bag finds what mentions her
+- [ ] "It was you." only when talking to her, asked twice
 
 ## 11. Dialogue boxes
 - [ ] New look: name tab, clean box, readable text
@@ -70,7 +84,11 @@ Stay home during a storm.
 - [ ] Animated background looks good
 - [ ] Buttons hover and click properly
 
+## 12b. Town and its edge
+- [ ] Poles and wires, street trees, vending machines, bikes, coloured roofs
+- [ ] No cliffs where the town meets the country; paths lead out
+
 ## 13. Other menus
-Settings, the phone and any other screens.
+Settings, the phone, the radio, PE hoops, the grab, the till and any other screens.
 - [ ] Everything matches the new style
 - [ ] Text fits, nothing overlaps or gets cut off
