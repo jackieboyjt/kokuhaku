@@ -45,7 +45,7 @@ final class Sleuthing {
         }
         String title = club ? Club.valueOf(parts[1]).label() + " club" : District.valueOf(parts[1]).label();
         String line = title + ": " + (names.isEmpty() ? "no girls listed." : String.join(", ", names) + ".");
-        if (!s.notes.contains(line)) s.notes.add(line);
+        // Read off the board, not copied out: you'll have to remember it, or come back and look.
         s.markDirty();
         return line;
     }

@@ -24,12 +24,12 @@ final class Chatter {
     private static final Random RANDOM = new Random();
 
     private static final List<List<String>> BY_WEEK = List.of(
-            List.of("...did you do the maths? No, the other maths...", "...she said that? To his face?...", "...I'm so tired. Is it Friday? Why isn't it Friday...", "...melon bread, every day, I swear...", "...no, I told you, the one with the glasses..."),
-            List.of("...my mum wants me to quit club. She won't say why...", "...they don't tell us anything. You noticed that?...", "...I'm not walking home on my own. Are you?...", "...the teachers keep whispering..."),
-            List.of("...it isn't an accident. Three isn't an accident...", "...keep your voice down...", "...I've started locking my window. I'm on the second floor...", "...did you hear something last night?..."),
-            List.of("...my parents are looking at other schools...", "...I don't want to talk about it...", "...if it's one of us, then...", "...don't. Not here..."),
+            List.of("...did you do the maths? No, the other maths...", "...she said that? To his face?...", "...I'm so tired. Is it Friday? Why isn't it Friday...", "...melon bread, every day, I swear...", "...no, I told you, the one with the glasses...", "...he bought her a can of milk tea. Milk tea! That's basically marriage...", "...if I fail English again my dad's taking my phone..."),
+            List.of("...my mum wants me to quit club. She won't say why...", "...they don't tell us anything. You noticed that?...", "...I'm not walking home on my own. Are you?...", "...the teachers keep whispering...", "...the gate's locked at six now. Since when?...", "...my mum rang the school three times today..."),
+            List.of("...it isn't an accident. Three isn't an accident...", "...keep your voice down...", "...I've started locking my window. I'm on the second floor...", "...did you hear something last night?...", "...I've got my brother's baseball bat by my bed. Don't laugh...", "...she was sitting right there on Monday..."),
+            List.of("...my parents are looking at other schools...", "...I don't want to talk about it...", "...if it's one of us, then...", "...don't. Not here...", "...I keep my phone on all night. In case...", "...who's left in the art club? Anyone?..."),
             List.of("...it's nearly over. It has to be...", "...I stopped counting...", "...is anyone even coming tomorrow?..."));
-    private static final List<String> ABOUT_YOU = List.of("...don't look now. That's the one who's been asking questions...", "...why does everyone around that one end up...", "...shh. Shh, they're right there...", "...I heard someone's been following them home...");
+    private static final List<String> ABOUT_YOU = List.of("...don't look now. That's the one who's been asking questions...", "...why does everyone around that one end up...", "...shh. Shh, they're right there...", "...I heard someone's been following them home...", "...they asked me what club I'm in. Why would they want to know that?...", "...don't sit next to that one. Things happen to the people who sit next to that one...");
 
     private static int heardAt = -HEARD_EVERY;
     private static int wavedOn = 0;

@@ -128,21 +128,40 @@ public class PracticalScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        context.fill(0, 0, width, height, 0x90000000);
+        Ui.backdrop(context, this);
         int mid = width / 2, top = height / 2 - TALL / 2 + 6, bottom = top + TALL;
         int left = mid - WIDE / 2, right = mid + WIDE / 2;
         int shown = Math.min(step, STEPS - 1);
-        context.drawCenteredTextWithShadow(textRenderer, title, mid, top - 34, 0xFFE0283C);
-        context.drawCenteredTextWithShadow(textRenderer, KokuhakuClient.menuText("Step " + (shown + 1) + " of " + STEPS + ":  " + steps[shown][0]), mid, top - 20, 0xFFE8E2E4);
-        context.fill(left - 2, top - 2, right + 2, bottom + 2, 0xFF9A9AA2);
-        context.fill(left, top, right, bottom, 0xFF141016);
+        Ui.panel(context, mid - 150, top - 46, mid + 150, bottom + 26, 1f);
+        Ui.heading(context, textRenderer, title, mid, top - 38, 1.2f, 1f);
+        context.drawCenteredTextWithShadow(textRenderer, KokuhakuClient.menuText("Step " + (shown + 1) + " of " + STEPS + ":  " + steps[shown][0]), mid, top - 18, Ui.INK);
+        // The glass: dark inside, a pale rim, and a streak of light down one side.
+        context.fillGradient(left, top, right, bottom, 0xFF1C161C, 0xFF0C080C);
         int surface = bottom - (int) (Math.min(1f, level) * TALL);
-        context.fill(left, surface, right, bottom, colours[shown]);
-        // The two lines you've got to stop between.
+        int colour = colours[shown];
+        if (surface < bottom) {
+            context.fillGradient(left, surface, right, bottom, colour, Ui.lerpColor(colour, 0xFF000000, 0.45f));
+            // The meniscus catches the light.
+            context.fill(left, surface, right, surface + 1, Ui.lerpColor(colour, 0xFFFFFFFF, 0.55f));
+        }
+        // Where you've got to stop: a red-tinted band between two lines that run past the glass.
         int high = bottom - (int) ((low + band) * TALL), under = bottom - (int) (low * TALL);
-        context.fill(left - 8, high, right + 8, high + 1, 0xFFFFFFFF);
-        context.fill(left - 8, under, right + 8, under + 1, 0xFFFFFFFF);
+        context.fill(left, high, right, under, 0x24E0283C);
+        Ui.fadeLine(context, left - 14, right + 14, high, 0xE0E8E2E4);
+        Ui.fadeLine(context, left - 14, right + 14, under, 0xE0E8E2E4);
+        context.fill(left - 1, top, left, bottom + 1, 0x60E8E2E4);
+        context.fill(right, top, right + 1, bottom + 1, 0x60E8E2E4);
+        context.fill(left - 1, bottom, right + 1, bottom + 1, 0x90E8E2E4);
+        context.fill(left + 3, top + 4, left + 5, bottom - 6, 0x22FFFFFF);
+        // Scale marks up the side, every tenth.
+        for (int i = 1; i < 10; i++) {
+            int y = bottom - i * TALL / 10;
+            context.fill(right - (i % 5 == 0 ? 8 : 4), y, right, y + 1, 0x40E8E2E4);
+        }
         String say = resultAt != 0 ? (good ? "Just right." : steps[shown][1]) : "Hold the mouse button. Let go early: it keeps creeping up.";
-        context.drawCenteredTextWithShadow(textRenderer, Text.literal(say), mid, bottom + 10, resultAt != 0 && !good ? 0xFFE0283C : 0xFFD8D0D4);
+        float said = resultAt != 0 ? Ui.easeOut(Ui.progress(resultAt, 250)) : 1f;
+        int sayColour = resultAt != 0 && !good ? Ui.ACCENT : resultAt != 0 ? 0xFFF2D6DA : Ui.SOFT;
+        if (resultAt != 0) context.drawCenteredTextWithShadow(textRenderer, KokuhakuClient.menuText(say), mid, bottom + 10, Ui.fade(sayColour, said));
+        else Ui.small(context, textRenderer, say, mid, bottom + 11, sayColour, true);
     }
 }

@@ -173,6 +173,7 @@ public final class Cutscene {
         }
         startMs = System.currentTimeMillis();
         durationMs = ticks * 50L;
+        veilLifted = 0;
         alarmPlayed = false;
         heavesHeard = 0;
         nextShot = 0;
@@ -355,7 +356,7 @@ public final class Cutscene {
             case SLEEP -> MathHelper.clamp((p - 0.62f) / 0.3f, 0f, 1f);
             case DRAG -> 0f;
             case TIED -> 0f;
-            case WAKE -> Math.max(1f - MathHelper.clamp(p / 0.14f, 0f, 1f), Math.max(blink(p, 0.27f), blink(p, 0.33f)));
+            case WAKE -> Math.max(wakeVeil(), Math.max(1f - MathHelper.clamp(p / 0.14f, 0f, 1f), Math.max(blink(p, 0.27f), blink(p, 0.33f))));
             case BAT -> {
                 if (p >= BAT_FINISH) yield 1f;
                 if (p < BAT_HIT) yield 0f;
@@ -364,6 +365,39 @@ public final class Cutscene {
                 yield Math.max(swim * (1f - MathHelper.clamp((p - 0.6f) / 0.1f, 0f, 0.6f)), Math.max(blink(p, 0.5f), blink(p, 0.56f)));
             }
         };
+    }
+
+    private static final long VEIL_LIFT_MS = 600, VEIL_LONGEST_MS = 8_000;
+    private static long veilLifted = 0;
+
+    /**
+     * Waking somewhere the picture hasn't caught up with yet (a slow machine, a
+     * long night's work for the server): it stays dark until the room's been
+     * built round you, then lifts softly, so your eyes never open on the bare sky.
+     */
+    private static float wakeVeil() {
+        long now = System.currentTimeMillis();
+        if (veilLifted == 0) {
+            MinecraftClient client = MinecraftClient.getInstance();
+            boolean ready = client.player == null || client.worldRenderer == null || roomBuilt(client, now - startMs);
+            if (!ready && now - startMs < VEIL_LONGEST_MS) return 1f;
+            veilLifted = now;
+            if (System.getenv("KOKUHAKU_AUTOPLAY") != null) com.kokuhaku.Kokuhaku.LOG.info("Waking: the room was ready after {} ms", now - startMs);
+        }
+        float t = MathHelper.clamp((now - veilLifted) / (float) VEIL_LIFT_MS, 0f, 1f);
+        return 1f - t * t * (3f - 2f * t);
+    }
+
+    /**
+     * Whether what's round you has been drawn: the floor, the walls and the
+     * ceiling over you, and (for a few seconds, if it'll come) the rest of the view too.
+     */
+    private static boolean roomBuilt(MinecraftClient client, long waited) {
+        var at = client.player.getBlockPos();
+        for (int up : new int[]{-2, 0, 3, 6}) {
+            if (!client.worldRenderer.isRenderingReady(at.up(up))) return false;
+        }
+        return waited > 3_000 || client.worldRenderer.isTerrainRenderComplete();
     }
 
     /** White at the moment of the hit, gone in a blink. */
@@ -375,8 +409,14 @@ public final class Cutscene {
 
     /** The red that stays after you're hit. */
     public static float hurt() {
-        if (type == Type.CAR) return progress() >= CAR_HIT ? 0.3f : 0f;
-        return type == Type.BAT && progress() >= BAT_HIT ? 0.3f : 0f;
+        if (type != Type.CAR && type != Type.BAT) return 0f;
+        float since = (progress() - (type == Type.CAR ? CAR_HIT : BAT_HIT)) * durationMs;
+        if (since < 0f) return 0f;
+        // It floods in with the hit, ebbs to an ache, and the ache beats with your heart.
+        float flood = MathHelper.clamp(since / 120f, 0f, 1f);
+        float ebb = 1f - MathHelper.clamp(since / 1100f, 0f, 1f);
+        float beat = (float) Math.pow(Math.max(0.0, Math.sin(since / 1000.0 * Math.PI * 1.3)), 6);
+        return flood * (0.3f + 0.35f * ebb * ebb + 0.08f * beat);
     }
 
     /** Sideways tilt of the camera this frame. */

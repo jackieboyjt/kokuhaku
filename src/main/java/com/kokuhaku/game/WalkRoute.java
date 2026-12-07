@@ -107,9 +107,13 @@ final class WalkRoute {
     /** The nearest waypoint you can walk to from here: the closest one can be the far side of a window. */
     static int startNode(ServerWorld world, Town town, Vec3d at, Entity who) {
         List<Integer> near = town.graph.nearestFew(at, CANDIDATES);
+        // A point the graph check cut loose (it was on top of a table or a hedge) leads nowhere: every way from it
+        // comes back as "no way", and whoever started there would stand in their room all day.
         for (int n : near) {
+            if (town.graph.neighbours(n).isEmpty()) continue;
             if (straight(world, at, Vec3d.ofBottomCenter(town.graph.pos(n)), who, RADIUS, false) != null) return n;
         }
+        for (int n : near) if (!town.graph.neighbours(n).isEmpty()) return n;
         return near.get(0);
     }
 

@@ -45,7 +45,11 @@ final class GraphCheck {
             boolean onTop = under instanceof net.minecraft.block.LeavesBlock || under instanceof net.minecraft.block.PaneBlock || under instanceof net.minecraft.block.FenceBlock
                     || com.kokuhaku.world.town.Furniture.at(world, graph.pos(n).down());
             if (!onTop) continue;
-            for (int b : graph.neighbours(n)) graph.unlink(n, b);
+            // Cut like any unwalkable link, so that if this was a room's only way out the link goes back below.
+            for (int b : new ArrayList<>(graph.neighbours(n))) {
+                graph.unlink(n, b);
+                cut.add(new int[]{n, b, 1});
+            }
             retired++;
         }
         Kokuhaku.LOG.info("Places moved off the furniture: {}", town.offTheFurniture());
@@ -77,10 +81,29 @@ final class GraphCheck {
         // Anything still on its own keeps its old link, because being stranded is worse. There should be none.
         int kept = 0;
         for (int[] link : cut) {
-            if (root(parent, link[0]) == root(parent, link[1])) continue;
+            if (link.length > 2 || root(parent, link[0]) == root(parent, link[1])) continue;
             parent[root(parent, link[0])] = root(parent, link[1]);
             graph.link(link[0], link[1]);
             if (kept++ < 12) Kokuhaku.LOG.info("Link kept, nothing else reaches it: {} to {}", graph.pos(link[0]).toShortString(), graph.pos(link[1]).toShortString());
+        }
+        // A point on top of something stays retired, unless it was a room's only way out: a flat whose doorway
+        // waypoint sat on a mat or a step would otherwise be an island nobody could route out of, or into.
+        int[] size = new int[graph.size()];
+        for (int n = 0; n < size.length; n++) size[root(parent, n)]++;
+        int main = 0;
+        for (int n = 0; n < size.length; n++) if (size[n] > size[main]) main = n;
+        for (int pass = 0; pass < 3; pass++) {
+            for (int[] link : cut) {
+                if (link.length < 3) continue;
+                int a = root(parent, link[0]), b = root(parent, link[1]), m = root(parent, main);
+                if (a == b) continue;
+                boolean stranded = a != m && size[a] > 1 || b != m && size[b] > 1;
+                if (!stranded) continue;
+                parent[a] = b;
+                size[b] += size[a];
+                graph.link(link[0], link[1]);
+                if (kept++ < 12) Kokuhaku.LOG.info("Link kept, a room's only way out: {} to {}", graph.pos(link[0]).toShortString(), graph.pos(link[1]).toShortString());
+            }
         }
         Kokuhaku.LOG.info("Graph check: {} points on top of things retired, {} links, {} cut as unwalkable, {} rejoined properly, {} kept as they were, {} ms", retired, links, cut.size() - kept, rejoined, kept, System.currentTimeMillis() - started);
         Kokuhaku.LOG.info("Homes whose spot indoors had no room to stand: {}", roomToStand(world, town));

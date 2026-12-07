@@ -77,7 +77,9 @@ public final class Phone {
     private static final List<String> CHATTER = List.of(
             "does anyone have the maths answers", "who keeps leaving the art room window open", "the vending machine by the gate ate my money again",
             "is it just me or is the caretaker never actually here", "why is the third floor toilet always locked", "someone drew that face on the board again",
-            "the last train was running at 3am again. i live by the line", "who took the class photo down from the corridor");
+            "the last train was running at 3am again. i live by the line", "who took the class photo down from the corridor",
+            "reminder cleaning duty is rows 3 and 4 this week. yes row 4 that means you", "the konbini by the station has the limited edition pudding back. go now",
+            "who borrowed my calculator. it has my name on it in three places", "did anyone else get a blank text last night or just me");
     private static final List<String> AFTER_A_DEATH = List.of(
             "has anyone heard from %s", "they took %s's name off the seating plan already", "please stop posting about %s. her mum is in this chat",
             "the teachers won't say anything about %s", "there were flowers at %s's gate this morning. no card");

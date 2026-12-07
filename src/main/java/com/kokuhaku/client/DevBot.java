@@ -66,7 +66,6 @@ public final class DevBot {
     private static final String PATH = System.getenv("KOKUHAKU_BOT");
     public static final boolean ON = PATH != null;
     private static final int WARP = System.getenv("KOKUHAKU_TIMEWARP") != null ? Integer.parseInt(System.getenv("KOKUHAKU_TIMEWARP")) : 1;
-    private static final int ACCUSE_FROM = System.getenv("KOKUHAKU_ACCUSEFROM") != null ? Integer.parseInt(System.getenv("KOKUHAKU_ACCUSEFROM")) : 28;
     private static final double SPEED = 4.3;
     private static final String[] TOUR = {"station", "shops", "park", "beach", "hospital", "field", "gym", "center:Library"};
     private static final Random RANDOM = new Random();
@@ -91,7 +90,7 @@ public final class DevBot {
     private static final Map<Integer, Integer> talkedOn = new HashMap<>();
     private static StudentEntity chasing;
     private static int chaseTicks = 0, tourAt = 0, lockerCheckedOn = 0, bagOn = 0, phoneAt = -999, stage = 0;
-    private static int conversations = 0, soleSuspectOn = 0, stallsDone = 0, accuseStep = 0, target = -1;
+    private static int conversations = 0, soleSuspectOn = 0, stallsDone = 0;
     private static BlockPos lockerPos;
     private static int waitedToCross = 0, circles = 0, headedFor = 0;
     private static final int EVEN_THE_STRIPES = -1000, INDOORS = 40;
@@ -441,32 +440,9 @@ public final class DevBot {
             NbtCompound g = girls.getCompound(i);
             if (g.getBoolean("Fits") && !g.getBoolean("Dead") && !g.getBoolean("Accused") && !g.getBoolean("Caught")) open.add(i);
         }
-        boolean accusing = s.day >= ACCUSE_FROM && !open.isEmpty() && (open.size() == 1 || s.day >= Schedule.DAYS - 1);
-        if (!accusing) {
-            if (said++ == 0) log("Bag: %d clues listed, %d girls still fit: %s", ((NbtList) get(sc, "clues")).size(), open.size(), open.size() <= 6 ? open.stream().map(g -> Roster.get(g).firstName()).toList() : "");
-            else sc.keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0);
-            return;
-        }
-        // Tab, card, Accuse, then again to be sure.
-        int x = Math.max(16, sc.width / 2 - 220);
-        switch (accuseStep) {
-            case 0 -> sc.mouseClicked(x + 170, 18, 0);
-            case 1 -> {
-                target = open.get(RANDOM.nextInt(open.size()));
-                int wide = Math.min(440, sc.width - 32) - 170, card = (wide - 12) / 4;
-                sc.mouseClicked(x + (target % 4) * (card + 4) + 3, 44 + (target / 4) * 22 + 3, 0);
-                log("Accusing %s out of %d left", Roster.get(target).name(), open.size());
-            }
-            default -> {
-                MenuButton accuse = buttons(sc).stream().filter(b -> b.getMessage().getString().contains("ccuse")).findFirst().orElse(null);
-                if (accuse != null) click(sc, accuse);
-                if (accuseStep >= 3) {
-                    accuseStep = -1;
-                    sc.keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0);
-                }
-            }
-        }
-        accuseStep++;
+        // Naming her happens face to face now, not from the bag: the bag only gets read.
+        if (said++ == 0) log("Bag: %d clues listed, %d girls still fit: %s", ((NbtList) get(sc, "clues")).size(), open.size(), open.size() <= 6 ? open.stream().map(g -> Roster.get(g).firstName()).toList() : "");
+        else sc.keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0);
     }
 
     // ---------------------------------------------------------------- the day
@@ -714,7 +690,8 @@ public final class DevBot {
         Town.Home home = RunManager.devHome(sp, s);
         BlockPos bed = home.bedHead();
         BlockPos front = RunManager.devFrontDoor(sp, s);
-        if (front != null && !s.doorLocked[0] && s.minute >= Schedule.AFTER_SCHOOL && me.getPos().squaredDistanceTo(Vec3d.ofCenter(front)) < 16) {
+        // From the inside, as anyone would: lock it from the street and you've locked yourself out for the night.
+        if (front != null && !s.doorLocked[0] && s.minute >= Schedule.AFTER_SCHOOL && me.getPos().squaredDistanceTo(Vec3d.ofCenter(bed)) < Vec3d.ofCenter(front).squaredDistanceTo(Vec3d.ofCenter(bed)) && me.getPos().squaredDistanceTo(Vec3d.ofCenter(front)) < 16) {
             release(c);
             me.getInventory().selectedSlot = 1;
             use(c, me, front);

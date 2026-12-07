@@ -14,14 +14,14 @@ public final class DevShots {
     }
 
     private static final boolean UI = "1".equals(System.getenv("KOKUHAKU_UI"));
-    private static int uiTicks = 0, menuShot = 0, bagTicks = 0;
+    private static int uiTicks = 0, menuShot = 0, bagTicks = 0, deadTicks = 0;
     private static net.minecraft.client.gui.screen.Screen menuTitle;
 
     /** Opens each game screen in turn and photographs it (KOKUHAKU_UI=1). */
     public static void uiTest(MinecraftClient client) {
         DevBot.tick(client);
-        if ("bag".equals(System.getenv("KOKUHAKU_STAGE")) && client.currentScreen instanceof com.kokuhaku.screen.BagScreen bag && ++bagTicks % 40 == 0 && bagTicks <= 80) {
-            if (bagTicks == 40) bag.devSuspects();
+        if (java.util.Set.of("bag", "talk").contains(String.valueOf(System.getenv("KOKUHAKU_STAGE"))) && client.currentScreen instanceof com.kokuhaku.screen.BagScreen bag && ++bagTicks % 40 == 0 && bagTicks <= 80) {
+            if (bagTicks == 40) bag.devName(com.kokuhaku.game.Roster.get(0).firstName());
             else take();
         }
         // Nothing in front of the view, for looking at the land.
@@ -78,6 +78,49 @@ public final class DevShots {
             if (menuShot == 420) client.setScreen(new com.kokuhaku.screen.QuitScreen(title));
             if (menuShot == 470) client.setScreen(new com.kokuhaku.screen.DifficultyScreen(title));
             if (menuShot == 520) client.setScreen(title);
+        }
+        // Screens opened a set number of ticks into the run, to look at (KOKUHAKU_OPEN=till:300,practical:700,lesson:1100,dead:1500).
+        if (System.getenv("KOKUHAKU_OPEN") != null && ClientRun.active) {
+            deadTicks++;
+            for (String part : System.getenv("KOKUHAKU_OPEN").split(",")) {
+                String[] at = part.split(":");
+                if (Integer.parseInt(at[1]) != deadTicks) continue;
+                switch (at[0]) {
+                    case "till" -> client.setScreen(new com.kokuhaku.screen.TillScreen(com.kokuhaku.game.Job.KONBINI));
+                    case "practical" -> client.setScreen(new com.kokuhaku.screen.PracticalScreen(false, 1));
+                    case "lesson" -> {
+                        var r = new java.util.Random(7);
+                        client.setScreen(new LessonScreen(com.kokuhaku.game.Lessons.toNbt("History", com.kokuhaku.game.Lessons.intro("History", r), com.kokuhaku.game.Lessons.make("History", r, java.util.List.of(0, 1, 2), 0), true)));
+                    }
+                    case "dead" -> client.setScreen(new JumpscareScreen("ROAD car"));
+                    case "shot" -> take();
+                    case "close" -> client.setScreen(null);
+                    case "car" -> {
+                        var you = client.player.getPos();
+                        Cutscene.start(Cutscene.Type.CAR, you, you.add(0, 0, 6), you, you, 70, "");
+                    }
+                    case "tray" -> {
+                        ClientRun.tray = new net.minecraft.item.ItemStack(net.minecraft.item.Items.BREAD);
+                        client.setScreen(new com.kokuhaku.screen.CutsceneScreen() {
+                            @Override
+                            protected boolean showsTray() {
+                                return true;
+                            }
+
+                            @Override
+                            public void render(net.minecraft.client.gui.DrawContext context, int mouseX, int mouseY, float delta) {
+                                renderTray(context);
+                            }
+
+                            @Override
+                            public void tick() {
+                            }
+                        });
+                    }
+                    default -> {
+                    }
+                }
+            }
         }
         if (!UI || !ClientRun.active) return;
         uiTicks++;

@@ -846,7 +846,8 @@ public class JumpscareScreen extends Screen {
             case FREED -> context.fill(0, 0, width, height, 0xFF000000);
             case WAITING -> {
                 renderDead(context);
-                context.drawCenteredTextWithShadow(textRenderer, KokuhakuClient.menuText("Leave this open. They're still out there."), width / 2, height / 2 + 28, 0xFF8C7C80);
+                float waiting = Ui.easeOut((System.currentTimeMillis() - stageStart - 600) / 1200f);
+                if (waiting > 0.02f) Ui.small(context, textRenderer, "Leave this open. They're still out there.", width / 2, height / 2 + 30, Ui.fade(Ui.MUTED, waiting), true);
             }
         }
     }
@@ -1007,13 +1008,34 @@ public class JumpscareScreen extends Screen {
         }
     }
 
+    private long deadSince = 0;
+
+    /**
+     * The last card. It doesn't slam up: the words surface out of the dark, a
+     * thin red line opens under them, and when it's time it all sinks away again.
+     */
     private void renderDead(DrawContext context) {
+        long now = System.currentTimeMillis();
+        if (deadSince == 0) deadSince = now;
+        long since = now - deadSince;
+        // The last stretch before the game lets go sinks back into the dark, unless you're staying to watch the others.
+        float out = stage == Stage.DEAD ? 1f - Ui.easeInOut((since - (DEAD_MS - 900)) / 900f) : 1f;
         context.fill(0, 0, width, height, 0xFF000000);
+        Ui.glow(context, width / 2f, height / 2f, width * 0.45f, height * 0.4f, Ui.fade(0x38500008, out * Ui.easeOut(since / 1600f)));
+        Ui.vignette(context, width, height, 0.7f);
+        float in = Ui.easeOut(since / 1400f) * out;
+        float scale = 3f + 0.25f * (1f - Ui.easeOut(since / 1800f));
         context.getMatrices().push();
-        context.getMatrices().translate(width / 2f, height / 2f - 12, 0);
-        context.getMatrices().scale(3f, 3f, 1f);
-        context.drawCenteredTextWithShadow(textRenderer, KokuhakuClient.menuText("You died"), 0, 0, 0xFFFFFFFF);
+        context.getMatrices().translate(width / 2f, height / 2f - 14 + 4 * (1f - in), 0);
+        context.getMatrices().scale(scale, scale, 1f);
+        context.drawCenteredTextWithShadow(textRenderer, KokuhakuClient.menuText("You died"), 0, -4, Ui.fade(Ui.INK, in));
         context.getMatrices().pop();
-        if (personality.startsWith("ROAD")) context.drawCenteredTextWithShadow(textRenderer, KokuhakuClient.menuText("You were hit by a " + personality.substring(5) + "."), width / 2, height / 2 + 16, 0xFF8C7C80);
+        // The line opens out from the middle.
+        float reach = Ui.easeOut((since - 400) / 1200f) * out;
+        if (reach > 0f) Ui.fadeLine(context, width / 2f - 90 * reach, width / 2f + 90 * reach, height / 2f + 6, Ui.fade(Ui.ACCENT, reach));
+        float under = Ui.easeOut((since - 900) / 1000f) * out;
+        if (personality.startsWith("ROAD") && under > 0.02f) {
+            context.drawCenteredTextWithShadow(textRenderer, KokuhakuClient.menuText("You were hit by a " + personality.substring(5) + "."), width / 2, height / 2 + 16, Ui.fade(Ui.MUTED, under));
+        }
     }
 }

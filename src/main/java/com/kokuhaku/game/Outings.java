@@ -28,7 +28,12 @@ final class Outings {
             "Someone tells a story about the caretaker. Nobody believes it. Everybody laughs.",
             "You sit on a wall and watch people go past. It's nice, for once.",
             "There's an argument about the best konbini. You lose it.",
-            "Someone takes a photo of all of you. You're blinking."};
+            "Someone takes a photo of all of you. You're blinking.",
+            "Someone wins a keyring from the crane game after ¥800 of trying. Everyone cheers like it's the World Cup.",
+            "There's a cat that follows you for a whole street. It gets a name, then three more.",
+            "You split a box of takoyaki six ways. The last one sits there for ages. Nobody's brave enough.",
+            "Someone teaches you a card game with rules they make up as they go. You still lose.",
+            "Somebody does an impression of the maths teacher. It's horribly good."};
     private static final Random RANDOM = new Random();
 
     /** Today's two groups. Not saved: on Continue the morning post comes round again. */

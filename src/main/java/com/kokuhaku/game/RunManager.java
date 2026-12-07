@@ -161,7 +161,8 @@ public final class RunManager {
 
     private static RunState newState() {
         RunState s = new RunState();
-        s.seed = new Random().nextLong();
+        // Developer testing only: KOKUHAKU_SEED replays a run exactly, same home, same her.
+        s.seed = System.getenv("KOKUHAKU_SEED") != null ? Long.parseLong(System.getenv("KOKUHAKU_SEED")) : new Random().nextLong();
         s.markDirty();
         return s;
     }
@@ -899,7 +900,7 @@ public final class RunManager {
             }
             return ActionResult.SUCCESS;
         }
-        if (state.isOf(ModBlocks.VENDING_MACHINE) || state.isOf(ModBlocks.VENDING_MACHINE_TOP)) {
+        if (state.isOf(ModBlocks.VENDING_MACHINE) || state.isOf(ModBlocks.VENDING_MACHINE_TOP) || Town.isVendingMachine(state)) {
             PacketByteBuf buf = PacketByteBufs.create();
             buf.writeVarInt(s.yen);
             ServerPlayNetworking.send(player, Net.OPEN_VENDING, buf);
@@ -2498,7 +2499,8 @@ public final class RunManager {
             int g = unknown.get(r.nextInt(unknown.size()));
             s.known.add(g);
             s.markDirty();
-            announce(player, "", (g == coworker ? "A customer" : name) + " told you about " + Roster.get(g).firstName() + ". Profile updated in your bag.", 0);
+            // Said over the till, once. Nothing writes it down for you.
+            announce(player, (g == coworker ? "A customer" : name) + ", on " + Roster.get(g).firstName(), "\"" + Dialogue.facts(Roster.get(g), s.mystery()) + "\"", 0);
         } else if (roll <= 7) {
             List<Integer> girls = new ArrayList<>();
             for (int g = 0; g < Roster.girlsFor(s.party.size()); g++) if (g != coworker && !s.dead.contains(g) && !s.caught.contains(g)) girls.add(g);
@@ -3014,7 +3016,7 @@ public final class RunManager {
                 }
             }
         }
-        String usual = Dialogue.greeting(who, isHer, s.difficulty, s.minute, lastDeadName(s));
+        String usual = Dialogue.greeting(s, who, isHer, lastDeadName(s));
         // The first time they see you in something new, they say so.
         Outfit o = Clothes.wearing(s, player);
         int k = slot(s, player) * Roster.TOTAL + who.id();
@@ -3060,13 +3062,11 @@ public final class RunManager {
 
         String line;
         if (option == Dialogue.ABOUT) {
-            line = Dialogue.about(who, m);
-            if (s.known.add(studentId)) {
-                s.markDirty();
-                if (who.female()) announce(player, "", who.firstName() + "'s profile updated in your bag", 0);
-            }
+            // Nothing's written down for you: what she says is all you get, so listen.
+            line = Dialogue.about(who, m, s, s.known.contains(studentId));
+            if (s.known.add(studentId)) s.markDirty();
         } else if (option == Dialogue.CHAT) {
-            line = Dialogue.chat(who);
+            line = Dialogue.chat(who, s);
         } else if (Confront.OPTION.equals(picked)) {
             Confront.ask(player, s, who);
             return;
@@ -3174,7 +3174,7 @@ public final class RunManager {
         Whispers.foundClue();
         boolean first = s.found.stream().filter(id -> s.mystery().clue(id).kind() == Kind.TRAIT).count() == 1 && held.kind() == Kind.TRAIT;
         announce(p, "", "Clue added to your bag", 0);
-        if (first) later(80, () -> announce(p, "That's your first real clue.", "Check it against the girls on the Suspects tab in your bag. When only one fits, go and say it to her face.", 0));
+        if (first) later(80, () -> announce(p, "That's your first real clue.", "Hold it up against what you know of the girls: nobody's keeping track for you. When only one fits, go and say it to her face.", 0));
     }
 
     /** From your bag: the next person you talk to, you'll ask about her. */
@@ -3189,10 +3189,7 @@ public final class RunManager {
 
     static void learned(ServerPlayerEntity p, Student who) {
         RunState s = state(p.server);
-        if (s.known.add(who.id())) {
-            s.markDirty();
-            if (who.female()) announce(p, "", who.firstName() + "'s profile updated in your bag", 0);
-        }
+        if (s.known.add(who.id())) s.markDirty();
     }
 
     private static void answer(ServerPlayerEntity player, RunState s, Student who, boolean isHer, Questions.Question q, boolean yes) {
@@ -3205,12 +3202,11 @@ public final class RunManager {
             s.fondness[who.id()] = Math.max(-5, Math.min(5, s.fondness[who.id()] + change));
             s.markDirty();
         }
-        if (yes && q.reward() == Questions.Reward.PROFILE && s.known.add(who.id())) {
-            s.markDirty();
-            announce(player, "", who.firstName() + "'s profile updated in your bag", 0);
-        }
+        if (yes && q.reward() == Questions.Reward.PROFILE && s.known.add(who.id())) s.markDirty();
         // Her manner would give her away to a party, so only a lone player sees it.
         String reply = Questions.reply(q, yes, isHer && s.party.size() == 1, s.difficulty);
+        // What she tells you about herself she says out loud, once. Nothing writes it down.
+        if (yes && q.reward() == Questions.Reward.PROFILE) reply = reply + " " + Dialogue.aboutMe(who, s.mystery());
         Kokuhaku.LOG.info("{} answered {}: {} ({} fondness)", who.firstName(), yes, reply, change);
         sendDialogue(player, who, reply);
     }
@@ -3338,6 +3334,8 @@ public final class RunManager {
             clues.add(e);
         }
         for (int i = 0; i < s.notes.size(); i++) {
+            // Gossip that's only who's in which club or who likes you isn't kept: that's yours to remember.
+            if (Gossip.isFact(s, s.notes.get(i))) continue;
             NbtCompound e = new NbtCompound();
             e.putString("Text", s.notes.get(i));
             e.putInt("Kind", Kind.NOTE.ordinal());
@@ -3349,42 +3347,19 @@ public final class RunManager {
         int fits = 0;
         for (int g = 0; g < Roster.girlsFor(s.party.size()); g++) if (!s.dead.contains(g) && !s.caught.contains(g) && m.stillFits(g, s.found)) fits++;
         nbt.putInt("Fits", s.difficulty.ordinal() < 2 ? fits : -1);
-        nbt.putBoolean("Pruned", s.difficulty.ordinal() == 0);
 
-        // Your own marks only: the bag is shared, the board isn't.
-        int board = s.party.indexOf(player.getUuid());
-        boolean canMark = board >= 0 && board < Roster.MAX_PARTY;
-        nbt.putBoolean("CanMark", canMark);
-        // Asking about her: only when askAbout would take it.
-        nbt.putBoolean("CanAsk", canMark && s.status == RunState.Status.PLAYING && !isGhost(player) && !isOut(player) && !s.devoted && !Living.active(s));
+        // Asking about her: only when askAbout would take it, and only for someone in the party proper.
+        int slot = s.party.indexOf(player.getUuid());
+        nbt.putBoolean("CanAsk", slot >= 0 && slot < Roster.MAX_PARTY && s.status == RunState.Status.PLAYING && !isGhost(player) && !isOut(player) && !s.devoted && !Living.active(s));
+        // Names only, so a name typed from memory can be matched. The bag keeps no file on anyone:
+        // class, club, where she lives and how she feels about you are yours to remember.
         NbtList girls = new NbtList();
         for (int g = 0; g < Roster.girlsFor(s.party.size()); g++) {
-            Student st = Roster.get(g);
-            boolean known = s.known.contains(g);
             NbtCompound e = new NbtCompound();
-            e.putInt("Id", g);
-            if (canMark) {
-                int i = board * Roster.GIRLS + g;
-                e.putInt("Mark", s.marks[i]);
-                e.putString("Memo", s.memos[i] == null ? "" : s.memos[i]);
-            }
-            e.putString("Name", st.name());
-            e.putString("Hair", st.hair().label());
-            e.putString("Length", st.length().label());
-            e.putString("Glasses", st.glasses().label());
-            e.putBoolean("Known", known);
-            if (known) {
-                e.putString("Class", st.homeroom().label());
-                e.putString("Club", m.clubs[g].label());
-                e.putString("District", m.districts[g].label());
-            }
+            e.putString("Name", Roster.get(g).name());
             e.putBoolean("Accused", s.accused.contains(g));
-            e.putInt("DaysOff", People.daysOff(s, g));
-            e.putInt("Late", People.lateDays(s, g));
             e.putBoolean("Caught", s.caught.contains(g));
-            e.putInt("Fondness", s.fondness[g]);
             e.putBoolean("Dead", s.dead.contains(g));
-            e.putBoolean("Dating", s.dating == g);
             e.putBoolean("Fits", m.stillFits(g, s.found));
             girls.add(e);
         }
@@ -3539,7 +3514,7 @@ public final class RunManager {
         }
         if (school && s.day % 3 == 0) return tier(s, "Check your locker for anything new.", "Your locker might have something.", "She writes to you.", "Read what she leaves.");
         if (s.day <= 3) return tier(s, "Right-click people to ask about themselves and what they've seen. Press E for your bag.", "Ask around. Press E for your bag.", "Someone knows something.", "Don't stop looking.");
-        return tier(s, "Ask people what they've noticed, then compare the clues with the Suspects in your bag (E).", "Ask around.", "Someone knows something.", "Don't stop looking.");
+        return tier(s, "Ask people what they've noticed, and remember who told you what. Your clues are in your bag (E).", "Ask around.", "Someone knows something.", "Don't stop looking.");
     }
 
     /** Where the arrow points, on the difficulties that have one: wherever the objective says you should be. */
@@ -3739,6 +3714,64 @@ public final class RunManager {
             if (tick % 80 == 0 && i == 3) Kokuhaku.LOG.info("BLENDS {} {}", tick / 80, on ? "on" : "off");
         }
         later(5, () -> devBlends(p, near, x, tick + 5));
+    }
+
+    /**
+     * Developer testing only (KOKUHAKU_STAGE=talk): one girl of each sort, face to face on the
+     * pavement after school. Hello, about herself, how she is; then the first two steps of saying
+     * it to one of them, backing out at the last. Every line is photographed.
+     */
+    private static void devTalk(ServerPlayerEntity p, RunState s) {
+        s.day = 8;
+        s.minute = Schedule.AFTER_SCHOOL + 20;
+        // The bag first: one real find about the first girl, and one bit of gossip that's only her club, which it mustn't keep.
+        String first = Roster.get(0).firstName();
+        s.found.add(0);
+        s.notes.add("Overheard someone, about " + first + ": \"..." + first + " went home early that day. Didn't say why...\"");
+        s.notes.add("Overheard someone, about " + first + ": \"..." + first + "'ll be in the " + s.mystery().clubs[0].label().toLowerCase() + " club room till six...\"");
+        s.noteDays.add(7);
+        s.noteDays.add(7);
+        later(40, () -> openBag(p));
+        List<Integer> girls = new ArrayList<>();
+        for (Roster.Personality kind : Roster.Personality.values()) {
+            for (int g = 0; g < Roster.girlsFor(s.party.size()); g++) {
+                if (Roster.get(g).personality() == kind && !s.mystery().isYandere(g)) {
+                    girls.add(g);
+                    break;
+                }
+            }
+        }
+        for (int k = 0; k <= girls.size(); k++) {
+            int id = girls.get(Math.min(k, girls.size() - 1)), base = 300 + k * 360;
+            boolean confront = k == girls.size();
+            later(base, () -> {
+                StudentEntity e = students(p.server).stream().filter(x -> x.getSkin() == id).findFirst().orElse(null);
+                if (e == null) return;
+                // Every other one likes you, so both sorts of hello come up.
+                s.fondness[id] = id % 2 == 0 ? 4 : 0;
+                asked.computeIfAbsent(p.getUuid(), x -> new HashMap<>()).put(id, Questions.window(s.day, s.minute));
+                p.teleport(p.getServerWorld(), -641.5, 22, -30.5, 90f, 0f);
+                e.setAiDisabled(true);
+                e.refreshPositionAndAngles(-643.0, 22, -30.5, -90f, 0f);
+                e.setHeadYaw(-90f);
+                e.setBodyYaw(-90f);
+                talk(p, e);
+                Kokuhaku.LOG.info("TALK {} ({}): {}", Roster.get(id).firstName(), Roster.get(id).personality(), menus.containsKey(p.getUuid()));
+            });
+            later(base + 100, () -> ServerPlayNetworking.send(p, Net.SHOT, PacketByteBufs.empty()));
+            if (confront) {
+                later(base + 120, () -> chooseNow(p, id, optionsFor(s, p, Roster.get(id)).indexOf(Confront.OPTION)));
+                later(base + 220, () -> ServerPlayNetworking.send(p, Net.SHOT, PacketByteBufs.empty()));
+                later(base + 240, () -> Talk.choose(p, 0));
+                later(base + 330, () -> ServerPlayNetworking.send(p, Net.SHOT, PacketByteBufs.empty()));
+                later(base + 340, () -> Talk.choose(p, 1));
+            } else {
+                later(base + 120, () -> chooseNow(p, id, Dialogue.ABOUT));
+                later(base + 220, () -> ServerPlayNetworking.send(p, Net.SHOT, PacketByteBufs.empty()));
+                later(base + 240, () -> chooseNow(p, id, id % 3 != 0 ? Dialogue.CHAT : Dialogue.TRUST));
+                later(base + 340, () -> ServerPlayNetworking.send(p, Net.SHOT, PacketByteBufs.empty()));
+            }
+        }
     }
 
     /** Developer testing only: KOKUHAKU_STAGE sets up one of the new scenes. */
@@ -3974,6 +4007,7 @@ public final class RunManager {
                 later(40, () -> openBag(p));
                 later(70, () -> ServerPlayNetworking.send(p, Net.SHOT, PacketByteBufs.empty()));
             }
+            case "talk" -> devTalk(p, s);
             case "reel" -> {
                 s.day = 9;
                 Shadow.saw(s, "She took that photo from the foot of your bed.");
@@ -4570,7 +4604,8 @@ public final class RunManager {
                 });
                 later(300, () -> Talk.choose(p, 0));
                 later(380, () -> Talk.choose(p, 0));
-                later(460, () -> Kokuhaku.LOG.info("STORY status {} caught {}", s.status, s.caught));
+                later(460, () -> Talk.choose(p, 0));
+                later(540, () -> Kokuhaku.LOG.info("STORY status {} caught {}", s.status, s.caught));
             });
             case "radio" -> later(60, () -> Radio.use(p, s));
             case "taken" -> later(60, () -> {
