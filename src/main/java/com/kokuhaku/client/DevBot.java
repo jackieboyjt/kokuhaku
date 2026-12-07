@@ -774,6 +774,13 @@ public final class DevBot {
         return true;
     }
 
+    /** A car on the move and getting nearer: one waiting at the lights, or stopped for you, isn't a reason to stand there. */
+    private static boolean coming(Entity car, ClientPlayerEntity me) {
+        double dx = car.getX() - car.prevX, dz = car.getZ() - car.prevZ;
+        if (dx * dx + dz * dz < 0.02 * 0.02) return false;
+        return dx * (me.getX() - car.getX()) + dz * (me.getZ() - car.getZ()) > 0;
+    }
+
     private static final int BOT_LOOKS_AHEAD = 3;
     private static final float BOT_TURN_RATE = 0.22f, BOT_MOST_TURN = 14f;
 
@@ -858,6 +865,15 @@ public final class DevBot {
             next = 0;
             stuckTicks = 0;
             finishedBy = "";
+            // The map has no way there from here: near enough, go over the blocks themselves instead of straight at it.
+            if (points.size() <= 2 && me.getPos().squaredDistanceTo(Vec3d.ofBottomCenter(to)) < FINISH_REACH * FINISH_REACH) {
+                List<Vec3d> over = search(c, me, to, FINISH_REACH);
+                if (!over.isEmpty()) {
+                    log("No way on the map to %s: %d steps over the blocks", name, over.size());
+                    route = new ArrayList<>(over);
+                    finishedBy = name;
+                }
+            }
             log("Walking to %s, %d waypoints, from %s via %s, first waypoint block %s", name, points.size(), me.getBlockPos().toShortString(), points.isEmpty() ? "?" : points.get(0), points.isEmpty() ? "?" : c.world.getBlockState(BlockPos.ofFloored(points.get(0))));
         }
         if (next >= route.size()) {
@@ -893,14 +909,15 @@ public final class DevBot {
         BlockPos ahead = BlockPos.ofFloored(me.getPos().add(at.subtract(me.getPos()).normalize().multiply(3)));
         if (Town.isRoad(c.world, ahead.getX(), ahead.getZ(), EVEN_THE_STRIPES) && !Town.isRoad(c.world, me.getBlockX(), me.getBlockZ(), EVEN_THE_STRIPES) && waitedToCross < 300) {
             for (Entity e : c.world.getEntities()) {
-                if (e instanceof net.minecraft.entity.mob.MobEntity && !(e instanceof StudentEntity) && e.squaredDistanceTo(me) < 500) {
+                if (e instanceof net.minecraft.entity.mob.MobEntity && !(e instanceof StudentEntity) && e.squaredDistanceTo(me) < 500 && coming(e, me)) {
                     waitedToCross++;
                     release(c);
                     return;
                 }
             }
         }
-        waitedToCross = 0;
+        // Waited long enough and going anyway: keep going until you're across, rather than stopping again at every step.
+        if (!Town.isRoad(c.world, ahead.getX(), ahead.getZ(), EVEN_THE_STRIPES) || waitedToCross < 300) waitedToCross = 0;
         turnTowards(me, route.get(Math.min(route.size() - 1, next + BOT_LOOKS_AHEAD)));
         c.options.forwardKey.setPressed(true);
         if (me.getPos().squaredDistanceTo(stuckFrom) > 0.5) {

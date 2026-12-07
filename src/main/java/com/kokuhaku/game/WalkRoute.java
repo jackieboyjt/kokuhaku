@@ -120,17 +120,38 @@ final class WalkRoute {
         return near.get(0);
     }
 
+    /**
+     * The waypoints from here to there. The nearest one you can walk to can be in a corner of the map that doesn't
+     * join up with where you're going (one room of a house upstairs, say), and then the way is no way at all: try the
+     * next nearest you can get to on foot, until one leads there.
+     */
+    private static List<Integer> waypoints(ServerWorld world, Town town, Vec3d at, Entity who, int to) {
+        int first = startNode(world, town, at, who);
+        List<Integer> way = town.graph.path(first, to);
+        if (way.size() > 1 || first == to) return way;
+        int tries = 0;
+        for (int n : town.graph.nearestFew(at, CANDIDATES)) {
+            if (n == first || town.graph.neighbours(n).isEmpty() || tries++ >= OTHER_STARTS) continue;
+            if (!walkable(world, at, Vec3d.ofBottomCenter(town.graph.pos(n)), who)) continue;
+            List<Integer> other = town.graph.path(n, to);
+            if (other.size() > 1 || n == to) return other;
+        }
+        return way;
+    }
+
+    private static final int OTHER_STARTS = 12;
+
     /** A player's way, for the same. */
     static List<Vec3d> routeTo(net.minecraft.server.network.ServerPlayerEntity p, Town town, int to) {
         List<Vec3d> points = new ArrayList<>(List.of(p.getPos()));
-        for (int n : town.graph.path(startNode(p.getServerWorld(), town, p.getPos(), p), to)) points.add(Vec3d.ofBottomCenter(town.graph.pos(n)));
+        for (int n : waypoints(p.getServerWorld(), town, p.getPos(), p, to)) points.add(Vec3d.ofBottomCenter(town.graph.pos(n)));
         return points;
     }
 
     /** A student's way from where they're standing to a waypoint. */
     static List<Vec3d> routeFor(com.kokuhaku.entity.StudentEntity e, Town town, int to) {
         List<Vec3d> points = new ArrayList<>();
-        for (int n : town.graph.path(startNode((ServerWorld) e.getWorld(), town, e.getPos(), e), to)) points.add(Vec3d.ofBottomCenter(town.graph.pos(n)));
+        for (int n : waypoints((ServerWorld) e.getWorld(), town, e.getPos(), e, to)) points.add(Vec3d.ofBottomCenter(town.graph.pos(n)));
         return points;
     }
 
