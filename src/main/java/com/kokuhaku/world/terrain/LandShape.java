@@ -92,6 +92,12 @@ public final class LandShape {
     /** The ground's height here, as a fraction of a block. */
     public double height(int x, int z) {
         TownMask mask = TownMask.current();
+        return meetTown(mask, x, z, mask.distance(x, z), natural(x, z));
+    }
+
+    /** The height the land would have here if the town weren't there to meet. */
+    private double natural(int x, int z) {
+        TownMask mask = TownMask.current();
         double d = mask.distance(x, z);
         double c = fbm(continent, x / 520.0, z / 520.0, 3);
         double hill = fbm(hills, x / 120.0, z / 120.0, 4);
@@ -134,7 +140,64 @@ public final class LandShape {
         }
         double ski = skiClear(x, z);
         if (ski > 0) h = MathHelper.lerp(ski, h, GRADE + 0.4 * fine);
-        return MathHelper.lerp(smooth(0, BLEND, d), GRADE, h);
+        return h;
+    }
+
+    /** How gently the land comes away from the town's edge: blocks out for each block of height it has to make up. */
+    private static final double BANK = 1.5, BANK_MAX = 88;
+    /** How high each terrace is, where a bank's been terraced. */
+    static final int TERRACE = 4;
+
+    /**
+     * The land coming away from the town. Where the map meets it, it's the map's own height there, so there's no step;
+     * from there it takes as far as it needs to reach its own height, so where the map ends on a hill the hill runs
+     * on out and down into the country as a bank. A high bank, and some lower ones, are stepped into terraces, each
+     * held up by a stone wall.
+     */
+    private double meetTown(TownMask mask, int x, int z, double d, double h) {
+        if (d >= BANK_MAX) return h;
+        double edge = mask.edgeLevel(x, z);
+        if (Double.isNaN(edge)) edge = GRADE;
+        double gap = Math.abs(edge - h), reach = Math.min(BANK_MAX, BLEND + BANK * gap);
+        double out = MathHelper.lerp(smooth(0, reach, d), edge, h);
+        double terraced = terraces(x, z, gap) * (1 - smooth(0.7 * reach, reach, d));
+        // A path out of town goes up and down the bank on a ramp, through the walls.
+        if (terraced > 0) terraced *= smooth(2, 5, mask.trailDistance(x, z));
+        if (terraced > 0) {
+            // The walls follow the lie of the land, but not ruler-straight: each was built where the ground let it be.
+            // Never by the town itself, though, which the top terrace always meets level.
+            double drop = edge - out;
+            drop += 1.8 * smooth(1, 4, Math.abs(drop)) * detail.sample(x / 21.0 + 50, z / 21.0 - 50);
+            double step = TERRACE * Math.floor(drop / TERRACE + 0.5);
+            out = MathHelper.lerp(terraced, out, edge - step);
+        }
+        return out;
+    }
+
+    /** 0 where a bank from the town is left to slope, 1 where it's stepped: all the high ones, and some lower. */
+    private double terraces(int x, int z, double gap) {
+        if (gap < 5) return 0;
+        double some = smooth(-0.25, 0.15, cliffs.sample(x / 110.0 + 300, z / 110.0 - 200));
+        return smooth(5, 10, gap) * Math.max(some, smooth(14, 22, gap));
+    }
+
+    /** How far to the middle of the nearest path out of town, in blocks. */
+    public double trail(int x, int z) {
+        return TownMask.current().trailDistance(x, z);
+    }
+
+    /**
+     * Whether here's on a bank between the town and the land round it, a real one, a few blocks high at the least:
+     * there a drop is a stone wall rather than a crag.
+     */
+    public boolean townBank(int x, int z) {
+        TownMask mask = TownMask.current();
+        double d = mask.distance(x, z);
+        if (d >= BANK_MAX || seaward(x, z) > -0.2) return false;
+        double edge = mask.edgeLevel(x, z);
+        if (Double.isNaN(edge)) return false;
+        double gap = Math.abs(edge - natural(x, z));
+        return gap >= 3 && d < Math.min(BANK_MAX, BLEND + BANK * gap);
     }
 
     private double riverNoise(double x, double z) {
@@ -187,7 +250,7 @@ public final class LandShape {
     }
 
     /** What's at a spot in the fields: the level of the water (or of the top of the bank), and which field. */
-    public record Field(int level, boolean bank, int hash) {
+    public record Field(int level, boolean bank, int hash, boolean walked) {
         public boolean rowsAlongX() {
             return (hash & 1) == 0;
         }
@@ -199,7 +262,7 @@ public final class LandShape {
 
         /** A bank people walk along, worn to a path. */
         public boolean path() {
-            return Math.floorMod(hash >> 6, 3) == 0;
+            return walked || Math.floorMod(hash >> 6, 3) == 0;
         }
     }
 
@@ -265,8 +328,10 @@ public final class LandShape {
         }
         if (!best.paddy()) return null;
         boolean bank = s - b < 2.4;
-        if (!bank) return new Field(best.level(), false, best.hash());
+        // A path out of town crosses the fields on a bank of its own.
+        if (!bank && TownMask.current().trailDistance(x, z) < 1.5) return new Field(best.level() + 1, true, best.hash(), true);
+        if (!bank) return new Field(best.level(), false, best.hash(), false);
         int level = second.paddy() ? Math.max(best.level(), second.level()) : best.level();
-        return new Field(level + 1, true, best.hash());
+        return new Field(level + 1, true, best.hash(), TownMask.current().trailDistance(x, z) < 1.5);
     }
 }

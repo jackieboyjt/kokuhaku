@@ -84,6 +84,9 @@ public final class DevBot {
     private static int next = 0;
     private static Vec3d stuckFrom = Vec3d.ZERO;
     private static int stuckTicks = 0, doorWait = 0;
+    /** Watchdog over re-planning: where you were a while ago, and how long you've been walking without leaving it. */
+    private static Vec3d watchFrom = Vec3d.ZERO;
+    private static int watchTicks = 0;
     public static int stuckCount = 0, rescued = 0, detours = 0;
 
     // Today.
@@ -810,6 +813,17 @@ public final class DevBot {
 
     private static void walkTo(MinecraftClient c, ClientPlayerEntity me, String name, BlockPos to) {
         Town town = RunManager.town();
+        if (me.getPos().squaredDistanceTo(watchFrom) > 9) { watchFrom = me.getPos(); watchTicks = 0; }
+        else if (++watchTicks >= 1600) {
+            // Planning keeps starting over without getting anywhere: the walking map has no way out from here.
+            watchTicks = 0;
+            rescued++;
+            log("Not moving for a long while near %s: moved on by hand to %s", me.getBlockPos().toShortString(), to.toShortString());
+            DevShots.take();
+            route = List.of();
+            c.getServer().execute(() -> c.getServer().getPlayerManager().getPlayerList().get(0).requestTeleport(to.getX() + 0.5, to.getY(), to.getZ() + 0.5));
+            return;
+        }
         if (!name.equals(goalName) || route.isEmpty()) {
             goalName = name;
             var server = c.getServer();
