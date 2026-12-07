@@ -1362,7 +1362,15 @@ public final class RunManager {
     }
 
     private static boolean isHome(ServerPlayerEntity player, RunState s) {
-        return homeOf(s, player).contains(player.getPos());
+        if (homeOf(s, player).contains(player.getPos())) return true;
+        // Walked out on a sleepover and went back to your own place: that's home tonight instead.
+        if (sleepover.containsKey(player.getUuid()) && !Ward.isAdmitted(player)
+                && town.homes.get(s.homes[Roster.TOTAL + slot(s, player)]).contains(player.getPos())) {
+            Kokuhaku.LOG.info("Left the sleepover for home");
+            sleepover.remove(player.getUuid());
+            return true;
+        }
+        return false;
     }
 
     /** Where each player was at the last curfew minute, so the steps only follow someone who's moving. */
