@@ -15,8 +15,8 @@ import java.util.List;
  * barely stand. Out of 1000: a full stomach lasts about a waking day, water most of one.
  */
 public final class Body {
-    /** Lost a game minute, in thousandths. Water goes half as fast again as food. */
-    private static final int FOOD_A_MINUTE = 1, WATER_EVERY_OTHER = 1;
+    /** Lost a game minute, in thousandths. Water goes a third as fast again as food; food skips every fifth minute. */
+    private static final int FOOD_A_MINUTE = 1, WATER_EXTRA_EVERY = 3, FOOD_SKIP_EVERY = 5;
     /** What breakfast puts back, up to a point. The night takes what its hours take. */
     private static final int BREAKFAST_FOOD = 380, BREAKFAST_WATER = 420, BREAKFAST_UP_TO = 800;
     /** Below these you feel it; at the second you can barely stand. */
@@ -90,8 +90,8 @@ public final class Body {
             if (RunManager.isGhost(p) || com.kokuhaku.world.MenuRoom.holds(p)) continue;
             int i = slot(s, p);
             if (!fed) {
-                s.food[i] = Math.max(0, s.food[i] - FOOD_A_MINUTE);
-                s.water[i] = Math.max(0, s.water[i] - FOOD_A_MINUTE - (s.minute % 2 == 0 ? WATER_EVERY_OTHER : 0));
+                if (s.minute % FOOD_SKIP_EVERY != 0) s.food[i] = Math.max(0, s.food[i] - FOOD_A_MINUTE);
+                s.water[i] = Math.max(0, s.water[i] - FOOD_A_MINUTE - (s.minute % WATER_EXTRA_EVERY == 0 ? 1 : 0));
             }
             feel(p, s, s.food[i], s.water[i]);
         }

@@ -3,6 +3,14 @@
 Kokuhaku runs on Minecraft 1.20.1 (Fabric), launched through Prism Launcher.
 Versions before 1.3.0 weren't tagged at the time; their entries were written up afterwards.
 
+## 1.6.1 — 7 December 2026
+
+### Changed
+- **You get hungry and thirsty a little more slowly.** A full stomach now lasts most of a long day and water nearly as long, so a drink at lunch and something after school is enough, and the fortnight isn't all trips to the vending machines.
+
+### Fixed
+- **The bag forgives a slip of the keyboard.** Typing a girl's name to see what mentions her now finds her by her surname too, and by a name that's a letter or two out, as long as it can only be her.
+
 ## 1.6.0 — 6 December 2026
 
 ### New
