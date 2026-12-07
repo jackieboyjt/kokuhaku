@@ -46,13 +46,33 @@ public class CutsceneScreen extends Screen {
         }
     }
 
+    /** Whether you're carrying lunch through this scene. */
+    protected boolean showsTray() {
+        return Cutscene.type() == Cutscene.Type.WALK;
+    }
+
     /** Lunch, held out in front of you and rocking a little with each step. */
     protected void renderTray(DrawContext context) {
         var tray = com.kokuhaku.client.ClientRun.tray;
-        if (tray == null || Cutscene.type() != Cutscene.Type.WALK) return;
-        int half = width / 6, top = height - height / 5 + (int) (Math.sin(System.currentTimeMillis() / 170.0) * 3);
-        context.fill(width / 2 - half, top, width / 2 + half, height, 0xFF8F8B82);
-        context.fill(width / 2 - half + 6, top + 5, width / 2 + half - 6, height, 0xFFB9B4A8);
+        if (tray == null || !showsTray()) return;
+        double step = System.currentTimeMillis() / 170.0;
+        float bob = (float) Math.sin(step) * 3f, tip = (float) Math.sin(step * 0.5) * 2f;
+        float cx = width / 2f, top = height - height / 5f + bob;
+        // Held out in front, so the far edge is narrower than the near one; it tips a little as you walk.
+        float far = width / 6f, near = width / 4.4f, rim = 5f;
+        float fl = cx - far + tip, fr = cx + far - tip, nl = cx - near, nr = cx + near;
+        // Its shadow on whatever's below, then the rim, then the dished middle a shade lighter.
+        Ui.quad(context, fl - 6, top + 4, 0x00000000, fr + 6, top + 4, 0x00000000, nr + 10, height, 0x60000000, nl - 10, height, 0x60000000);
+        Ui.quad(context, fl, top, 0xFF2E1A1C, fr, top, 0xFF2E1A1C, nr, height, 0xFF4E2C30, nl, height, 0xFF4E2C30);
+        float inset = rim / (height - top);
+        float il = fl + rim + (nl - fl) * inset, ir = fr - rim + (nr - fr) * inset;
+        Ui.quad(context, il, top + rim, 0xFF4A2629, ir, top + rim, 0xFF4A2629, nr - rim * 1.6f, height, 0xFF7A3F45, nl + rim * 1.6f, height, 0xFF7A3F45);
+        context.draw();
+        // Light catches the far lip, and the inside of the rim nearest you sits in its own shade.
+        Ui.fadeLine(context, fl + 2, fr - 2, top, 0x70FFFFFF);
+        Ui.fadeLine(context, il + 2, ir - 2, top + rim, 0x50000000);
+        // A soft sheen across the lacquer, as lit from above.
+        Ui.glow(context, cx, top + (height - top) * 0.55f, (ir - il) * 0.4f, (height - top) * 0.35f, 0x18FFFFFF);
         context.getMatrices().push();
         context.getMatrices().translate(width / 2f - 24f, top - 14f, 0f);
         context.getMatrices().scale(3f, 3f, 1f);
@@ -113,8 +133,12 @@ public class CutsceneScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        int hurt = (int) (Cutscene.hurt() * 255);
-        if (hurt > 0) context.fill(0, 0, width, height, hurt << 24 | 0x500008);
+        float hurt = Cutscene.hurt();
+        if (hurt > 0f) {
+            // Thin over the middle, thick round the edges, where you can't see properly any more.
+            context.fill(0, 0, width, height, (int) (hurt * 0.55f * 255) << 24 | 0x500008);
+            Ui.vignette(context, width, height, Math.min(1f, hurt * 1.6f), 0x500008);
+        }
         int white = (int) (Cutscene.flash() * 255);
         if (white > 0) context.fill(0, 0, width, height, white << 24 | 0xFFFFFF);
         int black = (int) (Cutscene.blackness() * 255);

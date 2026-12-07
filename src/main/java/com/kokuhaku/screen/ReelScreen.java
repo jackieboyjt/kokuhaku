@@ -94,32 +94,47 @@ public class ReelScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+        long now = System.currentTimeMillis();
         context.fill(0, 0, width, height, 0xFF000000);
-        context.getMatrices().push();
-        context.getMatrices().translate(width / 2f, 14, 0);
-        context.getMatrices().scale(1.8f, 1.8f, 1f);
-        context.drawCenteredTextWithShadow(textRenderer, title, 0, 0, 0xFFD01C30);
-        context.getMatrices().pop();
+        Ui.heading(context, textRenderer, title, width / 2, 12, 1.6f, Ui.easeOut((now - opened) / 900f));
         int wide = Math.min(WIDEST, width - 32), left = (width - wide) / 2;
+        // Where the reel is, to the frame: each line eases in from the left and the list glides up to make room.
+        float clock = (now + skipped - opened) / (float) LINE_MS;
         int showing = shown();
         List<List<OrderedText>> wrapped = new ArrayList<>();
-        for (String line : lines) wrapped.add(textRenderer.wrapLines(Text.literal(line), wide));
+        for (String line : lines) wrapped.add(textRenderer.wrapLines(KokuhakuClient.menuText(line), wide));
         // On a small screen the older lines rise under the title, so the newest stays above the prompt.
-        int total = 0;
-        for (int i = 0; i <= showing && i < lines.length; i++) total += wrapped.get(i).size() * LINE_HEIGHT + GAP;
-        int y = Math.min(38, height - 28 - total);
+        float total = 0;
+        for (int i = 0; i <= showing && i < lines.length; i++) {
+            float grown = i < showing ? 1f : Ui.easeOut((clock - i) * 3f);
+            total += (wrapped.get(i).size() * LINE_HEIGHT + GAP) * grown;
+        }
+        int top = 38;
+        float y = Math.min(top, height - 28 - total);
         context.enableScissor(0, 34, width, height - 24);
         for (int i = 0; i <= showing && i < lines.length; i++) {
-            int color = i == 0 ? 0xFFE8E2E4 : lines[i].startsWith("Day ") ? 0xFFB0A8AC : 0xFFE0283C;
+            float in = i < showing ? 1f : Ui.easeOut((clock - i) * 2.2f);
+            int color = i == 0 ? Ui.INK : lines[i].startsWith("Day ") ? Ui.SOFT : Ui.ACCENT;
+            int nudge = (int) (8 * (1f - in));
             for (OrderedText part : wrapped.get(i)) {
-                context.drawTextWithShadow(textRenderer, part, left, y, color);
+                if (in > 0.02f) context.drawTextWithShadow(textRenderer, part, left - nudge, Math.round(y), Ui.fade(color, in));
                 y += LINE_HEIGHT;
             }
             y += GAP;
         }
         context.disableScissor();
+        // Lines rising under the title melt into the dark instead of being cut off.
+        if (total > height - 28 - top) {
+            // The text is drawn when the frame's batch is flushed, so flush it first or the fade goes underneath.
+            context.draw();
+            context.getMatrices().push();
+            context.getMatrices().translate(0, 0, 200);
+            context.fillGradient(0, 34, width, 52, 0xFF000000, 0x00000000);
+            context.getMatrices().pop();
+        }
         if (showing >= lines.length) {
-            context.drawCenteredTextWithShadow(textRenderer, KokuhakuClient.menuText("Click to go on"), width / 2, height - 16, 0xFF6C6C74);
+            float prompt = Ui.easeOut((clock - lines.length) * 2f) * (0.7f + 0.3f * (float) Math.sin(now / 520.0));
+            Ui.small(context, textRenderer, "Click to go on", width / 2, height - 14, Ui.fade(Ui.MUTED, prompt), true);
         }
     }
 }

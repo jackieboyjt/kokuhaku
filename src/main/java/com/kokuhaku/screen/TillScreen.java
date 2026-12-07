@@ -83,7 +83,7 @@ public class TillScreen extends Screen {
         int x = width / 2 - 96, y = height / 2 + 4;
         for (int i = 0; i < codes.size(); i++) {
             String c = codes.get(i);
-            addDrawableChild(new MenuButton(x + (i % 3) * 66, y + (i / 3) * 22, 60, 18, Text.literal(c), b -> scan(c.equals(code))));
+            addDrawableChild(new MenuButton(x + (i % 3) * 66 + 8, y + (i / 3) * 22, 52, 18, KokuhakuClient.menuText(c), b -> scan(c.equals(code))));
         }
     }
 
@@ -121,15 +121,32 @@ public class TillScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        context.fill(0, 0, width, height, 0xE0101014);
+        Ui.backdrop(context, this);
         int cx = width / 2, top = height / 2 - 78;
-        context.drawCenteredTextWithShadow(textRenderer, title, cx, top, 0xFFE8E2E4);
-        context.drawCenteredTextWithShadow(textRenderer, Text.literal("Customer " + (round + 1) + " of " + ROUNDS + "   ·   mistakes: " + mistakes), cx, top + 13, mistakes > 0 ? 0xFFD01C30 : 0xFF9A9AA2);
-        context.drawCenteredTextWithShadow(textRenderer, Text.literal(person + " hands you:"), cx, top + 32, 0xFF9A9AA2);
-        context.drawCenteredTextWithShadow(textRenderer, KokuhakuClient.menuText(item), cx, top + 45, 0xFFF2D6DA);
-        context.drawCenteredTextWithShadow(textRenderer, Text.literal("Barcode  " + code), cx, top + 58, 0xFFE8E2E4);
+        Ui.panel(context, cx - 116, top - 12, cx + 116, height / 2 + 54, 1f);
+        Ui.heading(context, textRenderer, title, cx, top - 2, 1.2f, 1f);
+        Ui.small(context, textRenderer, "Customer " + (round + 1) + " of " + ROUNDS + "   ·   mistakes: " + mistakes, cx, top + 17, mistakes > 0 ? 0xFFD01C30 : Ui.MUTED, true);
+        // Each customer steps up: what they're buying slides in and settles.
+        float in = Ui.easeOut(Ui.progress(roundStart, 320));
+        int slide = (int) ((1f - in) * 10);
+        context.drawCenteredTextWithShadow(textRenderer, KokuhakuClient.menuText(person + " hands you:"), cx + slide, top + 30, Ui.fade(Ui.MUTED, in));
+        context.drawCenteredTextWithShadow(textRenderer, KokuhakuClient.menuText(item), cx + slide, top + 42, Ui.fade(0xFFF2D6DA, in));
+        // The label: a strip of bars over the number, as a real one has.
+        Text label = KokuhakuClient.menuText(code);
+        int barsWide = 56, bx = cx - barsWide / 2 - textRenderer.getWidth(label) / 2 - 4 + slide, by = top + 56;
+        context.fill(bx - 3, by - 2, bx + barsWide + 3, by + 11, Ui.fade(0xE0E8E2E4, in));
+        Random bars = new Random(code.hashCode());
+        for (int x = 0; x < barsWide; ) {
+            int bar = 1 + bars.nextInt(2);
+            context.fill(bx + x, by, bx + x + bar, by + 9, Ui.fade(0xFF141016, in));
+            x += bar + 1 + bars.nextInt(2);
+        }
+        context.drawTextWithShadow(textRenderer, label, bx + barsWide + 8, by + 1, Ui.fade(Ui.INK, in));
+        // The clock: a dark track and what's left of it, going red near the end.
         float frac = 1f - Math.min(1f, (System.currentTimeMillis() - roundStart) / (float) limit());
-        context.fill(cx - 96, top + 72, cx - 96 + (int) (192 * frac), top + 74, frac < 0.3f ? 0xFFC0182E : 0xFF8A8A92);
+        context.fill(cx - 97, top + 73, cx + 97, top + 76, 0xA0000000);
+        int left = frac < 0.3f ? 0xFF901828 : 0xFF5A5258, right = frac < 0.3f ? Ui.ACCENT : 0xFFB0A8AC;
+        if (frac > 0f) Ui.hGradient(context, cx - 96, top + 74, cx - 96 + 192 * frac, top + 75, left, right);
         super.render(context, mouseX, mouseY, delta);
     }
 }
