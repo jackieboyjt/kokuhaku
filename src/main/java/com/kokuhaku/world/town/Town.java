@@ -145,6 +145,7 @@ public final class Town {
         registers();
         levelCrossings();
         if (world != null) Greenery.grow(world);
+        if (world != null) Streetscape.dress(world);
     }
 
     /**
@@ -202,6 +203,11 @@ public final class Town {
         registers.put(at, what);
         set(at.getX(), at.getY() - 1, at.getZ(), Blocks.DARK_OAK_FENCE.getDefaultState());
         set(at.getX(), at.getY(), at.getZ(), ModBlocks.JOB_BOARD.getDefaultState().with(ThinPanelBlock.FACING, facing));
+    }
+
+    /** The town's texture pack draws a barrel on its side as a snack machine and a dropper as a drinks machine: both sell drinks. */
+    public static boolean isVendingMachine(BlockState state) {
+        return (state.isOf(Blocks.BARREL) || state.isOf(Blocks.DROPPER)) && state.get(net.minecraft.state.property.Properties.FACING).getAxis().isHorizontal();
     }
 
     /** Every crossing, as x1 z1 x2 z2. */

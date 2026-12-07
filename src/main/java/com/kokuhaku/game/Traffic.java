@@ -53,6 +53,11 @@ public final class Traffic {
             {{-645, -285}, {-645, 100}},
             {{-650, 100}, {-650, -111}, {-647.5, -115}, {-647.5, -144}, {-650, -148}, {-650, -285}},
     };
+    /** Every lane's corners, for anything that has to keep out of the cars' way. */
+    public static double[][][] lanes() {
+        return LANES;
+    }
+
     private static final int LOOPS = 4;
     private static final int[] CARS_PER_LANE = {3, 3, 3, 3, 5, 5};
 

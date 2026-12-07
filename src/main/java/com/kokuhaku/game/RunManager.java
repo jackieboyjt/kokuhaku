@@ -893,7 +893,7 @@ public final class RunManager {
             }
             return ActionResult.SUCCESS;
         }
-        if (state.isOf(ModBlocks.VENDING_MACHINE) || state.isOf(ModBlocks.VENDING_MACHINE_TOP)) {
+        if (state.isOf(ModBlocks.VENDING_MACHINE) || state.isOf(ModBlocks.VENDING_MACHINE_TOP) || Town.isVendingMachine(state)) {
             PacketByteBuf buf = PacketByteBufs.create();
             buf.writeVarInt(s.yen);
             ServerPlayNetworking.send(player, Net.OPEN_VENDING, buf);

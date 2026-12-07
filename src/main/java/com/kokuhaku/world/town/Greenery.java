@@ -303,7 +303,7 @@ final class Greenery {
         return placed;
     }
 
-    /** What collects on flat roofs: solar panels, an aerial, a water tank. Every roof gets something different. */
+    /** What collects on flat roofs: solar panels, an aerial, a water tank, air conditioners. Every roof gets something different. */
     private int roofs() {
         int placed = 0;
         for (int x = X0 + 2; x < X1 - 2; x++) {
@@ -311,7 +311,7 @@ final class Greenery {
                 int y = top[at(x, z)];
                 if (y == Integer.MIN_VALUE || y < 26 || y > 70 || path[at(x, z)]) continue;
                 int roll = random.nextInt(1000);
-                if (roll >= 9) continue;
+                if (roll >= 16) continue;
                 // Flat, and roof all round, with nothing on it yet.
                 boolean flat = true;
                 for (int dx = -2; dx <= 2 && flat; dx++) {
@@ -323,23 +323,39 @@ final class Greenery {
                 }
                 if (!flat) continue;
                 if (roll < 5) {
-                    // A bank of panels, two rows.
+                    // A bank of panels, two rows: the town's pack draws an iron trapdoor as a dark glazed panel.
                     boolean alongX = random.nextBoolean();
                     int length = 2 + random.nextInt(3);
+                    BlockState panel = Blocks.IRON_TRAPDOOR.getDefaultState().with(TrapdoorBlock.HALF, BlockHalf.BOTTOM)
+                            .with(TrapdoorBlock.FACING, alongX ? Direction.SOUTH : Direction.EAST);
                     for (int a = 0; a < length; a++) {
                         for (int b = 0; b < 2; b++) {
                             BlockPos at = alongX ? new BlockPos(x - 1 + a, y + 1, z + b - 1) : new BlockPos(x + b - 1, y + 1, z - 1 + a);
-                            if (top[at(at.getX(), at.getZ())] == y && world.getBlockState(at).isAir()) world.setBlockState(at, Blocks.DAYLIGHT_DETECTOR.getDefaultState(), Block.NOTIFY_LISTENERS);
+                            if (top[at(at.getX(), at.getZ())] == y && world.getBlockState(at).isAir()) world.setBlockState(at, panel, Block.NOTIFY_LISTENERS);
                         }
                     }
                 } else if (roll < 7) {
                     // An aerial.
                     world.setBlockState(new BlockPos(x, y + 1, z), Blocks.IRON_BARS.getDefaultState(), Block.NOTIFY_LISTENERS);
                     world.setBlockState(new BlockPos(x, y + 2, z), Blocks.LIGHTNING_ROD.getDefaultState(), Block.NOTIFY_LISTENERS);
+                } else if (roll < 9) {
+                    // A water tank up on legs.
+                    for (int a = 0; a < 2; a++) {
+                        for (int b = 0; b < 2; b++) {
+                            world.setBlockState(new BlockPos(x + a, y + 1, z + b), Blocks.IRON_BARS.getDefaultState(), Block.NOTIFY_LISTENERS);
+                            world.setBlockState(new BlockPos(x + a, y + 2, z + b), Blocks.LIGHT_GRAY_CONCRETE.getDefaultState(), Block.NOTIFY_LISTENERS);
+                            world.setBlockState(new BlockPos(x + a, y + 3, z + b), Blocks.SMOOTH_STONE_SLAB.getDefaultState(), Block.NOTIFY_LISTENERS);
+                        }
+                    }
                 } else {
-                    // A water tank on its frame.
-                    world.setBlockState(new BlockPos(x, y + 1, z), Blocks.IRON_BARS.getDefaultState(), Block.NOTIFY_LISTENERS);
-                    world.setBlockState(new BlockPos(x, y + 2, z), Blocks.BARREL.getDefaultState(), Block.NOTIFY_LISTENERS);
+                    // A row of air conditioners' outdoor units.
+                    boolean alongX = random.nextBoolean();
+                    int length = 2 + random.nextInt(3);
+                    for (int a = 0; a < length; a++) {
+                        BlockPos at = alongX ? new BlockPos(x - 1 + a, y + 1, z) : new BlockPos(x, y + 1, z - 1 + a);
+                        if (top[at(at.getX(), at.getZ())] == y && world.getBlockState(at).isAir())
+                            world.setBlockState(at, Blocks.PISTON.getDefaultState().with(net.minecraft.state.property.Properties.FACING, Direction.UP), Block.NOTIFY_LISTENERS);
+                    }
                 }
                 placed++;
             }
