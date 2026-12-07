@@ -381,6 +381,17 @@ public final class Railway {
         return Math.abs(x - TRACK_X - 0.5) <= LINE_WIDTH;
     }
 
+    /**
+     * Whether a column is within so many blocks of where the line's track runs or will run: down the west side to
+     * the shore, along it, and up the east side, whether or not it's been laid yet.
+     */
+    public static boolean nearTrack(int x, int z, int reach) {
+        boolean west = Math.abs(x - TRACK_X) <= reach && z >= NORTH_END - reach && z <= SHORE_Z + reach;
+        boolean shore = Math.abs(z - SHORE_Z) <= reach && x >= TRACK_X - reach && x <= EAST_X + reach;
+        boolean east = Math.abs(x - EAST_X) <= reach && z >= EAST_NORTH - reach && z <= SHORE_Z + reach;
+        return west || shore || east;
+    }
+
     /** Whether a car shouldn't drive onto this spot: there's a train across it, or nearly. */
     public static boolean blocksCrossing(Vec3d spot) {
         if (train == null || train.graph == null || train.derailed || Math.abs(spot.x - TRACK_X - 0.5) > CROSSING_WIDTH) return false;
