@@ -65,15 +65,27 @@ public class HeadphonesScreen extends Screen {
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         context.fill(0, 0, width, height, 0xFF000000);
         long since = System.currentTimeMillis() - opened;
-        float alpha = Math.min(1f, Math.min(since, ALL_MS - since) / (float) FADE_MS);
-        alpha = Math.max(0f, alpha * alpha * (3f - 2f * alpha));
+        float alpha = Ui.easeInOut(Math.min(1f, Math.min(since, ALL_MS - since) / (float) FADE_MS));
         if (alpha <= 0.02f) return;
-        int mid = width / 2, y = height / 2 - 34;
-        context.drawCenteredTextWithShadow(textRenderer, KokuhakuClient.menuText(WORDS.getString()), mid, y, ((int) (alpha * 255) << 24) | 0xE8E2E4);
-        int size = ICON_DRAWN;
+        // Drifts up a touch as it comes in, and keeps drifting as it goes.
+        float rise = since < ALL_MS / 2 ? (1f - alpha) * 6f : -(1f - alpha) * 6f;
+        int mid = width / 2, size = Math.min(ICON_DRAWN, height / 4), block = size + 34;
+        int top = (height - block) / 2;
+        var m = context.getMatrices();
+        m.push();
+        m.translate(0, rise, 0);
+        // A faint warm light behind the headphones, the only colour on the black.
+        Ui.glow(context, mid, top + size / 2f, size * 1.4f, size * 0.9f, Ui.fade(0x2AE0283C, alpha));
         RenderSystem.enableBlend();
         RenderSystem.setShaderColor(1f, 1f, 1f, alpha);
-        context.drawTexture(ICON, mid - size / 2, y + 18, size, size, 0, 0, ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE);
+        context.drawTexture(ICON, mid - size / 2, top, size, size, 0, 0, ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE);
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+        int y = top + size + 12;
+        Text words = KokuhakuClient.menuText(WORDS.getString());
+        context.drawCenteredTextWithShadow(textRenderer, words, mid, y, Ui.fade(Ui.INK, alpha));
+        int half = textRenderer.getWidth(words) / 2;
+        Ui.fadeLine(context, mid - half - 20, mid + half + 20, y + 13, Ui.fade(0xA0E0283C, alpha));
+        Ui.small(context, textRenderer, "Press any key to skip", mid, y + 20, Ui.fade(Ui.FAINT, alpha), true);
+        m.pop();
     }
 }

@@ -119,8 +119,11 @@ public final class Ui {
             double a0 = Math.PI * 2 * i / slices, a1 = Math.PI * 2 * (i + 1) / slices;
             float x0 = cx + (float) Math.cos(a0) * rx, y0 = cy + (float) Math.sin(a0) * ry;
             float x1 = cx + (float) Math.cos(a1) * rx, y1 = cy + (float) Math.sin(a1) * ry;
-            // A quad with two corners on the centre is a triangle.
-            quad(context, cx, cy, color, x0, y0, clear, x1, y1, clear, cx, cy, color);
+            // A thin wedge from a hair off the centre: a quad with two corners on the exact same point
+            // gets dropped in some places (over the world, with the renderer mods in).
+            float ix0 = cx + (float) Math.cos(a0) * 0.5f, iy0 = cy + (float) Math.sin(a0) * 0.5f;
+            float ix1 = cx + (float) Math.cos(a1) * 0.5f, iy1 = cy + (float) Math.sin(a1) * 0.5f;
+            quad(context, ix0, iy0, color, x0, y0, clear, x1, y1, clear, ix1, iy1, color);
         }
         context.draw();
     }

@@ -31,7 +31,7 @@ public class GrabScreen extends CutsceneScreen {
     private static final List<String> WHISPERS = List.of("Shh.", "Shh, shh, shh. It's only me.", "Don't fight. I've got you.", "You're shaking. Why are you shaking?", "You smell so nice.", "Nearly. Nearly. There.");
     private static final float RIGHT_GIVES = 0.09f, WRONG_TAKES = 0.14f, WARNING = 0.3f;
     private static final float ARM_LENGTH = 1.05f, BLACK = 0.12f;
-    private static final long WHISPER_MS = 1500, BEGIN_MS = 900;
+    private static final long WHISPER_MS = 1500, BEGIN_MS = 900, FADE_MS = 260;
     private static final List<String> LAST_WHISPERS = List.of("Shh.", "They've all gone.", "I told you. Nobody's coming.", "That's it. Fight. I like it when you try.", "You're doing so well.", "It doesn't matter how many you press.",
             "You can't get away from me.", "I've got you.", "Your heart's going so fast.", "Slower now.", "Nearly.", "There you go.", "Goodnight.");
     /** The longest anyone can hold out, and how long your eyes take to close. */
@@ -49,6 +49,8 @@ public class GrabScreen extends CutsceneScreen {
     /** The one you can't win. */
     private final boolean hopeless;
     private long eyesClosing = 0;
+    /** When the struggle stopped, either way: the letter and the bar fade instead of vanishing. */
+    private long overAt = 0;
     private int shots = 0;
     /** What each key says on this keyboard, so AZERTY players are asked for the key they can see. */
     private final String[] labels = new String[KEYS.length];
@@ -70,6 +72,7 @@ public class GrabScreen extends CutsceneScreen {
     private void finish(boolean free) {
         if (over && !hopeless) return;
         over = true;
+        if (overAt == 0) overAt = System.currentTimeMillis();
         PacketByteBuf buf = PacketByteBufs.create();
         buf.writeBoolean(free);
         ClientPlayNetworking.send(Net.GRAB_DONE, buf);
@@ -142,6 +145,7 @@ public class GrabScreen extends CutsceneScreen {
                 return;
             }
             over = true;
+            overAt = now;
             eyesClosing = now;
             client.getSoundManager().play(PositionedSoundInstance.master(SoundEvents.ENTITY_PLAYER_BREATH, 0.6f, 0.7f));
         }
@@ -168,9 +172,17 @@ public class GrabScreen extends CutsceneScreen {
         arm(context, width * 0.74f, height * (0.8f - gone * 0.34f), 40f - gone * 22f, jitter);
         long since = now - opened;
         if (since > 300) {
+            // What she says, each line breathing in over the last, on a little shadow of its own so it reads over anything.
             List<String> lines = hopeless ? LAST_WHISPERS : WHISPERS;
-            String whisper = lines.get((int) Math.min(lines.size() - 1, since / WHISPER_MS));
-            context.drawCenteredTextWithShadow(textRenderer, KokuhakuClient.menuText(whisper), width / 2, 22, 0xFFE0283C);
+            int index = (int) Math.min(lines.size() - 1, since / WHISPER_MS);
+            long lineStart = Math.max(300, index * WHISPER_MS);
+            float said = Ui.easeOut(Ui.progress(opened + lineStart, 320));
+            Text whisper = KokuhakuClient.menuText(lines.get(index));
+            int wy = (int) (height * 0.4f) - 46 + (int) ((1f - said) * 4f);
+            int half = textRenderer.getWidth(whisper) / 2;
+            Ui.glow(context, width / 2f, wy + 4, half + 44, 20, Ui.fade(0xD0000000, said));
+            context.drawCenteredTextWithShadow(textRenderer, whisper, width / 2, wy, Ui.fade(0xFFF04458, said));
+            Ui.fadeLine(context, width / 2f - half - 12, width / 2f + half + 12, wy + 12, Ui.fade(0x70E0283C, said));
         }
         if (eyesClosing > 0) {
             // Your eyes go, slowly, from the top and the bottom.
@@ -181,24 +193,40 @@ public class GrabScreen extends CutsceneScreen {
             context.fillGradient(0, lid, width, lid + 24, 0xFF000000, 0);
             context.fillGradient(0, height - lid - 24, width, height - lid, 0, 0xFF000000);
         }
-        if (over || since < BEGIN_MS) return;
-        // The letter, huge, and how much air's left.
+        if (since < BEGIN_MS) return;
+        // Comes up as the struggle starts, and fades as it ends.
+        float alpha = Ui.easeOut((since - BEGIN_MS) / 220f);
+        if (over) alpha *= 1f - Ui.easeOut(Ui.progress(overAt, FADE_MS));
+        if (alpha <= 0.02f) return;
+        // The key to press, on a key of its own, and how much air's left.
         boolean justMissed = wrong && now - flash < 160;
+        float pop = !wrong && flash > 0 ? 1f + 0.14f * (1f - Ui.easeOut(Ui.progress(flash, 180))) : 1f;
+        float cx = width / 2f + (random.nextFloat() - 0.5f) * jitter * 2, cy = height * 0.4f + (random.nextFloat() - 0.5f) * jitter * 2;
+        Ui.glow(context, cx, cy, 48, 38, Ui.fade(justMissed ? 0x90FF2030 : air < WARNING ? 0x70E0283C : 0x90000000, alpha));
         var m = context.getMatrices();
         m.push();
-        m.translate(width / 2f + (random.nextFloat() - 0.5f) * jitter * 2, height * 0.4f + (random.nextFloat() - 0.5f) * jitter * 2, 0);
-        m.scale(5f, 5f, 1f);
+        m.translate(cx, cy, 0);
+        m.scale(pop * (0.9f + 0.1f * alpha), pop * (0.9f + 0.1f * alpha), 1f);
+        int cap = 17;
+        Ui.panel(context, -cap, -cap, cap, cap, alpha);
+        context.fill(-cap + 1, cap - 4, cap - 1, cap - 1, Ui.fade(0x50000000, alpha));
+        m.scale(3f, 3f, 1f);
         // The menu font stops at ordinary letters, so anything else gets the plain one.
         String shown = labels[letter];
         Text text = shown.charAt(0) < 128 ? KokuhakuClient.menuText(shown) : Text.literal(shown);
-        context.drawCenteredTextWithShadow(textRenderer, text, 0, -4, justMissed ? 0xFFFF2030 : 0xFFFFFFFF);
+        context.drawCenteredTextWithShadow(textRenderer, text, 0, -4, Ui.fade(justMissed ? 0xFFFF2030 : Ui.INK, alpha));
         m.pop();
-        int barWidth = 180, x = width / 2 - barWidth / 2, y = (int) (height * 0.4f) + 26;
-        context.fill(x - 1, y - 1, x + barWidth + 1, y + 5, 0xA0000000);
-        context.fill(x, y, x + (int) (barWidth * Math.max(0f, air)), y + 4, air < WARNING ? 0xFFE0283C : 0xFFE8E2E4);
+        int barWidth = 160, x = width / 2 - barWidth / 2, y = (int) (height * 0.4f) + 28;
+        float left = Math.max(0f, air);
+        context.fill(x - 1, y - 1, x + barWidth + 1, y + 4, Ui.fade(0xA0000000, alpha));
+        if (left > 0f) {
+            boolean low = air < WARNING;
+            Ui.hGradient(context, x, y, x + barWidth * left, y + 3, Ui.fade(low ? 0xFF901828 : 0xFF6A6266, alpha), Ui.fade(low ? Ui.ACCENT : Ui.INK, alpha));
+        }
+        Ui.small(context, textRenderer, "air", x - 14, y - 1, Ui.fade(air < WARNING ? Ui.ACCENT : Ui.MUTED, alpha), false);
         for (int i = 0; i < keysNeeded; i++) {
-            int dot = width / 2 - keysNeeded * 4 + i * 8;
-            context.fill(dot, y + 10, dot + 5, y + 13, i < done ? 0xFFE0283C : 0x60FFFFFF);
+            int dot = width / 2 - (keysNeeded - 1) * 4 + i * 8;
+            Ui.diamond(context, dot, y + 12, Ui.fade(i < done ? Ui.ACCENT : 0x50FFFFFF, alpha));
         }
     }
 }

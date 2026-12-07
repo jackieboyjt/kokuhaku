@@ -79,7 +79,7 @@ public final class DevShots {
             if (menuShot == 470) client.setScreen(new com.kokuhaku.screen.DifficultyScreen(title));
             if (menuShot == 520) client.setScreen(title);
         }
-        // Screens opened a set number of ticks into the run, to look at (KOKUHAKU_OPEN=till:300,practical:700,lesson:1100,dead:1500).
+        // Screens opened a set number of ticks into the run, to look at (KOKUHAKU_OPEN=till:300,practical:700,lesson:1100,dead:1500; also hoop, grab, radio, headphones, click).
         if (System.getenv("KOKUHAKU_OPEN") != null && ClientRun.active) {
             deadTicks++;
             for (String part : System.getenv("KOKUHAKU_OPEN").split(",")) {
@@ -93,6 +93,13 @@ public final class DevShots {
                         client.setScreen(new LessonScreen(com.kokuhaku.game.Lessons.toNbt("History", com.kokuhaku.game.Lessons.intro("History", r), com.kokuhaku.game.Lessons.make("History", r, java.util.List.of(0, 1, 2), 0), true)));
                     }
                     case "dead" -> client.setScreen(new JumpscareScreen("ROAD car"));
+                    case "hoop" -> client.setScreen(new com.kokuhaku.screen.HoopScreen(1));
+                    case "grab" -> client.setScreen(new com.kokuhaku.screen.GrabScreen(12, 40f));
+                    case "radio" -> client.setScreen(new com.kokuhaku.screen.RadioScreen(true));
+                    case "headphones" -> client.setScreen(new com.kokuhaku.screen.HeadphonesScreen());
+                    case "click" -> {
+                        if (client.currentScreen != null) client.currentScreen.mouseClicked(client.currentScreen.width / 2.0, client.currentScreen.height / 2.0, 0);
+                    }
                     case "shot" -> take();
                     case "close" -> client.setScreen(null);
                     case "car" -> {
