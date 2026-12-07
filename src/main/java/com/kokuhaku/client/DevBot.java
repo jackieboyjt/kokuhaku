@@ -690,7 +690,8 @@ public final class DevBot {
         Town.Home home = RunManager.devHome(sp, s);
         BlockPos bed = home.bedHead();
         BlockPos front = RunManager.devFrontDoor(sp, s);
-        if (front != null && !s.doorLocked[0] && s.minute >= Schedule.AFTER_SCHOOL && me.getPos().squaredDistanceTo(Vec3d.ofCenter(front)) < 16) {
+        // From the inside, as anyone would: lock it from the street and you've locked yourself out for the night.
+        if (front != null && !s.doorLocked[0] && s.minute >= Schedule.AFTER_SCHOOL && me.getPos().squaredDistanceTo(Vec3d.ofCenter(bed)) < Vec3d.ofCenter(front).squaredDistanceTo(Vec3d.ofCenter(bed)) && me.getPos().squaredDistanceTo(Vec3d.ofCenter(front)) < 16) {
             release(c);
             me.getInventory().selectedSlot = 1;
             use(c, me, front);
