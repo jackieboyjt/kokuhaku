@@ -110,12 +110,12 @@ final class Knock {
         for (ServerPlayerEntity p : living) if (canAnswer(p, s)) could.add(p);
         if (could.isEmpty()) return;
         Collections.shuffle(could, RANDOM);
-        int girl = visitor(s);
+        int girl = visitor(could.get(0), s);
         if (girl >= 0) knock(could.get(0), s, girl);
     }
 
     /** Who it is: her, now and then, while she's still free; otherwise any girl still alive. */
-    private static int visitor(RunState s) {
+    private static int visitor(ServerPlayerEntity p, RunState s) {
         int her = -1;
         for (int y : s.mystery().yanderes) {
             if (!s.caught.contains(y) && !s.dead.contains(y)) {
@@ -125,6 +125,10 @@ final class Knock {
         }
         List<Integer> girls = new ArrayList<>();
         for (int g = 0; g < Roster.GIRLS; g++) if (Roster.get(g).female() && !s.dead.contains(g) && !s.mystery().isYandere(g)) girls.add(g);
+        // Someone who's about, so it's really her on your step and not only a voice.
+        List<Integer> about = new ArrayList<>();
+        for (int g : girls) if (Visitors.find(p.server, g) != null) about.add(g);
+        if (!about.isEmpty()) girls = about;
         String forced = System.getenv("KOKUHAKU_VISITOR");
         if (her >= 0 && "her".equals(forced)) return her;
         if ("other".equals(forced) && !girls.isEmpty()) return girls.get(RANDOM.nextInt(girls.size()));
@@ -135,7 +139,7 @@ final class Knock {
 
     /** Developer testing only: someone knocks now, whatever the day. */
     static void devKnock(ServerPlayerEntity p, RunState s) {
-        int girl = visitor(s);
+        int girl = visitor(p, s);
         if (girl >= 0) knock(p, s, girl);
     }
 
@@ -150,6 +154,7 @@ final class Knock {
         Visit v = new Visit(girl, s.day, s.minute, e, door);
         calling.put(p.getUuid(), v);
         if (e != null && upTheStreet(p, s, v)) return;
+        Kokuhaku.LOG.info("Knock: only a voice ({})", door == null ? "no front door" : e == null ? "she isn't anywhere about" : "nowhere out of sight to come from");
         Visit voice = new Visit(girl, s.day, s.minute, null, door);
         calling.put(p.getUuid(), voice);
         // Nobody to see: only the knocking, and a voice.
