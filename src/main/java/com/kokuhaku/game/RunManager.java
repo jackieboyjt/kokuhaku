@@ -159,7 +159,8 @@ public final class RunManager {
 
     private static RunState newState() {
         RunState s = new RunState();
-        s.seed = new Random().nextLong();
+        // Developer testing only: KOKUHAKU_SEED replays a run exactly, same home, same her.
+        s.seed = System.getenv("KOKUHAKU_SEED") != null ? Long.parseLong(System.getenv("KOKUHAKU_SEED")) : new Random().nextLong();
         s.markDirty();
         return s;
     }
