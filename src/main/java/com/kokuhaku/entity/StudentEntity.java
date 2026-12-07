@@ -659,6 +659,14 @@ public class StudentEntity extends PathAwareEntity {
         return routeIndex > 0 && routeIndex <= route.size() ? route.get(routeIndex - 1) : null;
     }
 
+    /** How far there is still to walk, along the way and not as the crow flies. */
+    public double distanceLeft() {
+        if (!hasRoute()) return 0;
+        double left = getPos().distanceTo(route.get(routeIndex));
+        for (int i = routeIndex + 1; i < route.size(); i++) left += route.get(i - 1).distanceTo(route.get(i));
+        return left;
+    }
+
     public Vec3d waypointAhead(int steps) {
         return route.get(Math.min(route.size() - 1, routeIndex + steps));
     }

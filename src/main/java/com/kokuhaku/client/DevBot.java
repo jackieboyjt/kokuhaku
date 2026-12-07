@@ -88,6 +88,9 @@ public final class DevBot {
     private static Vec3d watchFrom = Vec3d.ZERO;
     private static int watchTicks = 0;
     private static int lockTries = 0;
+    /** The last goal the bot finished off over the blocks themselves, once the map's way ran out; and how near counts as there. */
+    private static String finishedBy = "";
+    private static final int FINISH_FROM = 4, FINISH_REACH = 48;
     public static int stuckCount = 0, rescued = 0, detours = 0;
 
     // Today.
@@ -771,6 +774,13 @@ public final class DevBot {
         return true;
     }
 
+    /** A car on the move and getting nearer: one waiting at the lights, or stopped for you, isn't a reason to stand there. */
+    private static boolean coming(Entity car, ClientPlayerEntity me) {
+        double dx = car.getX() - car.prevX, dz = car.getZ() - car.prevZ;
+        if (dx * dx + dz * dz < 0.02 * 0.02) return false;
+        return dx * (me.getX() - car.getX()) + dz * (me.getZ() - car.getZ()) > 0;
+    }
+
     private static final int BOT_LOOKS_AHEAD = 3;
     private static final float BOT_TURN_RATE = 0.22f, BOT_MOST_TURN = 14f;
 
@@ -790,6 +800,9 @@ public final class DevBot {
     private static boolean standable(MinecraftClient c, BlockPos p) {
         BlockState under = c.world.getBlockState(p.down());
         if (under.getBlock() instanceof net.minecraft.block.PaneBlock || under.getBlock() instanceof DoorBlock) return false;
+        if (under.getBlock() instanceof net.minecraft.block.FenceBlock || under.getBlock() instanceof net.minecraft.block.WallBlock || under.getBlock() instanceof net.minecraft.block.FenceGateBlock) return false;
+        // You can't step up onto a table or a chair, so a way over one is no way at all.
+        if (com.kokuhaku.world.town.Furniture.at(c.world, p.down())) return false;
         return open(c, p) && open(c, p.up()) && !under.getCollisionShape(c.world, p.down()).isEmpty();
     }
 
@@ -851,9 +864,31 @@ public final class DevBot {
             route = points;
             next = 0;
             stuckTicks = 0;
+            finishedBy = "";
+            // The map has no way there from here: near enough, go over the blocks themselves instead of straight at it.
+            if (points.size() <= 2 && me.getPos().squaredDistanceTo(Vec3d.ofBottomCenter(to)) < FINISH_REACH * FINISH_REACH) {
+                List<Vec3d> over = search(c, me, to, FINISH_REACH);
+                if (!over.isEmpty()) {
+                    log("No way on the map to %s: %d steps over the blocks", name, over.size());
+                    route = new ArrayList<>(over);
+                    finishedBy = name;
+                }
+            }
             log("Walking to %s, %d waypoints, from %s via %s, first waypoint block %s", name, points.size(), me.getBlockPos().toShortString(), points.isEmpty() ? "?" : points.get(0), points.isEmpty() ? "?" : c.world.getBlockState(BlockPos.ofFloored(points.get(0))));
         }
         if (next >= route.size()) {
+            // The map's way ran out short of it (somewhere it has no way into): the last bit over the blocks that are there.
+            if (!finishedBy.equals(name) && me.getPos().squaredDistanceTo(Vec3d.ofBottomCenter(to)) > FINISH_FROM * FINISH_FROM) {
+                finishedBy = name;
+                List<Vec3d> rest = search(c, me, to, FINISH_REACH);
+                if (!rest.isEmpty()) {
+                    log("The way ran out %.0f blocks short of %s: %d steps over the blocks", me.getPos().distanceTo(Vec3d.ofBottomCenter(to)), name, rest.size());
+                    route = new ArrayList<>(rest);
+                    next = 0;
+                    stuckTicks = 0;
+                    return;
+                }
+            }
             release(c);
             return;
         }
@@ -874,14 +909,15 @@ public final class DevBot {
         BlockPos ahead = BlockPos.ofFloored(me.getPos().add(at.subtract(me.getPos()).normalize().multiply(3)));
         if (Town.isRoad(c.world, ahead.getX(), ahead.getZ(), EVEN_THE_STRIPES) && !Town.isRoad(c.world, me.getBlockX(), me.getBlockZ(), EVEN_THE_STRIPES) && waitedToCross < 300) {
             for (Entity e : c.world.getEntities()) {
-                if (e instanceof net.minecraft.entity.mob.MobEntity && !(e instanceof StudentEntity) && e.squaredDistanceTo(me) < 500) {
+                if (e instanceof net.minecraft.entity.mob.MobEntity && !(e instanceof StudentEntity) && e.squaredDistanceTo(me) < 500 && coming(e, me)) {
                     waitedToCross++;
                     release(c);
                     return;
                 }
             }
         }
-        waitedToCross = 0;
+        // Waited long enough and going anyway: keep going until you're across, rather than stopping again at every step.
+        if (!Town.isRoad(c.world, ahead.getX(), ahead.getZ(), EVEN_THE_STRIPES) || waitedToCross < 300) waitedToCross = 0;
         turnTowards(me, route.get(Math.min(route.size() - 1, next + BOT_LOOKS_AHEAD)));
         c.options.forwardKey.setPressed(true);
         if (me.getPos().squaredDistanceTo(stuckFrom) > 0.5) {
