@@ -33,7 +33,7 @@ public class RouteGoal extends Goal {
     /** Nobody appears in front of you: this only happens with nobody around to see it. */
     private static final double SEEN_FROM = 40;
 
-    private static final double KEEP_OUT_REACH = 26, CLOSE_ENOUGH = 5;
+    private static final double KEEP_OUT_REACH = 26, CLOSE_ENOUGH = 5, CLOSE_BY = 3;
     private static final double PASSED = 1.0, LAST_POINT = 0.7, CHAIR_REACH = 2.6, SHUTS_FROM = 3.5;
     private static final double[] DOOR_REACH = {0.8, 1.4}, DOOR_HEIGHTS = {0.3, 1.3};
     /** The route's points are half a block apart. */
@@ -54,6 +54,7 @@ public class RouteGoal extends Goal {
 
     /** How many times anyone had to give up on a route because they were stuck (logged for tuning). */
     public static int stuckHops = 0;
+    private static final boolean LOG = System.getenv("KOKUHAKU_BOT") != null;
 
     private final StudentEntity mob;
     private int lastPath = -REPATH_TICKS;
@@ -117,20 +118,25 @@ public class RouteGoal extends Goal {
     /**
      * Whether they've been getting nowhere for too long, and if so, gets them out of it: with
      * nobody about, a little further along the way, as people just turn up; with someone
-     * watching, a step to one side, to try again from there.
+     * watching, they work the way out again from where they are.
      */
     private boolean hopeless() {
-        // Closer to the end of the walk than they've been, or off somewhere new, is progress. Laying the same walk out again isn't.
-        double away = mob.getPos().distanceTo(mob.waypointAhead(1_000_000));
-        if (away < nearest - CLOSER_BY || !heading.equals(mob.routeKey())) {
-            heading = mob.routeKey();
-            nearest = away;
-            progressAt = mob.age;
-            return false;
+        // Less of the walk left than there's been, or off somewhere new, is progress. Laying the same walk out again isn't.
+        // Measured along the way, not as the crow flies: the long way round a block isn't getting nowhere.
+        boolean fresh = !heading.equals(mob.routeKey());
+        if (fresh || mob.age % 10 == 0) {
+            double away = mob.distanceLeft();
+            if (fresh || away < nearest - CLOSER_BY) {
+                heading = mob.routeKey();
+                nearest = away;
+                progressAt = mob.age;
+                return false;
+            }
         }
         if (mob.age - progressAt < HOPELESS_TICKS) return false;
         progressAt = mob.age;
         stuckHops++;
+        if (LOG) com.kokuhaku.Kokuhaku.LOG.info("Getting nowhere: {} {} at {} on the way to {}", watched() ? "SEEN" : "unseen", mob.getName().getString(), mob.getBlockPos().toShortString(), mob.waypoint());
         anchor = null;
         timesStuck = stuckInARow = blockedInARow = 0;
         feelingWay = 0;
@@ -139,10 +145,10 @@ public class RouteGoal extends Goal {
             Vec3d to = mob.waypointAhead(HOP_AHEAD);
             mob.refreshPositionAndAngles(to.x, to.y, to.z, mob.getYaw(), 0f);
             for (int i = 0; i < HOP_AHEAD && mob.hasRoute(); i++) mob.advanceRoute();
-            if (mob.hasRoute()) nearest = mob.getPos().distanceTo(mob.waypointAhead(1_000_000));
+            if (mob.hasRoute()) nearest = mob.distanceLeft();
         } else {
-            mob.stepAside(mob.waypoint());
-            com.kokuhaku.game.Paths.ask(mob);
+            // Someone's watching, so nobody steps through anything: they stop, think, and set off again from here.
+            mob.replan();
         }
         return true;
     }
@@ -172,6 +178,8 @@ public class RouteGoal extends Goal {
         if (anchor == null || pos.squaredDistanceTo(anchor) > 0.6 * 0.6) {
             anchor = pos;
             lastProgress = mob.age;
+        } else if (mob.age - lastProgress > BLOCKED_TICKS && crowdedOut(pos)) {
+            return;
         } else if (mob.age - lastProgress > BLOCKED_TICKS) {
             feelingWay = mob.age + FEEL_TICKS;
             lastProgress = mob.age;
@@ -181,6 +189,18 @@ public class RouteGoal extends Goal {
                 com.kokuhaku.game.Paths.ask(mob);
             }
         }
+    }
+
+    /**
+     * Held up a step or two short of where they were going, with nowhere left to walk: someone's standing there, or a
+     * crowd's in the way. That's close enough for anywhere but a chair; they stop where they are. Whether they did.
+     */
+    private boolean crowdedOut(Vec3d pos) {
+        Vec3d end = mob.waypointAhead(1_000_000);
+        if (mob.headedForChair() || mob.goingToLunch() || mob.distanceLeft() > CLOSE_BY || Math.abs(end.y - pos.y) > 1.2) return false;
+        while (mob.hasRoute()) mob.advanceRoute();
+        anchor = null;
+        return true;
     }
 
     /** A hand out as they get there. Whoever opens it shuts it. */
@@ -195,7 +215,7 @@ public class RouteGoal extends Goal {
                 if (state.getBlock() instanceof DoorBlock door && state.isIn(BlockTags.WOODEN_DOORS) && !door.isOpen(state)) {
                     door.setOpen(mob, mob.getWorld(), state, at, true);
                     opened.add(at.toImmutable());
-                } else if (state.getBlock() instanceof FenceGateBlock && !state.get(FenceGateBlock.OPEN)) {
+                } else if (state.getBlock() instanceof FenceGateBlock && !state.get(FenceGateBlock.OPEN) && com.kokuhaku.world.town.Furniture.gateway(mob.getWorld(), at, state)) {
                     mob.getWorld().setBlockState(at, state.with(FenceGateBlock.OPEN, true));
                     opened.add(at.toImmutable());
                 }
@@ -283,6 +303,7 @@ public class RouteGoal extends Goal {
             anchor = pos;
             lastProgress = mob.age;
         }
+        if (mob.age - lastProgress > STUCK_TICKS && crowdedOut(pos)) return;
         if (mob.age - lastProgress > STUCK_TICKS) {
             stuckHops++;
             if (System.getenv("KOKUHAKU_BOT") != null) com.kokuhaku.Kokuhaku.LOG.info("Stuck: {} {} at {} on the way to {}", mob.getWorld().getClosestPlayer(mob, SEEN_FROM) != null ? "SEEN" : "unseen", mob.getName().getString(), mob.getBlockPos().toShortString(), target);
@@ -308,10 +329,13 @@ public class RouteGoal extends Goal {
                 return;
             }
             // Working out a new way hasn't helped, twice: whatever they're stuck on, they're off it.
+            // Not with anyone watching, though: they'd be seen to step through whatever it is. Laying the way out on the
+            // ground from here gets them out instead.
             if (++timesStuck >= TIMES_BEFORE_STEPPING_ASIDE) {
                 timesStuck = 0;
                 anchor = null;
-                mob.stepAside(target);
+                if (watched()) com.kokuhaku.game.Paths.ask(mob);
+                else mob.stepAside(target);
                 return;
             }
             // Right beside it and still can't stand on it: something's been put there. Walk on to the next one.

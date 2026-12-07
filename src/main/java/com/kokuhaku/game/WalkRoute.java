@@ -33,7 +33,7 @@ final class WalkRoute {
     private static final int CANDIDATES = 30;
     private static final double STEP = 0.5, CHECK = 0.25, RADIUS = 0.28, TOP = 1.75;
     /** Routes keep this far off anything, so the rounded corners don't graze it. */
-    private static final double CLEARANCE = 0.42;
+    private static final double CLEARANCE = 0.42, SNUG = 0.31;
     /** Anything lower than this is something you step up onto, not a wall. */
     private static final double KNEE = 0.62;
     private static final double RAY_UP = 1.2, RAY_DOWN = 1.6, BIGGEST_STEP = 1.1;
@@ -48,14 +48,17 @@ final class WalkRoute {
     private WalkRoute() {
     }
 
-    private static boolean swings(BlockState state) {
-        return state.getBlock() instanceof DoorBlock || state.getBlock() instanceof FenceGateBlock;
+    /** A door anyone can open, or a gate in a fence: a way through, even shut. */
+    private static boolean swings(ServerWorld world, BlockPos pos, BlockState state) {
+        if (state.getBlock() instanceof DoorBlock) return state.isIn(net.minecraft.registry.tag.BlockTags.WOODEN_DOORS);
+        return state.getBlock() instanceof FenceGateBlock && com.kokuhaku.world.town.Furniture.gateway(world, pos, state);
     }
 
     /** The height of whatever you'd be standing on here, near a height you're already at. Null over a drop. */
     static Double ground(ServerWorld world, double x, double z, double near, Entity who) {
         for (double up : new double[]{0.3, 1.3}) {
-            if (swings(world.getBlockState(BlockPos.ofFloored(x, near + up, z)))) return near;
+            BlockPos at = BlockPos.ofFloored(x, near + up, z);
+            if (swings(world, at, world.getBlockState(at))) return near;
         }
         Vec3d from = new Vec3d(x, near + RAY_UP, z), to = new Vec3d(x, near - RAY_DOWN, z);
         BlockHitResult hit = world.raycast(new RaycastContext(from, to, RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, who));
@@ -76,7 +79,7 @@ final class WalkRoute {
         Box body = new Box(x - radius, y + KNEE, z - radius, x + radius, y + TOP, z + radius);
         for (BlockPos pos : BlockPos.iterate(BlockPos.ofFloored(body.minX, body.minY, body.minZ), BlockPos.ofFloored(body.maxX, body.maxY, body.maxZ))) {
             BlockState state = world.getBlockState(pos);
-            if (swings(state)) continue;
+            if (swings(world, pos, state)) continue;
             // Thin to look at, but nobody goes through them or squeezes past: it's a wall.
             if (state.getBlock() instanceof PaneBlock) {
                 if (new Box(pos).intersects(body)) return false;
@@ -146,7 +149,7 @@ final class WalkRoute {
         for (int i = 0; i <= steps; i++) {
             double t = i / (double) steps, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t;
             Double g = ground(world, x, z, y, who);
-            if (g == null || Math.abs(g - y) > BIGGEST_STEP || !fits(world, x, g, z, radius) || isRoad(world, x, z)) return null;
+            if (g == null || Math.abs(g - y) > BIGGEST_STEP || !fits(world, x, g, z, radius) || isRoad(world, x, z) || ditch(g, a, b)) return null;
             if (paved && (offThePavement(world, x, g, z) || Railway.nearLine(x))) return null;
             y = g;
             if (i % every == 0 || i == steps) out.add(new Vec3d(x, y, z));
@@ -154,8 +157,46 @@ final class WalkRoute {
         return out;
     }
 
+    /** Developer testing only: why a straight line between two points can't be walked, or null if it can. */
+    static String whyNot(ServerWorld world, Vec3d a, Vec3d b, Entity who) {
+        double length = Math.sqrt(a.squaredDistanceTo(b.x, a.y, b.z));
+        int steps = Math.max(1, (int) Math.ceil(length / CHECK));
+        double y = a.y;
+        for (int i = 0; i <= steps; i++) {
+            double t = i / (double) steps, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t;
+            Double g = ground(world, x, z, y, who);
+            if (g == null) {
+                BlockHitResult hit = world.raycast(new RaycastContext(new Vec3d(x, y + RAY_UP, z), new Vec3d(x, y - RAY_DOWN, z), RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, who));
+                return hit.getType() == HitResult.Type.MISS ? "drop" : "on " + name(world.getBlockState(hit.getBlockPos()));
+            }
+            if (Math.abs(g - y) > BIGGEST_STEP) return "step " + (Math.round((g - y) * 10) / 10.0);
+            if (ditch(g, a, b)) return "ditch";
+            if (isRoad(world, x, z)) return "road";
+            if (!fits(world, x, g, z, RADIUS)) {
+                Box body = new Box(x - RADIUS, g + KNEE, z - RADIUS, x + RADIUS, g + TOP, z + RADIUS);
+                for (BlockPos pos : BlockPos.iterate(BlockPos.ofFloored(body.minX, body.minY, body.minZ), BlockPos.ofFloored(body.maxX, body.maxY, body.maxZ))) {
+                    BlockState state = world.getBlockState(pos);
+                    if (!swings(world, pos, state) && !state.getCollisionShape(world, pos).isEmpty()) return "into " + name(state);
+                }
+                return "into ?";
+            }
+            y = g;
+        }
+        return null;
+    }
+
+    private static String name(BlockState state) {
+        return net.minecraft.registry.Registries.BLOCK.getId(state.getBlock()).getPath();
+    }
+
     /** Every block you could stand on near this leg, searched outwards until it reaches the far end. */
     private static List<Vec3d> around(ServerWorld world, Vec3d a, Vec3d b, Entity who) {
+        List<Vec3d> roomy = around(world, a, b, who, CLEARANCE);
+        // Between the furniture in a kitchen there may be only just room: a way you brush past things beats none.
+        return roomy != null ? roomy : around(world, a, b, who, SNUG);
+    }
+
+    private static List<Vec3d> around(ServerWorld world, Vec3d a, Vec3d b, Entity who, double clearance) {
         Double startY = ground(world, a.x, a.z, a.y, who);
         if (startY == null) return null;
         int goalX = (int) Math.floor(b.x), goalZ = (int) Math.floor(b.z);
@@ -181,7 +222,7 @@ final class WalkRoute {
                 int x = at.x() + d[0], z = at.z() + d[1];
                 if (x < minX || x > maxX || z < minZ || z > maxZ) continue;
                 Double g = ground(world, x + 0.5, z + 0.5, y, who);
-                if (g == null || Math.abs(g - y) > BIGGEST_STEP || !fits(world, x + 0.5, g, z + 0.5, CLEARANCE) || isRoad(world, x + 0.5, z + 0.5)) continue;
+                if (g == null || Math.abs(g - y) > BIGGEST_STEP || !fits(world, x + 0.5, g, z + 0.5, clearance) || isRoad(world, x + 0.5, z + 0.5) || ditch(g, a, b)) continue;
                 // No cutting across the corner of a wall.
                 if (d[0] != 0 && d[1] != 0 && (!fits(world, at.x() + 0.5, y, z + 0.5) || !fits(world, x + 0.5, y, at.z() + 0.5))) continue;
                 Cell next = new Cell(x, (int) Math.floor(g + 0.01), z);
@@ -197,6 +238,16 @@ final class WalkRoute {
     private static boolean isRoad(ServerWorld world, double x, double z) {
         return Town.isRoad(world, (int) Math.floor(x), (int) Math.floor(z));
     }
+
+    /**
+     * Down below the street (the railway's bed, a drain, a gap by the kerb) when neither end of the walk is: nobody
+     * climbs down into one to get along the street, and it was where people ended up stuck.
+     */
+    private static boolean ditch(double g, Vec3d a, Vec3d b) {
+        return g < STREET_LEVEL - 0.1 && g < Math.min(a.y, b.y) - DIP;
+    }
+
+    private static final double STREET_LEVEL = 22, DIP = 0.6;
 
     /**
      * Waypoints wander from side to side of a pavement, and nobody walks like

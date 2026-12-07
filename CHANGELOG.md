@@ -3,6 +3,17 @@
 Kokuhaku runs on Minecraft 1.20.1 (Fabric), launched through Prism Launcher.
 Versions before 1.3.0 weren't tagged at the time; their entries were written up afterwards.
 
+## 1.6.1 — 7 December 2026
+
+### Fixed
+- People all over town kept getting stuck on their way somewhere: on lamp posts, bins and bicycles, in doorways and round the furniture at home, and now and then down in the railway's bed. Only people near you used to work out their way on the real streets; everyone else just headed for the next corner and hoped. Now everyone does, wherever they are, and nobody's way goes down off the street when it doesn't need to.
+- Someone who got stuck while you were watching could hop a step sideways right in front of you. They stop and work out their way again instead.
+- Being held up just short of where they were going (someone standing on the spot, a crowd in the hall) no longer leaves people shuffling on the spot. That's close enough, and they stop there.
+- Fence gates used as a table or the back of a chair counted as a way through, so people (and the way-finding arrow) tried to walk through them, and opened them on the way past. Only a gate in a fence or a wall is a way through now.
+- Some houses' stairs turn on a landing of white wool, and the lines on the courts are wool set into the ground. Both counted as furniture, so you couldn't step up onto the landing and nobody could get upstairs. They're floor now.
+- Waypoints left hanging in mid-air over a bed or a rug, and rooms joined to the rest of town only by a way through a wall or a cupboard, are gone. Upstairs in a lot of houses, and tight kitchens, can be walked to properly now.
+- Cars were far too quick to run you over. They drive a little slower through town, and a driver who sees you in the road ahead sounds the horn, pulls out to go round you if there's room and brakes if there isn't. It still takes them a moment to react, so step out right in front of one and it won't stop in time.
+
 ## 1.6.0 — 6 December 2026
 
 ### New

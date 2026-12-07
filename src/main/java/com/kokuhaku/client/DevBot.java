@@ -88,6 +88,9 @@ public final class DevBot {
     private static Vec3d watchFrom = Vec3d.ZERO;
     private static int watchTicks = 0;
     private static int lockTries = 0;
+    /** The last goal the bot finished off over the blocks themselves, once the map's way ran out; and how near counts as there. */
+    private static String finishedBy = "";
+    private static final int FINISH_FROM = 4, FINISH_REACH = 48;
     public static int stuckCount = 0, rescued = 0, detours = 0;
 
     // Today.
@@ -790,6 +793,9 @@ public final class DevBot {
     private static boolean standable(MinecraftClient c, BlockPos p) {
         BlockState under = c.world.getBlockState(p.down());
         if (under.getBlock() instanceof net.minecraft.block.PaneBlock || under.getBlock() instanceof DoorBlock) return false;
+        if (under.getBlock() instanceof net.minecraft.block.FenceBlock || under.getBlock() instanceof net.minecraft.block.WallBlock || under.getBlock() instanceof net.minecraft.block.FenceGateBlock) return false;
+        // You can't step up onto a table or a chair, so a way over one is no way at all.
+        if (com.kokuhaku.world.town.Furniture.at(c.world, p.down())) return false;
         return open(c, p) && open(c, p.up()) && !under.getCollisionShape(c.world, p.down()).isEmpty();
     }
 
@@ -851,9 +857,22 @@ public final class DevBot {
             route = points;
             next = 0;
             stuckTicks = 0;
+            finishedBy = "";
             log("Walking to %s, %d waypoints, from %s via %s, first waypoint block %s", name, points.size(), me.getBlockPos().toShortString(), points.isEmpty() ? "?" : points.get(0), points.isEmpty() ? "?" : c.world.getBlockState(BlockPos.ofFloored(points.get(0))));
         }
         if (next >= route.size()) {
+            // The map's way ran out short of it (somewhere it has no way into): the last bit over the blocks that are there.
+            if (!finishedBy.equals(name) && me.getPos().squaredDistanceTo(Vec3d.ofBottomCenter(to)) > FINISH_FROM * FINISH_FROM) {
+                finishedBy = name;
+                List<Vec3d> rest = search(c, me, to, FINISH_REACH);
+                if (!rest.isEmpty()) {
+                    log("The way ran out %.0f blocks short of %s: %d steps over the blocks", me.getPos().distanceTo(Vec3d.ofBottomCenter(to)), name, rest.size());
+                    route = new ArrayList<>(rest);
+                    next = 0;
+                    stuckTicks = 0;
+                    return;
+                }
+            }
             release(c);
             return;
         }

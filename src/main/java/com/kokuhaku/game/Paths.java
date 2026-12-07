@@ -18,9 +18,9 @@ import java.util.Set;
  * person would. A few people a tick, so a whole school can set off at once.
  */
 public final class Paths {
-    /** How far ahead gets worked out at a time, and how near someone has to be for it to be worth it: this has to be loaded. */
+    /** How far ahead gets worked out at a time, and how near you have to be to someone for theirs to be worked out first. */
     private static final double STRETCH = 48, WATCHED = 72;
-    private static final long NANOS_A_TICK = 3_000_000L;
+    private static final long NANOS_A_TICK = 5_000_000L;
     private static final Set<StudentEntity> waiting = new LinkedHashSet<>();
     private static long spent = 0;
     private static int done = 0;
@@ -41,11 +41,16 @@ public final class Paths {
 
     static void tick() {
         long until = System.nanoTime() + NANOS_A_TICK;
-        Iterator<StudentEntity> next = waiting.iterator();
-        while (next.hasNext() && System.nanoTime() < until) {
-            StudentEntity e = next.next();
-            next.remove();
-            if (!e.isRemoved() && e.hasRoute() && !e.isSittingDown() && !e.noClip && !e.isAiDisabled() && e.getWorld().getClosestPlayer(e, WATCHED) != null) lay(e);
+        // Anyone you might see first. The rest of the town is kept loaded, and walks the same way: left to find their own
+        // way between waypoints, people far off got stuck on every lamp post and bin and had to be moved on.
+        for (boolean near : new boolean[]{true, false}) {
+            Iterator<StudentEntity> next = waiting.iterator();
+            while (next.hasNext() && System.nanoTime() < until) {
+                StudentEntity e = next.next();
+                if (near && e.getWorld().getClosestPlayer(e, WATCHED) == null) continue;
+                next.remove();
+                if (!e.isRemoved() && e.hasRoute() && !e.isSittingDown() && !e.noClip && !e.isAiDisabled() && e.getWorld().isChunkLoaded(e.getBlockPos())) lay(e);
+            }
         }
     }
 

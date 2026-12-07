@@ -24,13 +24,24 @@ import java.util.Random;
  * The town's traffic. Townsfolk drive Trep's Cars around fixed lanes on the
  * left of the road, the way they do here. Nobody else can get in, and they
  * stop for each other, at red lights, and for anyone on a crossing. Anywhere
- * else in the road, they don't stop for you.
+ * else in the road, a driver who sees you sounds the horn, pulls out a little
+ * and brakes; but it takes them a moment, so step out right in front of one
+ * and it can't stop.
  */
 public final class Traffic {
     /** Road surface, plus the height of a car's wheels. */
     private static final double ROAD_Y = 22.0;
     private static final double POINT_SPACING = 0.5, CORNER_RADIUS = 5.0;
-    private static final double TOWN_SPEED = 0.45, MAIN_ROAD_SPEED = 0.6, TURN_SPEED = 0.22;
+    private static final double TOWN_SPEED = 0.34, MAIN_ROAD_SPEED = 0.48, TURN_SPEED = 0.2;
+    /**
+     * How far down the road a driver notices someone in it, and how far either side of the lane; how long it takes
+     * them to get their foot on the brake; how far short of you they stop; and how far they pull out to go round.
+     */
+    private static final double SEES_AHEAD = 28, SEES_ACROSS = 2.6, KEEPS_BACK = 1.5, PASSING_ROOM = 0.5, STOP_EASE = 0.1, SWERVE = 0.8, SWERVE_RATE = 0.04, SWERVE_FROM = 16;
+    private static final int REACTION = 8;
+    /** The whole road, stripes and all; and how high up the driver sits. */
+    private static final int EVEN_THE_STRIPES = -1000;
+    private static final double DRIVER_EYES = 1.3;
     private static final double ACCELERATION = 0.012, BRAKING = 0.07, STOPPING_FOR_A_WALK = 0.14, WALK_CLEARANCE = 4.5;
     private static final int ROUTE_SAMPLE = 3;
     private static final double BRAKE_RANGE = 9.0, STOP_GAP = 6.0, LANE_WIDTH = 2.2, PEDESTRIAN_WIDTH = 1.6;
@@ -127,6 +138,9 @@ public final class Traffic {
         final Lane lane;
         double distance, speed;
         int waited, lastHorn, stuck, pushing;
+        /** How long the driver's had someone in the road in front of them, and how far over they've pulled to miss them. */
+        int seenFor;
+        double swerve;
         /** Off the road for the night, out of sight. */
         boolean parkedUp;
 
@@ -139,7 +153,9 @@ public final class Traffic {
         }
 
         Vec3d pos() {
-            return lane.at(distance);
+            if (swerve == 0) return lane.at(distance);
+            Vec3d way = heading();
+            return lane.at(distance).add(-way.z * swerve, 0, way.x * swerve);
         }
 
         Vec3d heading() {
@@ -298,6 +314,22 @@ public final class Traffic {
             } else {
                 car.waited = 0;
             }
+            // You, in the road ahead: the horn first, then, a moment later, the brakes, pulling out to go round if there's room.
+            ServerPlayerEntity inTheWay = inTheRoadAhead(world, players, car, pos, heading);
+            double pullOut = 0;
+            if (inTheWay != null) {
+                Vec3d to = inTheWay.getPos().subtract(pos);
+                double ahead = to.dotProduct(heading), side = -to.x * heading.z + to.z * heading.x;
+                if (car.seenFor++ == 0 || ticks - car.lastHorn > HORN_GAP) honk(world, car, pos);
+                if (ahead < SWERVE_FROM) pullOut = side > 0.3 ? -SWERVE : SWERVE;
+                // Room to get by once it's pulled out: it creeps past. Otherwise it stops short and waits.
+                boolean room = Math.abs(side - pullOut) > HIT_WIDTH + PASSING_ROOM;
+                if (car.seenFor > REACTION) wanted = Math.min(wanted, room ? TURN_SPEED : Math.max(0, (ahead - HIT_LENGTH - KEEPS_BACK) * STOP_EASE));
+            } else {
+                car.seenFor = 0;
+            }
+            car.swerve += MathHelper.clamp(pullOut - car.swerve, -SWERVE_RATE, SWERVE_RATE);
+            if (Math.abs(car.swerve) < 1e-3) car.swerve = 0;
             // The lights, and anyone on the stripes: brake to stop at the line.
             double toTheLine = Crossings.stopAhead(pos, heading);
             if (toTheLine >= 0) wanted = Math.min(wanted, toTheLine < 0.4 ? 0 : Math.min(car.lane.cruise, toTheLine * LINE_EASE));
@@ -362,18 +394,45 @@ public final class Traffic {
         }
     }
 
-    /** It leans on the horn if it sees you, and it doesn't stop. */
+    /** It leans on the horn if it sees you. If you're too close for it to stop, it hits you. */
     private static void meet(ServerWorld world, Car car, ServerPlayerEntity p) {
         Vec3d pos = car.pos(), heading = car.heading(), to = p.getPos().subtract(pos);
         if (Math.abs(to.y) > 2) return;
         double ahead = to.dotProduct(heading), across = Math.abs(to.x * heading.z - to.z * heading.x);
-        // It counts from a moment before the bumper arrives, so the scene can show it coming.
-        if (ahead > -HIT_LENGTH && ahead < HIT_LENGTH + car.speed * IMPACT_LEAD && across < HIT_WIDTH) {
+        // It counts from a moment before the bumper arrives, so the scene can show it coming, but only from where it
+        // couldn't stop any more: the rest of the moment it takes the driver to react, and then the braking.
+        double cantStop = car.speed * Math.max(0, REACTION - car.seenFor) + car.speed * car.speed / (2 * BRAKING);
+        if (ahead > -HIT_LENGTH && ahead < HIT_LENGTH + Math.min(car.speed * IMPACT_LEAD, cantStop) && across < HIT_WIDTH) {
             RunManager.hitByCar(p, pos);
         } else if (ahead > 0 && ahead < HORN_RANGE && across < HIT_WIDTH && ticks - car.lastHorn > HORN_GAP) {
-            car.lastHorn = ticks;
-            world.playSound(null, pos.x, pos.y, pos.z, com.kokuhaku.ModSounds.CAR_HORN, SoundCategory.NEUTRAL, 2.5f, 1f);
+            honk(world, car, pos);
         }
+    }
+
+    private static void honk(ServerWorld world, Car car, Vec3d pos) {
+        car.lastHorn = ticks;
+        world.playSound(null, pos.x, pos.y, pos.z, com.kokuhaku.ModSounds.CAR_HORN, SoundCategory.NEUTRAL, 2.5f, 1f);
+    }
+
+    /** The nearest player the driver can see in the road in front of them, in their lane or close enough to it. */
+    private static ServerPlayerEntity inTheRoadAhead(ServerWorld world, List<ServerPlayerEntity> players, Car car, Vec3d pos, Vec3d heading) {
+        ServerPlayerEntity nearest = null;
+        double closest = SEES_AHEAD;
+        for (ServerPlayerEntity p : players) {
+            if (p.isSpectator() || p.hasVehicle() || WalkScene.active(p)) continue;
+            Vec3d to = p.getPos().subtract(pos);
+            if (Math.abs(to.y) > 2) continue;
+            double ahead = to.dotProduct(heading), across = Math.abs(to.x * heading.z - to.z * heading.x);
+            if (ahead <= 0 || ahead >= closest || across > SEES_ACROSS) continue;
+            // Walking along the pavement beside the lane isn't being in the way.
+            if (across > HIT_WIDTH && !com.kokuhaku.world.town.Town.isRoad(world, p.getBlockX(), p.getBlockZ(), EVEN_THE_STRIPES)) continue;
+            Vec3d eyes = pos.add(0, DRIVER_EYES, 0);
+            var view = world.raycast(new net.minecraft.world.RaycastContext(eyes, p.getEyePos(), net.minecraft.world.RaycastContext.ShapeType.COLLIDER, net.minecraft.world.RaycastContext.FluidHandling.NONE, car.body));
+            if (view.getType() != net.minecraft.util.hit.HitResult.Type.MISS) continue;
+            closest = ahead;
+            nearest = p;
+        }
+        return nearest;
     }
 
     /** Developer testing only: stands you in the road in front of the first car on the main road. */
