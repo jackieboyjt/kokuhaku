@@ -90,14 +90,14 @@ public class LessonScreen extends Screen {
     /** An answer: a line right across the screen, lit up when you're on it. */
     private final class Answer extends MenuButton {
         Answer(int y, String label, PressAction action) {
-            super(MARGIN, y, LessonScreen.this.width - MARGIN * 2, ROW - 1, KokuhakuClient.menuText("> " + label), action);
+            super(MARGIN + 8, y, LessonScreen.this.width - MARGIN * 2 - 16, ROW - 1, KokuhakuClient.menuText("> " + label), action);
         }
 
         @Override
         protected void renderButton(DrawContext context, int mouseX, int mouseY, float delta) {
-            if (isSelected()) context.fill(getX(), getY(), getX() + getWidth(), getY() + getHeight(), 0x60E0283C);
-            if (glitched()) setX(MARGIN + random.nextInt(7) - 3);
-            context.drawTextWithShadow(textRenderer, getMessage(), getX() + 8, getY() + 3, isSelected() ? 0xFFFFFFFF : 0xFFD8D0D4);
+            setX(glitched() ? MARGIN + 8 + random.nextInt(7) - 3 : MARGIN + 8);
+            // The same eased red hover as every other menu.
+            super.renderButton(context, mouseX, mouseY, delta);
         }
     }
 
@@ -252,10 +252,11 @@ public class LessonScreen extends Screen {
         String text = q.getString("Text");
         List<OrderedText> lines = textRenderer.wrapLines(Text.literal(g ? scramble(text) : text), width - MARGIN * 2 - 16);
         int top = rowsTop() - 24 - lines.size() * 10;
-        context.fill(MARGIN, top, width - MARGIN, height - MARGIN + 2, 0xC0080608);
-        context.drawTextWithShadow(textRenderer, KokuhakuClient.menuText(teacher.isEmpty() ? subject : teacher), MARGIN + 8, top + 6, 0xFFE0283C);
-        Text corner = Text.literal(note ? "A note" : hand == Hand.WAITING ? "Hands up" : "Question " + (index + 1) + " of " + questions.size());
-        context.drawTextWithShadow(textRenderer, corner, width - MARGIN - 8 - textRenderer.getWidth(corner), top + 6, 0xFF9A9AA2);
+        Ui.panel(context, MARGIN, top, width - MARGIN, height - MARGIN + 2, 1f);
+        context.drawTextWithShadow(textRenderer, KokuhakuClient.menuText(teacher.isEmpty() ? subject : teacher), MARGIN + 8, top + 6, Ui.ACCENT);
+        Text corner = KokuhakuClient.menuText(note ? "A note" : hand == Hand.WAITING ? "Hands up" : "Question " + (index + 1) + " of " + questions.size());
+        context.drawTextWithShadow(textRenderer, corner, width - MARGIN - 8 - textRenderer.getWidth(corner), top + 6, Ui.MUTED);
+        Ui.trailLine(context, MARGIN + 8, width / 2f, top + 16, 0x50E0283C);
         int y = top + 19 + oy;
         for (OrderedText line : lines) {
             context.drawTextWithShadow(textRenderer, line, MARGIN + 8 + ox, y, g ? 0xFFE04050 : 0xFFE8E2E4);
@@ -265,7 +266,8 @@ public class LessonScreen extends Screen {
         else if (index == 0 && !intro.isEmpty()) context.drawCenteredTextWithShadow(textRenderer, KokuhakuClient.menuText(intro), width / 2, top - 14, 0xFFD8D0D4);
         // Time left, as a line along the top of the box.
         float frac = 1f - Math.min(1f, (System.currentTimeMillis() - questionStart) / (float) limit());
-        context.fill(MARGIN, top, MARGIN + (int) ((width - MARGIN * 2) * frac), top + 2, frac < 0.25f ? 0xFFC0182E : 0xFFE8E2E4);
+        context.fill(MARGIN, top - 4, width - MARGIN, top - 1, 0x90000000);
+        if (frac > 0f) Ui.hGradient(context, MARGIN, top - 3, MARGIN + (width - MARGIN * 2) * frac, top - 2, frac < 0.25f ? 0xFF901828 : 0xFF6A6266, frac < 0.25f ? Ui.ACCENT : Ui.INK);
         super.render(context, mouseX, mouseY, delta);
         if (g) {
             for (int i = 0; i < 9; i++) {

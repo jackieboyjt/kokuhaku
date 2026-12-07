@@ -63,7 +63,7 @@ public final class Ui {
      * One four-cornered shape, each corner its own colour. The GUI layer culls
      * back faces, so the corners are put in the same turning order DrawContext.fill uses.
      */
-    private static void quad(DrawContext context, float x1, float y1, int c1, float x2, float y2, int c2,
+    public static void quad(DrawContext context, float x1, float y1, int c1, float x2, float y2, int c2,
                              float x3, float y3, int c3, float x4, float y4, int c4) {
         float cross = (x2 - x1) * (y3 - y1) - (y2 - y1) * (x3 - x1);
         if (cross > 0) {
@@ -130,7 +130,13 @@ public final class Ui {
      * old lens does. It pulls the eye in and makes everything feel closer.
      */
     public static void vignette(DrawContext context, int width, int height, float strength) {
-        int dark = (int) (Math.max(0f, Math.min(1f, strength)) * 255) << 24;
+        vignette(context, width, height, strength, 0);
+    }
+
+    /** The same, in a colour: {@code rgb} with no alpha, say a dark red for when you're hurt. */
+    public static void vignette(DrawContext context, int width, int height, float strength, int rgb) {
+        int dark = (int) (Math.max(0f, Math.min(1f, strength)) * 255) << 24 | (rgb & 0xFFFFFF);
+        int clear = rgb & 0xFFFFFF;
         float cx = width / 2f, cy = height / 2f;
         float innerX = width * 0.36f, innerY = height * 0.30f;
         float outerX = width * 0.78f, outerY = height * 0.80f;
@@ -138,8 +144,8 @@ public final class Ui {
         for (int i = 0; i < slices; i++) {
             double a0 = Math.PI * 2 * i / slices, a1 = Math.PI * 2 * (i + 1) / slices;
             float c0 = (float) Math.cos(a0), s0 = (float) Math.sin(a0), c1 = (float) Math.cos(a1), s1 = (float) Math.sin(a1);
-            quad(context, cx + c0 * innerX, cy + s0 * innerY, 0, cx + c0 * outerX, cy + s0 * outerY, dark,
-                    cx + c1 * outerX, cy + s1 * outerY, dark, cx + c1 * innerX, cy + s1 * innerY, 0);
+            quad(context, cx + c0 * innerX, cy + s0 * innerY, clear, cx + c0 * outerX, cy + s0 * outerY, dark,
+                    cx + c1 * outerX, cy + s1 * outerY, dark, cx + c1 * innerX, cy + s1 * innerY, clear);
         }
         context.draw();
     }
