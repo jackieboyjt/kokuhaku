@@ -7,6 +7,8 @@ import net.minecraft.block.BedBlock;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.DoorBlock;
+import net.minecraft.block.StairsBlock;
+import net.minecraft.block.enums.BlockHalf;
 import net.minecraft.block.enums.BedPart;
 import net.minecraft.entity.Entity;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -38,7 +40,7 @@ public final class Visitors {
     /** How far ahead a hand goes out for a door, and how far behind it gets shut again. */
     private static final double DOOR_REACH = 1.1, DOOR_SHUTS = 2.6;
     /** How far through a house anyone looks, and how many floor squares at most. */
-    private static final int HOUSE_REACH = 22, HOUSE_CELLS = 1200;
+    private static final int HOUSE_REACH = 22, HOUSE_CELLS = 2400;
     /** Where your hips go on a seat, over the block it's in. */
     private static final double SEAT_TOP = 0.5, SEAT_FORWARD = 0.22, BED_TOP = 0.5625, BED_EDGE = 0.22;
 
@@ -432,16 +434,23 @@ public final class Visitors {
         return RunManager.standable(world, pos);
     }
 
-    /** Every floor square you can walk to from just inside the front door, under the roof. */
-    static House house(ServerWorld world, BlockPos door) {
+    /**
+     * Every floor square you can walk to from just inside the front door, under the roof: through a
+     * shared hall or up the stairs of a block of flats if that's the way. Only what's not someone else's
+     * home is somewhere to sit or sleep.
+     */
+    static House house(ServerWorld world, BlockPos door, Town.Home home) {
         Direction out = outward(world, door);
         BlockPos start = door.offset(out.getOpposite());
         Set<BlockPos> floor = new HashSet<>();
         Deque<BlockPos> next = new ArrayDeque<>();
         floor.add(door);
-        if (floorAt(world, start)) {
-            floor.add(start);
-            next.add(start);
+        // Just inside, or a step up or down from the door if that's how the hall is.
+        for (BlockPos in : new BlockPos[]{start, start.up(), start.down()}) {
+            if (!floorAt(world, in)) continue;
+            floor.add(in);
+            next.add(in);
+            break;
         }
         while (!next.isEmpty() && floor.size() < HOUSE_CELLS) {
             BlockPos at = next.poll();
@@ -462,13 +471,16 @@ public final class Visitors {
         List<Seat> seats = new ArrayList<>();
         List<Bed> beds = new ArrayList<>();
         Set<BlockPos> seen = new HashSet<>();
+        // If the way in from this door gets to your home at all (some flats it doesn't), nobody sits down in anyone else's.
+        boolean yoursToo = home != null && floor.stream().anyMatch(at -> Interior.contains(home, Vec3d.ofBottomCenter(at)));
         for (BlockPos at : floor) {
+            if (yoursToo && Interior.someoneElses(home, at)) continue;
             for (Direction way : Direction.Type.HORIZONTAL) {
                 BlockPos by = at.offset(way);
                 if (!seen.add(by)) continue;
                 BlockState state = world.getBlockState(by);
-                Seat seat = seat(world, by, state);
-                if (seat != null && floor.contains(BlockPos.ofFloored(seat.front()))) seats.add(seat);
+                Seat seat = approached(seat(world, by, state), floor);
+                if (seat != null) seats.add(seat);
                 if (state.getBlock() instanceof BedBlock && state.get(BedBlock.PART) == BedPart.HEAD) {
                     beds.add(new Bed(by.toImmutable(), by.offset(state.get(BedBlock.FACING).getOpposite()).toImmutable()));
                 }
@@ -483,6 +495,11 @@ public final class Visitors {
      * their back; a length of sofa or its corner faces out from the back along its length.
      */
     static Seat seat(ServerWorld world, BlockPos pos, BlockState state) {
+        // A chair at the table: the back's the high side, and nothing carries on up or down from it the way a stair would.
+        if (state.getBlock() instanceof StairsBlock && state.get(StairsBlock.HALF) == BlockHalf.BOTTOM && com.kokuhaku.world.town.Furniture.is(world, pos, state)) {
+            Direction looking = state.get(StairsBlock.FACING).getOpposite();
+            return new Seat(pos.toImmutable(), Vec3d.ofBottomCenter(pos).add(0, SEAT_TOP, 0), looking.asRotation(), Vec3d.ofBottomCenter(pos.offset(looking)));
+        }
         if (!(state.getBlock() instanceof AnvilBlock)) return null;
         Direction facing = state.get(AnvilBlock.FACING);
         boolean sofa = state.isOf(Blocks.CHIPPED_ANVIL) || state.isOf(Blocks.DAMAGED_ANVIL);
@@ -490,6 +507,17 @@ public final class Visitors {
         Vec3d hips = Vec3d.ofBottomCenter(pos).add(looking.getOffsetX() * (sofa ? SEAT_FORWARD : 0), SEAT_TOP, looking.getOffsetZ() * (sofa ? SEAT_FORWARD : 0));
         Vec3d front = Vec3d.ofBottomCenter(pos.offset(looking));
         return new Seat(pos.toImmutable(), hips, looking.asRotation(), front);
+    }
+
+    /** The seat, got into from in front if there's floor there, or else from whichever side there is (a chair pulled up to a table). */
+    private static Seat approached(Seat seat, Set<BlockPos> floor) {
+        if (seat == null) return null;
+        if (floor.contains(BlockPos.ofFloored(seat.front()))) return seat;
+        for (Direction way : Direction.Type.HORIZONTAL) {
+            BlockPos by = seat.block().offset(way);
+            if (floor.contains(by)) return new Seat(seat.block(), seat.hips(), seat.yaw(), Vec3d.ofBottomCenter(by));
+        }
+        return null;
     }
 
     /** The edge of a bed, either end, facing out from whichever side there's floor. */
@@ -532,10 +560,15 @@ public final class Visitors {
                 if (a != b && a.block().getY() == b.block().getY() && a.hips().squaredDistanceTo(b.hips()) <= 9 && !a.front().equals(b.front())) return new Seat[]{b, a};
             }
         }
-        if (fallback != null) {
-            List<Seat> edge = bedEdge(world, fallback, house.floor());
+        // The edge of your bed, or of any bed in the house: two of you side by side on it.
+        List<Bed> beds = new ArrayList<>();
+        if (fallback != null) beds.add(fallback);
+        beds.addAll(house.beds());
+        for (Bed bed : beds) {
+            List<Seat> edge = bedEdge(world, bed, house.floor());
             if (edge.size() == 2) return new Seat[]{edge.get(1), edge.get(0)};
         }
+        // One seat for her, and you on the edge of a bed or standing.
         return null;
     }
 

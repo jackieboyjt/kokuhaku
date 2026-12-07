@@ -48,6 +48,8 @@ public final class WalkScene {
     /** Sent as a walk's text so the camera starts from your own eyes, with no fade: Cutscene.FROM_DOOR. */
     private static final String FROM_DOOR = "door";
     private static final int LEAVE_AT = 7 * 60 + 48, PLAYER_FOLLOWS = 10, GAP = 24, ANSWER_TICKS = 220;
+    /** How far into a walk from your door the clock has caught up with the usual one. */
+    private static final double CATCH_UP_BY = 0.6;
 
     /** One thing said on the way: by companion 0 or 1, with answers if it's a question. */
     public record Step(int speaker, String line, List<Answer> answers) {
@@ -69,6 +71,8 @@ public final class WalkScene {
         /** Off your own front step: where each of them was standing when you came out to them. */
         final Vec3d[] joinFrom = new Vec3d[2];
         boolean fromDoor;
+        /** Out of your own door early: the minutes the usual walk would have skipped, and how many have gone by so far. */
+        int owed, paid;
         final List<BlockPos> doors = new ArrayList<>();
         int inWall, floating, crabbing, held, onLine, besideTrain;
         boolean holding, warned;
@@ -213,6 +217,8 @@ public final class WalkScene {
         Traffic.holdFor(p.getUuid(), points);
         if (!Living.active(s) && scene.people.stream().anyMatch(e -> s.mystery().isYandere(e.getSkin()))) Shadow.saw(s, "She walked right beside you, asking about your homework.");
         // Out of your own door it's the whole way in, and the clock was never stopped: no jump in the sky.
+        // The time still has to come right, so it runs on faster while you walk instead.
+        if (s.minute < LEAVE_AT && scene.fromDoor) scene.owed = LEAVE_AT - s.minute;
         if (s.minute < LEAVE_AT && !scene.fromDoor) s.minute = LEAVE_AT;
         s.markDirty();
         p.getServerWorld().setTimeOfDay(Schedule.worldTime(s.day, s.minute));
@@ -349,6 +355,7 @@ public final class WalkScene {
             }
             // Your camera keeps real time and this doesn't: a moment's lag would leave them all behind you.
             if (scene.age % CLOCK_EVERY == 0) RunManager.sendWalkClock(scene.player, scene.age);
+            catchUp(scene, Math.min(1, scene.age / (scene.ticks * CATCH_UP_BY)));
             move(scene);
             if (Railway.nearLine(scene.path.at(scene.age / (double) scene.ticks).x)) {
                 scene.onLine++;
@@ -428,7 +435,24 @@ public final class WalkScene {
         return 45 + line.length();
     }
 
+    /** The clock run on to where the usual walk would have it by now: this far through the minutes owed. */
+    private static void catchUp(Scene scene, double through) {
+        if (scene.paid >= scene.owed) return;
+        RunState s = RunManager.state(scene.player.server);
+        int due = (int) Math.round(scene.owed * through);
+        while (scene.paid < due) {
+            if (!RunManager.hurryMinute(scene.player.server, s)) {
+                scene.owed = scene.paid;
+                return;
+            }
+            scene.paid++;
+        }
+        RunManager.sendState(scene.player, s);
+    }
+
     private static void finish(Scene scene) {
+        // Cut short or not, you're there when you'd have been there.
+        catchUp(scene, 1);
         scenes.remove(scene.player.getUuid());
         Traffic.release(scene.player.getUuid());
         Talk.choose(scene.player, -1);

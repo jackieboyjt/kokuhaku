@@ -85,7 +85,7 @@ final class Knock {
     /** Somewhere nobody would come knocking: anything else going on, or not in your own home. */
     private static boolean canAnswer(ServerPlayerEntity p, RunState s) {
         Town.Home room = Radio.homeOf(p);
-        if (room == null || !room.contains(p.getPos()) || RunManager.frontDoor(p.getServerWorld(), room) == null) return false;
+        if (room == null || !RunManager.inHouse(p, room) || RunManager.frontDoor(p.getServerWorld(), room) == null) return false;
         return !Ward.isAdmitted(p) && !Accomplice.is(p) && !RunManager.inScene(p) && !Talk.waiting(p) && !RunManager.hushed(p)
                 && !Chase.active(p) && !WalkScene.active(p) && Stalker.closeness(p) == 0 && !calling.containsKey(p.getUuid()) && !Overnight.active(p);
     }

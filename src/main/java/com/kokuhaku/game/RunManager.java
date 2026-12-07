@@ -209,6 +209,7 @@ public final class RunManager {
         Overnight.clear();
         frontDoors.clear();
         doorOwners.clear();
+        Interior.clear();
         Chase.clear();
         Sweethearts.clear();
         desks.clear();
@@ -1073,6 +1074,7 @@ public final class RunManager {
                 doorOwners.put(door, home.index());
             }
             Kokuhaku.LOG.info("{} front doors for {} homes", doorOwners.size(), town.homes.size());
+            Interior.prepare(world, town.homes, doorOwners.keySet());
         }
         return doorOwners;
     }
@@ -1378,11 +1380,17 @@ public final class RunManager {
         return b.toString();
     }
 
+    /** Anywhere in this home: any room of the house, not just the bedroom. */
+    static boolean inHouse(ServerPlayerEntity player, Town.Home home) {
+        if (home.index() >= 0) houseDoors(player.getServerWorld());
+        return Interior.contains(home, player.getPos());
+    }
+
     private static boolean isHome(ServerPlayerEntity player, RunState s) {
-        if (homeOf(s, player).contains(player.getPos())) return true;
+        if (inHouse(player, homeOf(s, player))) return true;
         // Walked out on a sleepover and went back to your own place: that's home tonight instead.
         if (sleepover.containsKey(player.getUuid()) && !Ward.isAdmitted(player)
-                && town.homes.get(s.homes[Roster.TOTAL + slot(s, player)]).contains(player.getPos())) {
+                && inHouse(player, town.homes.get(s.homes[Roster.TOTAL + slot(s, player)]))) {
             Kokuhaku.LOG.info("Left the sleepover for home");
             sleepover.remove(player.getUuid());
             return true;
@@ -2035,7 +2043,13 @@ public final class RunManager {
         if (living(server).isEmpty()) return;
         Romance.night(server, s);
         String death = maybeDeath(server, s);
-        if (!death.isEmpty()) nightNews.add(death);
+        if (!death.isEmpty()) {
+            // With someone staying over you sleep right through it, and hear in the morning, the two of you together.
+            for (ServerPlayerEntity p : living(server)) {
+                if (Overnight.active(p)) confided.put(p.getUuid(), new String[]{"The news this morning", death});
+                else mine.merge(p.getUuid(), death, (had, more) -> more + "\n" + had);
+            }
+        }
         String habit = Habits.night(s);
         if (!habit.isEmpty()) nightNews.add(habit);
         // Three nights a run, something starts to tell you and thinks better of it.
@@ -2237,7 +2251,10 @@ public final class RunManager {
                 else if (Body.wokeHungry(s, p)) announce(p, "", "Breakfast was half a slice of toast. You're still hungry.", 0);
             }
             if (Ward.noteDue(s)) announce(p, "", "There's something in your shoe locker. An envelope, by the look of it.", 0);
+            boolean[] called = {false};
             Runnable walk = () -> {
+                if (called[0]) return;
+                called[0] = true;
                 if (!fromWard && !DEV_NO_WALK && !transitioning && Schedule.isSchoolDay(s.day) && s.day <= Schedule.DAYS) callDownstairs(p, s);
             };
             String note = Living.active(s) ? null : Whispers.morningNote(s);
@@ -2253,6 +2270,8 @@ public final class RunManager {
             } else {
                 // It's there on the floor when you stand up. It always is.
                 Kokuhaku.LOG.info("Under the door: {}", note);
+                // Someone who stayed the night doesn't wait for you to read it: she's up and out to the step anyway.
+                if (Overnight.inBed(p)) later(70, walk);
                 Shadow.saw(s, "She slid a note under your door before you woke.");
                 if (Habits.borrowed(s, note)) {
                     String a = Roster.get(Habits.admirer(s)).firstName();
@@ -2737,6 +2756,13 @@ public final class RunManager {
      */
     static void skipMinutes(MinecraftServer server, RunState s, int minutes) {
         skipMinutes(server, s, minutes, null);
+    }
+
+    /** One minute more, straight away, as long as nothing's holding the clock. False if something is. */
+    static boolean hurryMinute(MinecraftServer server, RunState s) {
+        if (transitioning || lessonHeld(s) || s.status != RunState.Status.PLAYING || living(server).isEmpty() || s.minute >= curfewOf(s)) return false;
+        advanceMinute(server, s);
+        return true;
     }
 
     /** The same, and tells whoever spent it how long it really took, and what the time is now. */
@@ -3787,7 +3813,9 @@ public final class RunManager {
      * sits you down when she's waiting for you to. KOKUHAKU_THEN_SLEEP=1 goes to bed once she's in hers.
      */
     private static void devPicks(ServerPlayerEntity p, RunState s, String[] picks, int next, int waited) {
-        if (next >= picks.length) {
+        // Out of answers, or out of lines to answer: either way, once she's in bed, so are you.
+        boolean done = next >= picks.length || waited > 20 * 30 && Overnight.inBed(p);
+        if (done) {
             Kokuhaku.LOG.info("Knock test: knocked on {}, fondness {}, longing {}, gone {}", s.knockedOn, java.util.Arrays.toString(s.fondness), s.longing, gone.contains(p.getUuid()));
             if ("1".equals(System.getenv("KOKUHAKU_THEN_SLEEP"))) devSleep(p, s, 0);
             return;
@@ -3803,7 +3831,7 @@ public final class RunManager {
         }
         later(50, () -> {
             // A line with fewer answers than asked for (it depends how the talk went) takes its last one.
-            int pick = Math.min(Integer.parseInt(picks[next].trim()), Talk.options(p) - 1);
+            int pick = Math.min(Integer.parseInt(picks[next].trim()), Talk.answers(p) - 1);
             Kokuhaku.LOG.info("Knock test: pick {} is {}", next, pick);
             Talk.choose(p, pick);
             later(10, () -> devPicks(p, s, picks, next + 1, 0));
@@ -3890,6 +3918,12 @@ public final class RunManager {
         } else if (waited < 20 * 90) {
             later(10, () -> devSleep(p, s, waited + 10));
         }
+    }
+
+    /** Developer testing only: KOKUHAKU_DAY, or this day if it isn't set. */
+    private static int devDay(int otherwise) {
+        String day = System.getenv("KOKUHAKU_DAY");
+        return day == null ? otherwise : Integer.parseInt(day.trim());
     }
 
     /** Developer testing only: KOKUHAKU_STAGE sets up one of the new scenes. */
@@ -4851,9 +4885,27 @@ public final class RunManager {
                 devWalkOut(p, s);
                 devWatchDoor(p, s, 90);
             }
+            case "seats" -> {
+                // Every home in town: how much of it is home, how far a visitor can walk in it, and where the two of you would sit.
+                ServerWorld world = p.getServerWorld();
+                int standing = 0, beds = 0;
+                for (Town.Home home : town.homes) {
+                    BlockPos door = frontDoor(world, home);
+                    if (door == null) continue;
+                    Visitors.House house = Visitors.house(world, door, home);
+                    Visitors.Seat[] two = Visitors.twoSeats(world, house, new Visitors.Bed(home.bedHead(), home.bedFoot()));
+                    if (two == null) standing++;
+                    else if (house.seats().stream().noneMatch(x -> x.block().equals(two[0].block()))) beds++;
+                    long yours = house.floor().stream().filter(c -> Interior.contains(home, Vec3d.ofBottomCenter(c))).count();
+                    Kokuhaku.LOG.info("Seats test: home {} door {}, home is {}: {} floor ({} of it home), {} seats, {} beds, talk on {}", home.index(), door.toShortString(), Interior.describe(home), house.floor().size(), yours,
+                            house.seats().size(), house.beds().size(), two == null ? "nothing (standing)" : two[0].block().toShortString() + " and " + two[1].block().toShortString());
+                }
+                Kokuhaku.LOG.info("Seats test: {} homes, {} talk standing, {} on a bed's edge", town.homes.size(), standing, beds);
+            }
             case "guest" -> {
                 // She's staying over, and goes to bed while you watch. KOKUHAKU_BEDDING=sofa puts you on the sofa; KOKUHAKU_THEN_SLEEP=1 sleeps.
-                s.day = 4;
+                // KOKUHAKU_DAY=5 makes it Friday night, so the morning's a day off.
+                s.day = devDay(4);
                 s.minute = Schedule.EVENING + 200;
                 p.getServerWorld().setTimeOfDay(Schedule.worldTime(s.day, s.minute));
                 sendState(p, s);
@@ -4867,7 +4919,7 @@ public final class RunManager {
             }
             case "knock" -> {
                 // At home on a stormy evening, and someone at the door. KOKUHAKU_VISITOR=her|other says who, KOKUHAKU_KNOCK_PICKS=0,1 answers.
-                s.day = 4;
+                s.day = devDay(4);
                 s.minute = Schedule.EVENING + 30;
                 Rain.devStorm();
                 p.getServerWorld().setTimeOfDay(Schedule.worldTime(s.day, s.minute));

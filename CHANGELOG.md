@@ -3,6 +3,15 @@
 Kokuhaku runs on Minecraft 1.20.1 (Fabric), launched through Prism Launcher.
 Versions before 1.3.0 weren't tagged at the time; their entries were written up afterwards.
 
+## 1.6.1 — 7 December 2026
+
+### Fixed
+- Home was only ever your bedroom. Downstairs in your own house, on your own sofa or in your own kitchen, you counted as out: after curfew she came for you there, and things meant for the street (footsteps behind you, being followed) happened in your hall. Now every room of your house is home, worked out from the house itself. In a block of flats, home is your own flat: the stairwell and the people next door aren't.
+- A note under your door in the morning held everything up when someone had stayed the night: she lay in bed until you'd read it, and on a school day the walk in never came. She gets up and goes down to wait on the step whether you've read it or not.
+- In some houses there was nowhere the two of you could sit, and the talk after a storm happened stood in the hall. Chairs at the table count now, and so does the edge of any bed in the house, not just yours.
+- Going out to whoever called for you in the morning didn't move the clock on the way the usual walk does, so you got to school early. The time now runs on a little faster while you walk, and you get there when you always would.
+- A death in the night was announced over the top of someone staying over. With a guest in the house you sleep right through it, and hear the news in the morning instead.
+
 ## 1.6.0 — 6 December 2026
 
 ### New

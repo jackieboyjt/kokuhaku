@@ -132,7 +132,7 @@ final class Overnight {
         g.e = e;
         g.who = Roster.get(skin);
         g.door = door;
-        g.house = Visitors.house(world, door);
+        g.house = Visitors.house(world, door, home);
         g.yourBed = new Visitors.Bed(home.bedHead(), home.bedFoot());
         g.night = s.day;
         guests.put(p.getUuid(), g);
@@ -204,8 +204,8 @@ final class Overnight {
         g.who = Roster.get(e.getSkin());
         g.door = door;
         g.wet = wet;
-        g.house = Visitors.house(world, door);
         Town.Home home = Radio.homeOf(p);
+        g.house = Visitors.house(world, door, home);
         g.yourBed = home == null ? null : new Visitors.Bed(home.bedHead(), home.bedFoot());
         Visitors.Seat[] two = Visitors.twoSeats(world, g.house, g.yourBed);
         if (two != null) {
@@ -277,9 +277,10 @@ final class Overnight {
                     else if (++g.quiet > NOBODY_ANSWERS) leave(g, true);
                 }
                 case IN_BED -> {
-                    // A school day, she's waiting for you on the step; any other, she goes home. Either way not before you're up.
+                    // A school day, she's waiting for you on the step; any other, she goes home. Either way not before you're up,
+                    // and not held up by whatever you're reading.
                     boolean school = Schedule.isSchoolDay(s.day) && s.day <= Schedule.DAYS;
-                    if (s.day != g.night && !RunManager.scenePlaying() && !Talk.waiting(p) && ++g.waited > (school ? LIE_IN_SCHOOL : LIE_IN)) goHome(g, s);
+                    if (s.day != g.night && !RunManager.scenePlaying() && ++g.waited > (school ? LIE_IN_SCHOOL : LIE_IN)) goHome(g, s);
                 }
                 default -> {
                 }
@@ -377,7 +378,8 @@ final class Overnight {
 
     private static void talk(Guest g, RunState s) {
         g.phase = Phase.TALKING;
-        Kokuhaku.LOG.info("Overnight: {} and {} sit and talk: she is at {} on {}, you at {} riding {}", g.who.firstName(), g.player.getGameProfile().getName(), g.e.getPos(), g.hers, g.player.getPos(), g.player.hasVehicle());
+        Kokuhaku.LOG.info("Overnight: {} and {} sit and talk: she is at {} on {}, you at {} riding {}, at home {}", g.who.firstName(), g.player.getGameProfile().getName(), g.e.getPos(), g.hers, g.player.getPos(), g.player.hasVehicle(),
+                RunManager.isHomeNow(g.player, RunManager.state(g.player.server)));
         Student who = g.who;
         String asks = voice(who, "\"Thank you thank you thank you. Okay, real question, though. Do you just let anyone in?\"",
                 "\"Th-thank you. ...Do you let everyone in? Or, um. Just...\" She doesn't finish.",
