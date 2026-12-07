@@ -198,6 +198,26 @@ public final class TownMask {
      */
     public double edgeLevel(int x, int z) {
         if (seam.isEmpty()) return Double.NaN;
+        double far = gridLevel(x, z), d = distance(x, z);
+        if (d >= EDGE_NEAR) return far;
+        // Close to the map, where a step would show, every column for itself: drawn between points a few blocks
+        // apart, the level would smear a cliff in the map's edge across them and leave the land a step off on both sides.
+        long key = pack(x, z);
+        Float near = nearLevels.get(key);
+        if (near == null) {
+            near = (float) edgeAt(x, z);
+            if (nearLevels.size() > 400_000) nearLevels.clear();
+            nearLevels.put(key, near);
+        }
+        if (Double.isNaN(far)) return near;
+        return near + (far - near) * LandShape.smooth(EDGE_NEAR - 4, EDGE_NEAR, d);
+    }
+
+    /** Within this many blocks of the map, the edge's level is worked out for each column. */
+    private static final double EDGE_NEAR = 10;
+    private final Map<Long, Float> nearLevels = new ConcurrentHashMap<>();
+
+    private double gridLevel(int x, int z) {
         int gx = Math.floorDiv(x, EDGE_GRID), gz = Math.floorDiv(z, EDGE_GRID);
         double fx = (x - gx * EDGE_GRID) / (double) EDGE_GRID, fz = (z - gz * EDGE_GRID) / (double) EDGE_GRID;
         double a = edgePoint(gx, gz), b = edgePoint(gx + 1, gz), c = edgePoint(gx, gz + 1), d = edgePoint(gx + 1, gz + 1);
@@ -233,6 +253,7 @@ public final class TownMask {
         int reach = (int) Math.ceil(d + 40);
         int cx0 = (x - reach) >> 4, cx1 = (x + reach) >> 4, cz0 = (z - reach) >> 4, cz1 = (z + reach) >> 4;
         double nearestSq = Double.MAX_VALUE;
+        int ref = 0;
         List<int[]> near = new ArrayList<>();
         for (int cx = cx0; cx <= cx1; cx++) {
             for (int cz = cz0; cz <= cz1; cz++) {
@@ -241,17 +262,24 @@ public final class TownMask {
                 near.add(s);
                 for (int i = 0; i < s.length; i += 3) {
                     double dx = s[i] - x, dz = s[i + 1] - z;
-                    nearestSq = Math.min(nearestSq, dx * dx + dz * dz);
+                    if (dx * dx + dz * dz < nearestSq) {
+                        nearestSq = dx * dx + dz * dz;
+                        ref = s[i + 2];
+                    }
                 }
             }
         }
         if (near.isEmpty()) return Double.NaN;
-        double nearest = Math.sqrt(nearestSq), spread = 3 + 0.15 * nearest, sum = 0, weights = 0;
+        // Each stretch of the edge counts for less the further it is, and for less the less it's like the stretch
+        // nearest: where the map's edge has a cliff in it, the land carries on from whichever side of it is nearer,
+        // the cliff carrying on out into the country with it, and only smooths over further out.
+        double nearest = Math.sqrt(nearestSq), spread = 3 + 0.15 * nearest, alike = 5 + 0.5 * nearest, sum = 0, weights = 0;
         for (int[] s : near) {
             for (int i = 0; i < s.length; i += 3) {
                 double dx = s[i] - x, dz = s[i + 1] - z, over = (Math.sqrt(dx * dx + dz * dz) - nearest) / spread;
                 if (over > 4) continue;
-                double w = Math.exp(-over * over);
+                double unlike = (s[i + 2] - ref) / alike;
+                double w = Math.exp(-over * over - unlike * unlike);
                 sum += w * s[i + 2];
                 weights += w;
             }
@@ -267,6 +295,13 @@ public final class TownMask {
     private long gap(int a, int b) {
         long dx = a / depth - b / depth, dz = a % depth - b % depth;
         return dx * dx + dz * dz;
+    }
+
+    /** Every chunk the map has, as x, z. */
+    public List<int[]> keptChunks() {
+        List<int[]> out = new ArrayList<>();
+        for (int i = 0; i < kept.length; i++) if (kept[i]) out.add(new int[]{i / depth + minX, i % depth + minZ});
+        return out;
     }
 
     /** Whether the map has this chunk. */
@@ -573,6 +608,24 @@ public final class TownMask {
         double[] at(double t) {
             double sway = 7 * Math.sin(t / 23.0 + phase) * Math.min(1, t / 20.0);
             return new double[]{x + dx * t - dz * sway, z + dz * t + dx * sway};
+        }
+
+        /** How far along the path from its start the nearest point of it to a spot is, in blocks. */
+        public double along(double px, double pz) {
+            double best = FAR, where = 0;
+            double[] last = at(0);
+            for (double t = 3; t <= TRAIL_LENGTH + 0.1; t += 3) {
+                double[] next = at(t);
+                double vx = next[0] - last[0], vz = next[1] - last[1], len = vx * vx + vz * vz;
+                double k = Math.max(0, Math.min(1, ((px - last[0]) * vx + (pz - last[1]) * vz) / len));
+                double ox = px - last[0] - vx * k, oz = pz - last[1] - vz * k, off = ox * ox + oz * oz;
+                if (off < best) {
+                    best = off;
+                    where = t - 3 + 3 * k;
+                }
+                last = next;
+            }
+            return where;
         }
 
         /** How far a spot is from the middle of the path, in blocks; far, past its ends. */

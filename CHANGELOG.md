@@ -5,11 +5,17 @@ Versions before 1.3.0 weren't tagged at the time; their entries were written up 
 
 ## 1.6.1 — 7 December 2026
 
+### New
+- **Paths down to the sea.** A path out of town that reaches the coast doesn't just stop at the sand any more. It carries on down the beach to the water's edge on a boardwalk. At the top of the beach there's a bench to sit and look out to sea, with a stone lantern opposite it to find your way back by.
+
 ### Changed
 - **You get hungry and thirsty a little more slowly.** A full stomach now lasts most of a long day and water nearly as long, so a drink at lunch and something after school is enough, and the fortnight isn't all trips to the vending machines.
 
 ### Fixed
 - **The bag forgives a slip of the keyboard.** Typing a girl's name to see what mentions her now finds her by her surname too, and by a name that's a letter or two out, as long as it can only be her.
+- **Bare earth cliffs at the edge of town.** The tall face of the hill above the railway cutting in the south-west and the bank along the north side of the lake were sheer walls of brown earth. Like the other high earth faces near the edge of town, they're rock now, in grey and brown bands. They're mossy at the top and bottom, with mossy ledges and ivy hanging down. Nothing grows out over the railway.
+- **Steps at the town's corners.** Where a hill in town ends in a cliff right at the edge, the land outside used to slope across the corner and miss the ground on both sides by a few blocks. Now the cliff carries on out into the country, and the land meets the town level on both sides of it.
+- **Terrace walls that looked like dark panels.** The dry-stone walls round the edge of town and under the rice-paddy banks were built of stones that the town's own textures turn into flat dark cladding with red seams, so they looked like bits of a building's basement sticking out of the hillside. They're built of rough grey stones now, some darker and the odd pale or warm one, with moss at the foot.
 
 ## 1.6.0 — 6 December 2026
 
