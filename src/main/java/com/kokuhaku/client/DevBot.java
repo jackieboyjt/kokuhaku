@@ -87,6 +87,7 @@ public final class DevBot {
     /** Watchdog over re-planning: where you were a while ago, and how long you've been walking without leaving it. */
     private static Vec3d watchFrom = Vec3d.ZERO;
     private static int watchTicks = 0;
+    private static int lockTries = 0;
     public static int stuckCount = 0, rescued = 0, detours = 0;
 
     // Today.
@@ -711,7 +712,25 @@ public final class DevBot {
             return;
         }
         release(c);
+        if (front != null && !s.doorLocked[0] && s.minute >= Schedule.AFTER_SCHOOL && lockTries < 3) {
+            // Got to bed without passing the front door (moved on by hand, most likely): go back down and lock it.
+            BlockPos inside = null;
+            for (Direction d : Direction.Type.HORIZONTAL) {
+                BlockPos at = front.offset(d);
+                if (!c.world.getBlockState(at).isAir() || !c.world.getBlockState(at.up()).isAir()) continue;
+                if (inside == null || at.getSquaredDistance(bed) < inside.getSquaredDistance(bed)) inside = at;
+            }
+            if (inside != null) {
+                lockTries++;
+                rescued++;
+                BlockPos to = inside;
+                log("Door not locked at bedtime: moved on by hand to the inside of the front door at %s", to.toShortString());
+                c.getServer().execute(() -> c.getServer().getPlayerManager().getPlayerList().get(0).requestTeleport(to.getX() + 0.5, to.getY(), to.getZ() + 0.5));
+                return;
+            }
+        }
         if (s.minute >= Schedule.AFTER_SCHOOL) {
+            lockTries = 0;
             log("Going to bed");
             use(c, me, bed);
             nextAct = System.currentTimeMillis() + 2000;
