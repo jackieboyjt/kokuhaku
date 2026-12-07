@@ -33,7 +33,8 @@ public final class Scenarios {
 
     /** Checked each minute. Returns nothing: whatever happens, happens to the first living player. */
     static void tick(ServerPlayerEntity p, RunState s) {
-        if (s.scenarioDay == s.day || Living.active(s) || s.day < 2 || Festival.on(s) || LunchScene.active(p)) return;
+        // Never over the top of something you're already in the middle of answering.
+        if (s.scenarioDay == s.day || Living.active(s) || s.day < 2 || Festival.on(s) || LunchScene.active(p) || Talk.waiting(p)) return;
         boolean school = Schedule.isSchoolDay(s.day);
         int m = s.minute;
         boolean slot = school ? m == BREAK || m == LUNCH || m == AFTER || m == EVENING : m == WEEKEND;
@@ -46,7 +47,7 @@ public final class Scenarios {
                 case PHOTO, NOTE_IN_CLASS -> m == BREAK;
                 case SHOES, FLOWERS -> m == BREAK || m == AFTER;
                 case POLICE -> m == AFTER && !s.dead.isEmpty();
-                case FOOTSTEPS -> m == EVENING;
+                case FOOTSTEPS -> m == EVENING && !RunManager.isHomeNow(p, s); // out in the dark, not in your own hall
                 case CONFESSION -> m == AFTER && girlWhoLikesYou(s) >= 0;
                 case ALLY -> m == LUNCH;
                 case DIARY_MOVED -> m == EVENING;

@@ -111,6 +111,10 @@ public class KokuhakuClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         EntityRendererRegistry.register(Kokuhaku.STUDENT, StudentRenderer::new);
+        // Everyone near a lightning strike jumps at the crack.
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents.ENTITY_LOAD.register((entity, world) -> {
+            if (entity instanceof net.minecraft.entity.LightningEntity) com.kokuhaku.client.Mannerisms.thunder(entity);
+        });
         // The map's look comes from its resource pack.
         FabricLoader.getInstance().getModContainer(MOD_ID).ifPresent(mod -> ResourceManagerHelper.registerBuiltinResourcePack(
                 new Identifier(MOD_ID, "shota"), mod, ResourcePackActivationType.ALWAYS_ENABLED));

@@ -124,14 +124,18 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
     }
 
     /** Held up on the right, canopy in three steps, in whatever colour they own. */
-    private void umbrella(StudentEntity entity, MatrixStack matrices, VertexConsumerProvider consumers, int light) {
+    /** Opening as it comes up: the canopy spreads from a furled point once the shaft is overhead. */
+    private void umbrella(StudentEntity entity, MatrixStack matrices, VertexConsumerProvider consumers, int light, float up) {
         net.minecraft.block.Block colour = UMBRELLAS[Math.floorMod(entity.getId(), UMBRELLAS.length)];
+        float lift = smooth(up / 0.6f), open = smooth((up - 0.35f) / 0.65f);
+        float drop = (1f - lift) * 0.9f, spread = 0.18f + 0.82f * open, furl = 1f - open;
         matrices.push();
-        matrices.translate(0.3, 0, -0.32);
+        matrices.translate(0.3, -drop, -0.32);
         box(net.minecraft.block.Blocks.BLACK_CONCRETE, matrices, consumers, light, 1.15f, 0.05f, 1.15f);
-        box(colour, matrices, consumers, light, 2.2f, 1.5f, 0.07f);
-        box(colour, matrices, consumers, light, 2.27f, 1.0f, 0.07f);
-        box(colour, matrices, consumers, light, 2.34f, 0.45f, 0.06f);
+        // Furled, the cloth hangs down round the shaft; open, it's three flat tiers.
+        box(colour, matrices, consumers, light, 2.2f - 0.5f * furl, 1.5f * spread, 0.07f + 0.5f * furl);
+        box(colour, matrices, consumers, light, 2.27f, 1.0f * spread, 0.07f);
+        box(colour, matrices, consumers, light, 2.34f, 0.45f * Math.max(spread, 0.5f), 0.06f);
         matrices.pop();
     }
 
@@ -166,6 +170,46 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
     private static long lastPoseNanos = 0;
     /** Everything she does eases towards where it's going, so nothing snaps from one pose to the next. */
     private static final float EASING = 8f, WAIST = 12f, SHOULDER = 10f, LEG_SPEED = 0.42f, STRIDE_SIZE = 0.7f;
+
+    /**
+     * What each of them is easing into or out of, so nothing switches on in a single frame: a blush,
+     * an umbrella going up, breaking into a run, leaning out from behind a wall. Each is a 0..1 clock
+     * that runs at its own speed towards on or off, and the pose is blended in by how far it's got.
+     */
+    private static final class Blend {
+        float fluster, umbrella, run, lean, side;
+        long last;
+    }
+    private static final java.util.Map<StudentEntity, Blend> BLENDS = new java.util.WeakHashMap<>();
+    /** Seconds each takes to come on, and to go off again. */
+    private static final float FLUSTER_ON = 0.35f, FLUSTER_OFF = 0.6f, UMBRELLA_ON = 0.65f, UMBRELLA_OFF = 0.5f, RUN_ON = 0.3f, RUN_OFF = 0.45f, LEAN_ON = 0.7f, LEAN_OFF = 0.5f;
+
+    private static float clock(float now, boolean on, float onSeconds, float offSeconds, float seconds) {
+        return on ? Math.min(1f, now + seconds / onSeconds) : Math.max(0f, now - seconds / offSeconds);
+    }
+
+    private static Blend blend(StudentEntity e, boolean fluster, boolean umbrella, boolean run, boolean lean, int side) {
+        Blend b = BLENDS.computeIfAbsent(e, k -> new Blend());
+        long now = System.currentTimeMillis();
+        // Not drawn for a while: whatever changed happened out of sight, so they're simply as they are now.
+        boolean unseen = b.last == 0 || now - b.last > 250;
+        float seconds = unseen ? 10f : Math.min(0.1f, (now - b.last) / 1000f);
+        b.last = now;
+        b.fluster = clock(b.fluster, fluster, FLUSTER_ON, FLUSTER_OFF, seconds);
+        b.umbrella = clock(b.umbrella, umbrella, UMBRELLA_ON, UMBRELLA_OFF, seconds);
+        b.run = clock(b.run, run, RUN_ON, RUN_OFF, seconds);
+        // Leaning out is the moment she's seen: it always starts from behind the wall, even the first frame.
+        if (lean && b.lean == 0f && unseen) seconds = 0f;
+        b.lean = clock(b.lean, lean, LEAN_ON, LEAN_OFF, seconds);
+        if (lean) b.side = side;
+        return b;
+    }
+
+    private static void toward(net.minecraft.client.model.ModelPart part, float w, float pitch, float yaw, float roll) {
+        part.pitch = MathHelper.lerp(w, part.pitch, pitch);
+        part.yaw = MathHelper.lerp(w, part.yaw, yaw);
+        part.roll = MathHelper.lerp(w, part.roll, roll);
+    }
 
     private static float smooth(float t) {
         t = MathHelper.clamp(t, 0f, 1f);
@@ -351,20 +395,26 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
         if (who == StudentEntity.HAULING) HerPoses.hauling(model, age, Cutscene.heave(), Cutscene.heaveLook(), Cutscene.heaveFoot());
         if (dragged) HerPoses.dragged(model, age);
         if (tiedUp) HerPoses.tied(model);
-        if (entity.isFlustered()) {
+        int peekNow = entity.getPeek();
+        boolean wantUmbrella = pose == Pose.NONE && !MenuScene.isMenuGirl(entity) && !com.kokuhaku.world.MenuRoom.holds(entity) && peekNow == 0
+                && entity.getMainHandStack().isEmpty() && !sitting && seated < 0.01f
+                && (entity.getWorld().isRaining() || Schedule.isSnowDay(ClientRun.day)) && entity.getWorld().isSkyVisible(entity.getBlockPos().up(2));
+        Blend eases = blend(entity, entity.isFlustered(), wantUmbrella, peekNow == StudentEntity.RUNNING, Math.abs(peekNow) == 1, Integer.signum(peekNow));
+        if (eases.fluster > 0f) {
             // Eyes on the floor, and a little shake of the head.
-            model.head.pitch = 0.5f;
-            model.head.yaw = MathHelper.sin(age * 0.45f) * 0.16f;
+            float w = smooth(eases.fluster);
+            model.head.pitch = MathHelper.lerp(w, model.head.pitch, 0.5f);
+            model.head.yaw = MathHelper.lerp(w, model.head.yaw, MathHelper.sin(age * 0.45f) * 0.16f);
         }
         if (pose != Pose.NONE) plead(age);
         boolean humanNow = pose == Pose.NONE && !MenuScene.isMenuGirl(entity) && !com.kokuhaku.world.MenuRoom.holds(entity) && entity.getPeek() == 0
                 && (entity.getMainHandStack().isEmpty() || entity.getMainHandStack().isOf(ModItems.CHALK));
         if (humanNow) Mannerisms.apply(model, entity, age, limbPos, limbSpeed, sitting);
-        boolean umbrella = humanNow && !sitting && entity.getMainHandStack().isEmpty() && (entity.getWorld().isRaining() || Schedule.isSnowDay(ClientRun.day) && !com.kokuhaku.world.MenuRoom.holds(entity)) && entity.getWorld().isSkyVisible(entity.getBlockPos().up(2));
+        // Up as they step out into it and down again under cover, rather than there and gone.
+        float umbrellaUp = humanNow ? smooth(eases.umbrella) : 0f;
+        boolean umbrella = umbrellaUp > 0.01f;
         if (umbrella) {
-            model.rightArm.pitch = -1.2f;
-            model.rightArm.yaw = -0.25f;
-            model.rightArm.roll = 0f;
+            toward(model.rightArm, umbrellaUp, -1.2f, -0.25f, 0f);
             model.rightSleeve.copyTransform(model.rightArm);
         }
         model.hat.copyTransform(model.head);
@@ -433,37 +483,32 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
         }
 
         int peek = entity.getPeek();
-        boolean leaning = Math.abs(peek) == 1;
-        // How far she's eased out from behind the wall.
-        float leanIn = MathHelper.clamp(age / 14f, 0f, 1f);
-        leanIn = leanIn * leanIn * (3f - 2f * leanIn);
+        // How far she's eased out from behind the wall, and back again.
+        float leanIn = smooth(eases.lean);
+        boolean leaning = leanIn > 0f;
+        int side = (int) eases.side;
+        float sprinting = smooth(eases.run);
         if (leaning) {
             // One hand reaching for the wall, her head tipping out past it and slowly swaying.
-            var hand = peek > 0 ? model.leftArm : model.rightArm;
-            hand.pitch = -1.45f * leanIn;
-            hand.yaw = -peek * 0.55f * leanIn; // across to the corner of the wall beside her
-            (peek > 0 ? model.leftSleeve : model.rightSleeve).copyTransform(hand);
-            model.head.roll = peek * -0.45f * leanIn + MathHelper.sin(age * 0.07f) * 0.07f;
+            var hand = side > 0 ? model.leftArm : model.rightArm;
+            toward(hand, leanIn, -1.45f, -side * 0.55f, hand.roll); // across to the corner of the wall beside her
+            (side > 0 ? model.leftSleeve : model.rightSleeve).copyTransform(hand);
+            model.head.roll = MathHelper.lerp(leanIn, model.head.roll, side * -0.45f + MathHelper.sin(age * 0.07f) * 0.07f);
             model.hat.copyTransform(model.head);
-        } else if (peek == StudentEntity.RUNNING) {
+        } else if (sprinting > 0f) {
             // Flat out: each knee driven high and through, the foot pawing back under her, arms bent and pumping
             // across her front, shoulders working against the hips, and her head held still through all of it.
+            // Breaking into it from a walk, or slowing out of it, the stride blends with whatever she was doing.
+            float w = sprinting;
             float phase = age * SPRINT_RATE, s = MathHelper.sin(phase);
             float right = sprintLeg(phase), left = sprintLeg(phase + MathHelper.PI);
-            model.rightLeg.pitch = right;
-            model.leftLeg.pitch = left;
-            model.rightLeg.yaw = 0f;
-            model.leftLeg.yaw = 0f;
-            twist(s * 0.2f);
-            model.rightArm.pitch = -left * 0.9f - 0.35f;
-            model.leftArm.pitch = -right * 0.9f - 0.35f;
-            model.rightArm.yaw = -0.3f * Math.max(0f, -model.rightArm.pitch);
-            model.leftArm.yaw = 0.3f * Math.max(0f, -model.leftArm.pitch);
-            model.rightArm.roll = 0.14f;
-            model.leftArm.roll = -0.14f;
-            model.head.yaw = -s * 0.16f;
-            model.head.pitch = -0.28f;
-            model.head.roll = 0f;
+            toward(model.rightLeg, w, right, 0f, model.rightLeg.roll);
+            toward(model.leftLeg, w, left, 0f, model.leftLeg.roll);
+            twist(s * 0.2f * w);
+            float rightArm = -left * 0.9f - 0.35f, leftArm = -right * 0.9f - 0.35f;
+            toward(model.rightArm, w, rightArm, -0.3f * Math.max(0f, -rightArm), 0.14f);
+            toward(model.leftArm, w, leftArm, 0.3f * Math.max(0f, -leftArm), -0.14f);
+            toward(model.head, w, -0.28f, -s * 0.16f, 0f);
             model.hat.copyTransform(model.head);
             model.rightPants.copyTransform(model.rightLeg);
             model.leftPants.copyTransform(model.leftLeg);
@@ -522,13 +567,14 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
             bodyYaw = JumpscareScreen.herFacing;
         }
         matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180f - bodyYaw + spin + (pose == Pose.NONE ? 0f : eased[TURN])));
-        if (leaning) matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-peek * 13f * leanIn));
-        if (peek == StudentEntity.RUNNING) {
-            // Off the ground between strides, highest as her legs pass each other, rolling a little over each foot.
+        if (leaning) matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-side * 13f * leanIn));
+        if (sprinting > 0f && !leaning) {
+            // Off the ground between strides, highest as her legs pass each other, rolling a little over each foot,
+            // and leaning into it more the faster she's going.
             float phase = age * SPRINT_RATE;
-            matrices.translate(0, Math.abs(MathHelper.cos(phase)) * SPRINT_LIFT, 0);
-            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(MathHelper.sin(phase) * 3.5f));
-            matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-16f - 4f * Math.abs(MathHelper.sin(phase))));
+            matrices.translate(0, Math.abs(MathHelper.cos(phase)) * SPRINT_LIFT * sprinting, 0);
+            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(MathHelper.sin(phase) * 3.5f * sprinting));
+            matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees((-16f - 4f * Math.abs(MathHelper.sin(phase))) * sprinting));
         }
         if (who == StudentEntity.HAULING) {
             // Bent to your ankle between heaves, thrown back into each one, and turning to look.
@@ -549,7 +595,7 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
             matrices.translate(0, Mannerisms.bob(entity, limbPos, limbSpeed), 0);
             matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(Mannerisms.lean(entity, age, limbPos, limbSpeed, sitting)));
         }
-        if (umbrella) umbrella(entity, matrices, consumers, light);
+        if (umbrella) umbrella(entity, matrices, consumers, light, umbrellaUp);
         matrices.scale(-1f, -1f, 1f);
         matrices.scale(0.9375f, 0.9375f, 0.9375f);
         matrices.translate(0.0, -1.501, 0.0);

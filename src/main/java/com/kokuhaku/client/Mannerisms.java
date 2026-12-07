@@ -22,7 +22,7 @@ import java.util.WeakHashMap;
  * a lesson. It's all worked out from who they are and the time, so there's
  * nothing to send over the network and no two of them move in step.
  */
-final class Mannerisms {
+public final class Mannerisms {
     private enum Gesture { NOTHING, PHONE, CROSSED, HIP, LOOK_ROUND, STRETCH, YAWN, FIDDLE, NECK, CHECK_WATCH }
 
     private enum Sitting { WRITING, CHIN, BOARD, WINDOW }
@@ -635,7 +635,8 @@ final class Mannerisms {
             }
         }
         long since = now - s.startledAt;
-        if (s.startledAt == 0 || since > RELIEF_UNTIL_MS) return;
+        // A crack of thunder that hasn't reached them yet.
+        if (s.startledAt == 0 || since < 0 || since > RELIEF_UNTIL_MS) return;
         if (since < STARTLE_RISE_MS) s.puff = Math.max(s.puff, 0.9f);
         float w = since < STARTLE_RISE_MS ? ease(since / (float) STARTLE_RISE_MS) : (float) Math.exp(-(since - STARTLE_RISE_MS) / (double) STARTLE_FADE_MS);
         // The quiet ones jump the most; the cold ones barely.
@@ -662,6 +663,25 @@ final class Mannerisms {
             // Back onto the heels.
             m.rightLeg.pitch -= 0.12f * w;
             m.leftLeg.pitch += 0.08f * w;
+        }
+    }
+
+    /** How far a bolt makes people jump, and how much later the crack reaches each block further off (ms). */
+    private static final double THUNDER_REACH = 48;
+    private static final long THUNDER_DELAY_PER_BLOCK = 6, THUNDER_JITTER = 160;
+
+    /**
+     * A bolt comes down: everyone in reach of it jumps and looks round at it, those nearest first and the
+     * rest a beat later as the crack rolls out to them, the way a crowd flinches. Not anyone who's only
+     * just had a fright.
+     */
+    public static void thunder(net.minecraft.entity.Entity bolt) {
+        long now = System.currentTimeMillis();
+        for (StudentEntity e : bolt.getWorld().getEntitiesByClass(StudentEntity.class, bolt.getBoundingBox().expand(THUNDER_REACH), x -> x.getPeek() == 0)) {
+            Easing s = easing(e);
+            if (now - s.startledAt < STARTLE_REST_MS) continue;
+            double d = Math.sqrt(e.squaredDistanceTo(bolt));
+            startle(s, e, bolt, now + 40 + (long) (d * THUNDER_DELAY_PER_BLOCK) + BUZZ.nextInt((int) THUNDER_JITTER));
         }
     }
 

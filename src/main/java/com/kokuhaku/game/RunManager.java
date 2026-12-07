@@ -3667,6 +3667,41 @@ public final class RunManager {
         later(5, () -> devHoldAnim(near, x, tick + 5));
     }
 
+    /** Developer testing only: the "blends" stage, one change every few seconds, each switched on and off again. */
+    private static void devBlends(ServerPlayerEntity p, List<? extends StudentEntity> near, double x, int tick) {
+        if (p.isRemoved()) return;
+        boolean on = (tick / 80) % 2 == 0;
+        for (int i = 0; i < near.size(); i++) {
+            StudentEntity e = near.get(i);
+            if (e.isRemoved()) continue;
+            Vec3d spot = new Vec3d(x + (i - 1.5) * 1.6, 22, -120.5 + 4.5);
+            if (e.getPos().squaredDistanceTo(spot) > 0.09 || Math.abs(MathHelper.wrapDegrees(e.bodyYaw - 180f)) > 50f) {
+                e.placeAt("", spot);
+                e.setYaw(180f);
+                e.setBodyYaw(180f);
+                e.setHeadYaw(180f);
+            }
+            if (tick % 80 != 0) continue;
+            switch (i) {
+                case 0 -> { if (on) e.fluster(50); }
+                case 1 -> e.setPeek(on ? StudentEntity.RUNNING : 0);
+                case 2 -> e.equipStack(EquipmentSlot.MAINHAND, on ? ItemStack.EMPTY : new ItemStack(ModItems.CHALK));
+                default -> {
+                    if (on) {
+                        var bolt = net.minecraft.entity.EntityType.LIGHTNING_BOLT.create(p.getServerWorld());
+                        if (bolt != null) {
+                            bolt.setCosmetic(true);
+                            bolt.refreshPositionAfterTeleport(new Vec3d(x + 9, 22, -120.5 + 12));
+                            p.getServerWorld().spawnEntity(bolt);
+                        }
+                    }
+                }
+            }
+            if (tick % 80 == 0 && i == 3) Kokuhaku.LOG.info("BLENDS {} {}", tick / 80, on ? "on" : "off");
+        }
+        later(5, () -> devBlends(p, near, x, tick + 5));
+    }
+
     /** Developer testing only: KOKUHAKU_STAGE sets up one of the new scenes. */
     private static void devStage(ServerPlayerEntity p, RunState s) {
         switch (System.getenv("KOKUHAKU_STAGE")) {
@@ -4409,6 +4444,14 @@ public final class RunManager {
                 if (!near.isEmpty()) near.get(0).setMood(StudentEntity.GRIEVING);
                 if (near.size() > 3) near.get(2).startChat(near.get(3), 20 * 60 * 5);
                 devHoldAnim(near, x, 0);
+            });
+            case "blends" -> later(60, () -> {
+                // Developer testing only: four of them in front of you, each going into something and out of it again
+                // on a loop, to watch the change happen: head down, a sprint, an umbrella, and a bolt of lightning.
+                double x = Double.parseDouble(System.getenv().getOrDefault("KOKUHAKU_ANIM_X", "-653.5"));
+                p.teleport(p.getServerWorld(), x, 22, -120.5, 0f, 8f);
+                var near = students(p.server).stream().filter(e -> e.getSkin() < Roster.TOTAL).limit(4).toList();
+                devBlends(p, near, x, 0);
             });
             case "human" -> later(60, () -> {
                 var near = students(p.server).stream().filter(e -> e.getSkin() < Roster.TOTAL).limit(8).toList();
