@@ -104,6 +104,10 @@ public final class Cutscene {
     private static boolean masked = false;
     /** Sent as the text of a walk nobody can skip: down the slope, or to the lunch counter. */
     public static final String NO_SKIP = "noskip";
+    /** Sent as the text of a walk that starts out of your own front door: no fade in, and the camera starts from your own eyes. */
+    public static final String FROM_DOOR = "door";
+    private static boolean fromDoor = false;
+    private static final long DOOR_JOIN_MS = 1400;
     /** Sent as the text of a walk that isn't one: down the mountain on skis, or up it on the chairlift. Nobody skips these either. */
     public static final String SKI = "ski", LIFT = "lift";
     private static String glide = "";
@@ -157,8 +161,9 @@ public final class Cutscene {
         lightsOut = LIGHTS_OUT.equals(news);
         masked = t == Type.DRAG && MASKED.equals(news);
         glide = SKI.equals(news) || LIFT.equals(news) ? news : "";
+        fromDoor = t == Type.WALK && FROM_DOOR.equals(news);
         skippable = !NO_SKIP.equals(news) && glide.isEmpty();
-        text = lightsOut || masked || !skippable ? "" : news;
+        text = lightsOut || masked || !skippable || fromDoor ? "" : news;
         if (client.player != null) {
             startEye = client.player.getCameraPosVec(1f);
             startYaw = client.player.getYaw();
@@ -193,8 +198,9 @@ public final class Cutscene {
             client.setScreen(new WalkScreen());
         } else if (t == Type.WALK) {
             walker = new PathWalker(walkPath);
-            walkYaw = yawOf(walker.heading(0));
-            walkPitch = 1f;
+            // Off your own step you just set off: the camera starts where your eyes already are, looking where you were.
+            walkYaw = fromDoor ? startYaw : yawOf(walker.heading(0));
+            walkPitch = fromDoor ? startPitch : 1f;
             lastFrame = System.currentTimeMillis();
             speaker = -1;
             client.setScreen(new WalkScreen());
@@ -344,7 +350,7 @@ public final class Cutscene {
             case WARD -> Math.max(Math.max(lightsOut ? DARK_ROOM : 0f, 1f - MathHelper.clamp(p / WARD_FADE, 0f, 1f)), Math.max(blink(p, 0.4f), blink(p, 0.48f)));
             case JEALOUS, GRAB -> 0f;
             case RIDE -> 1f - MathHelper.clamp((System.currentTimeMillis() - startMs) / 700f, 0f, 1f);
-            case WALK -> Math.max(1f - MathHelper.clamp(p / 0.05f, 0f, 1f), MathHelper.clamp((p - 0.96f) / 0.04f, 0f, 1f));
+            case WALK -> Math.max(fromDoor ? 0f : 1f - MathHelper.clamp(p / 0.05f, 0f, 1f), MathHelper.clamp((p - 0.96f) / 0.04f, 0f, 1f));
             case NIGHT -> p >= NIGHT_HIT ? 1f : 0f;
             case SLEEP -> MathHelper.clamp((p - 0.62f) / 0.3f, 0f, 1f);
             case DRAG -> 0f;
@@ -736,7 +742,10 @@ public final class Cutscene {
         double bob = walking ? Math.abs(Math.sin(stride)) * STRIDE_BOB * bobbing() : 0;
         roll = walking ? (float) (Math.sin(stride) * STRIDE_ROLL * bobbing()) : 0f;
         Vec3d sway = Vec3d.fromPolar(0f, walkYaw + 90f).multiply(walking ? Math.sin(stride) * STRIDE_SWAY * bobbing() : 0);
-        return new double[]{at.x + sway.x, at.y + STANDING_EYE + bob, at.z + sway.z, walkYaw, pitch};
+        Vec3d eye = new Vec3d(at.x + sway.x, at.y + STANDING_EYE + bob, at.z + sway.z);
+        // Out of your own front door: from your own eyes, where you were standing, into the walk over the first few steps.
+        if (fromDoor && startEye != null) eye = startEye.lerp(eye, smooth((now - startMs) / (float) DOOR_JOIN_MS));
+        return new double[]{eye.x, eye.y, eye.z, walkYaw, pitch};
     }
 
     /** Which way the train's facing: it goes round corners now, and you with it. */

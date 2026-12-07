@@ -36,6 +36,11 @@ public class StudentEntity extends PathAwareEntity {
     private static final TrackedData<Boolean> SPEAKING = DataTracker.registerData(StudentEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
     private static final TrackedData<Boolean> WAVING = DataTracker.registerData(StudentEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
     private static final TrackedData<Integer> MOOD = DataTracker.registerData(StudentEntity.class, TrackedDataHandlerRegistry.INTEGER);
+    /** What they're doing with themselves at someone's door or in someone's house, and how many times they've started it. */
+    private static final TrackedData<Integer> DOING = DataTracker.registerData(StudentEntity.class, TrackedDataHandlerRegistry.INTEGER);
+    private static final TrackedData<Boolean> WET = DataTracker.registerData(StudentEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
+    /** Which way she's lying, head to foot, once she's lain down. */
+    private static final TrackedData<Float> LIE_YAW = DataTracker.registerData(StudentEntity.class, TrackedDataHandlerRegistry.FLOAT);
 
     /** How they're carrying themselves. */
     public static final int AT_EASE = 0, AFRAID = 1, GRIEVING = 2;
@@ -158,6 +163,62 @@ public class StudentEntity extends PathAwareEntity {
         dataTracker.set(MOOD, mood);
     }
 
+
+    /**
+     * Something a visitor does, out on your step or in your house: knocking, looking at the time,
+     * getting impatient, hugging herself in the rain, sat talking on the sofa, lying in bed.
+     */
+    public static final int NOTHING = 0, KNOCKING = 1, KNOCKING_HARD = 2, KNOCKING_SOFT = 3, WATCH = 4, IMPATIENT = 5, HUGGING = 6, SOFA = 7, LYING = 8;
+
+    /**
+     * A knock, by kind (KNOCKING, KNOCKING_HARD, KNOCKING_SOFT): how many raps, how far apart (ms), the
+     * hand coming up first and staying a moment after. The server waits it out; the hand on the client
+     * makes the sound, so you hear each one as her knuckles meet the door.
+     */
+    public static final int[] KNOCKS = {0, 3, 5, 2}, KNOCK_GAP_MS = {0, 300, 190, 560};
+    public static final int KNOCK_RAISE_MS = 420, KNOCK_AFTER_MS = 380;
+
+    public static boolean isKnock(int what) {
+        return what >= KNOCKING && what <= KNOCKING_SOFT;
+    }
+
+    /** How long a knock of this kind takes, raising the hand to dropping it, in ticks. */
+    public static int knockTicks(int kind) {
+        return (KNOCK_RAISE_MS + KNOCKS[kind] * KNOCK_GAP_MS[kind] + KNOCK_AFTER_MS) / 50 + 1;
+    }
+
+    public int doing() {
+        return dataTracker.get(DOING) & 0xFF;
+    }
+
+    /** Goes up by one each time they start something, so knocking twice in a row is two knocks and not one long one. */
+    public int doingCount() {
+        return dataTracker.get(DOING) >>> 8;
+    }
+
+    public void setDoing(int what) {
+        int now = dataTracker.get(DOING);
+        dataTracker.set(DOING, what | ((now >>> 8) + 1) << 8);
+    }
+
+    /** Caught in the rain, and still dripping. */
+    public boolean isWet() {
+        return dataTracker.get(WET);
+    }
+
+    public void setWet(boolean wet) {
+        dataTracker.set(WET, wet);
+    }
+
+    public float lieYaw() {
+        return dataTracker.get(LIE_YAW);
+    }
+
+    /** Lies down in a bed (or on a futon) with her feet the way this faces. */
+    public void lieDown(float yaw) {
+        dataTracker.set(LIE_YAW, yaw);
+        setDoing(LYING);
+    }
 
     public void wave(int ticks) {
         waveTicks = ticks;
@@ -353,6 +414,9 @@ public class StudentEntity extends PathAwareEntity {
 
         dataTracker.startTracking(WAVING, false);
         dataTracker.startTracking(MOOD, AT_EASE);
+        dataTracker.startTracking(DOING, NOTHING);
+        dataTracker.startTracking(WET, false);
+        dataTracker.startTracking(LIE_YAW, 0f);
     }
 
     /** Head down, looking anywhere but at you, for a moment. */

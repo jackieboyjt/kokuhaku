@@ -36,10 +36,10 @@ public abstract class CameraMixin {
         // Only the height here. The turn and tilt go on the view itself (GameRendererMixin), like the game's own bobbing,
         // so the camera that culling, sound and aiming go by stays where you're really looking.
         float dip = com.kokuhaku.client.BodyFeel.dip(client, tickDelta);
-        if (dip != 0f) {
-            net.minecraft.util.math.Vec3d at = getPos();
-            setPos(at.x, at.y - dip, at.z);
-        }
+        net.minecraft.util.math.Vec3d at = getPos();
+        // Onto a seat or up off it, your eyes go there over a moment and not in a frame.
+        net.minecraft.util.math.Vec3d settle = com.kokuhaku.client.Settle.offset(client, at);
+        if (dip != 0f || settle != net.minecraft.util.math.Vec3d.ZERO) setPos(at.x + settle.x, at.y - dip + settle.y, at.z + settle.z);
     }
 
     @Inject(method = "update", at = @At("TAIL"))

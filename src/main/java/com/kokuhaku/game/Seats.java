@@ -41,6 +41,13 @@ public final class Seats {
     }
 
     public static void sit(ServerPlayerEntity player, BlockPos pos, BlockState state) {
+        boolean stairs = state.getBlock() instanceof StairsBlock;
+        float yaw = stairs ? state.get(StairsBlock.FACING).getOpposite().asRotation() : player.getYaw();
+        sitAt(player, pos, new net.minecraft.util.math.Vec3d(pos.getX() + 0.5, pos.getY() + (stairs ? 0.5 : 1.0), pos.getZ() + 0.5), yaw);
+    }
+
+    /** Sat down with your hips just here, facing that way: a length of sofa, or the edge of a bed. */
+    public static void sitAt(ServerPlayerEntity player, BlockPos pos, net.minecraft.util.math.Vec3d hips, float yaw) {
         if (player.hasVehicle()) return;
         ServerWorld world = player.getServerWorld();
         // Getting up puts you back where you stood to sit down: always this side of the wall, and on the floor.
@@ -57,10 +64,8 @@ public final class Seats {
         marker.putBoolean("Invisible", true);
         marker.putBoolean("NoGravity", true);
         seat.readCustomDataFromNbt(marker);
-        boolean stairs = state.getBlock() instanceof StairsBlock;
-        float yaw = stairs ? state.get(StairsBlock.FACING).getOpposite().asRotation() : player.getYaw();
         // Your hips go on the seat, so your head comes down with them.
-        seat.refreshPositionAndAngles(pos.getX() + 0.5, pos.getY() + (stairs ? 0.5 : 1.0) - HIPS + RIDER_DROP, pos.getZ() + 0.5, yaw, 0f);
+        seat.refreshPositionAndAngles(hips.x, hips.y - HIPS + RIDER_DROP, hips.z, yaw, 0f);
         seat.setInvisible(true);
         seat.setNoGravity(true);
         world.spawnEntity(seat);

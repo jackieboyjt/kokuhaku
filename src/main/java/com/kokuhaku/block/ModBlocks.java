@@ -32,6 +32,9 @@ public final class ModBlocks {
     public static final Block CHOCHIN_RED = register("chochin_red", chochin());
     public static final Block CHOCHIN_WHITE = register("chochin_white", chochin());
 
+    /** The spare futon, laid out on the floor beside the bed when someone stays the night. */
+    public static final Block FUTON = register("futon", new FutonBlock(AbstractBlock.Settings.copy(Blocks.WHITE_WOOL).nonOpaque().strength(0.2f)));
+
     private ModBlocks() {
     }
 

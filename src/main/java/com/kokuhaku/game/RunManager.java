@@ -95,7 +95,9 @@ public final class RunManager {
     private static final int HAND_PRIZE = 50, MOST_HANDS = 2;
     private static final double BOARD_HEIGHT = 2.3, BOARD_FACE = 1.02;
     private static final Map<BlockPos, Integer> doorOwners = new HashMap<>();
-    private static final int PORCH = 5, DOOR_SEARCH = 30, DOOR_REACH = 20, GIVE_UP_WAITING = 8 * 60 + 12;
+    private static final int PORCH = 5, DOOR_SEARCH = 30, DOOR_REACH = 20;
+    /** When whoever came to walk you in gives up on you. */
+    static final int GIVE_UP_WAITING = 8 * 60 + 12;
     private static final double AT_THE_DOOR = 3;
     /** What the black screen will say tonight. */
     private static final List<String> nightNews = new ArrayList<>();
@@ -201,6 +203,9 @@ public final class RunManager {
         spectators.clear();
         profiles.clear();
         calledDown.clear();
+        MorningCall.clear();
+        Visitors.clear();
+        Overnight.clear();
         frontDoors.clear();
         doorOwners.clear();
         Chase.clear();
@@ -878,6 +883,7 @@ public final class RunManager {
             return ActionResult.SUCCESS;
         }
         if (Festival.use(player, s, pos)) return ActionResult.SUCCESS;
+        if (Overnight.use(player, s, pos, state)) return ActionResult.SUCCESS;
         if (Seats.isSeat(state)) {
             Seats.sit(player, pos, state);
             return ActionResult.SUCCESS;
@@ -1078,13 +1084,21 @@ public final class RunManager {
             return;
         }
         calledDown.add(p.getUuid());
+        // She stayed the night and is already out there; or someone comes up the path and knocks.
+        if (Overnight.morning(p, s, door)) return;
+        if (MorningCall.begin(p, s, door)) return;
         Talk.say(p, "From downstairs", "\"" + p.getGameProfile().getName() + "! Are you coming or not? I'm at the front door. We're going to be late!\"", Talk.leave("Coming!"));
+    }
+
+    /** You've come out to whoever was waiting for you at the door. */
+    static void answeredDoor(ServerPlayerEntity p) {
+        calledDown.remove(p.getUuid());
     }
 
     /** They only wait so long. */
     private static void watchFrontDoors(MinecraftServer server, RunState s) {
         for (ServerPlayerEntity p : living(server)) {
-            if (!calledDown.contains(p.getUuid())) continue;
+            if (!calledDown.contains(p.getUuid()) || MorningCall.active(p)) continue;
             BlockPos door = frontDoor(p.getServerWorld(), homeOf(s, p));
             if (door != null && p.getPos().squaredDistanceTo(Vec3d.ofBottomCenter(door)) < AT_THE_DOOR * AT_THE_DOOR && !inScene(p)) {
                 calledDown.remove(p.getUuid());
@@ -1147,6 +1161,9 @@ public final class RunManager {
         if (ticks % CHATTER_EVERY == 0) Chatter.tick(s, students(server), living(server), ticks);
         devMeasureSpeed(server);
         WalkScene.tick();
+        Visitors.tick();
+        MorningCall.tick(s);
+        Overnight.tick(s);
         if (ticks % 10 == 0 && !watchers.isEmpty()) keepWatching(server, s);
         Paths.tick();
         ForestScares.tick(s, living(server));
@@ -1859,6 +1876,11 @@ public final class RunManager {
         return transitioning;
     }
 
+    /** To bed somewhere other than your own: the futon, or the sofa. */
+    static void goToBed(ServerPlayerEntity player, RunState s) {
+        intoBed(player, s);
+    }
+
     /** The night only starts once the whole party is in bed. */
     private static void intoBed(ServerPlayerEntity player, RunState s) {
         Radio.bedtime(player, s);
@@ -1963,6 +1985,13 @@ public final class RunManager {
                 continue;
             }
             if (Living.active(s) || Ward.isAdmitted(p) || Accomplice.is(p)) continue;
+            // Somebody stayed over: nobody comes for you with a guest in the house, and she's what you remember.
+            String guest = Overnight.night(p, s);
+            if (guest != null) {
+                if (s.party.size() == 1) nightNews.add(guest);
+                else mine.put(p.getUuid(), guest);
+                continue;
+            }
             // She's less likely to come for someone she thinks loves her back.
             float chance = Festival.safeTonight(s) ? 0f : Romance.nightChance(s, ABDUCT_CHANCE[s.difficulty.ordinal()] * (1f - s.herFeeling() * 0.12f));
             // A chain holds whatever she's done to the lock.
@@ -2157,8 +2186,9 @@ public final class RunManager {
         Town.Home home = homeOf(s, p);
         BlockPos inside = town.graph.pos(home.inside());
         p.setSpawnPoint(p.getServerWorld().getRegistryKey(), inside, 0f, true, false);
-        var bed = home.bedCenter();
-        Vec3d stand = bedside(p.getServerWorld(), home);
+        Overnight.Sleeper futon = morning ? Overnight.yourBed(p) : null;
+        var bed = futon != null ? futon.centre() : home.bedCenter();
+        Vec3d stand = futon != null ? futon.stand() : bedside(p.getServerWorld(), home);
         float yaw = (float) (Math.toDegrees(Math.atan2(stand.z - bed.z, stand.x - bed.x)) - 90);
         p.teleport(p.getServerWorld(), stand.x, stand.y, stand.z, yaw, 0f);
         later(4, () -> sendCutscene(p, 1, home, WAKE_TICKS, ""));
@@ -2309,15 +2339,23 @@ public final class RunManager {
     private static void sendCutscene(ServerPlayerEntity p, int type, Town.Home home, Vec3d stand, Vec3d look, int ticks, String text) {
         PacketByteBuf buf = PacketByteBufs.create();
         buf.writeVarInt(type);
+        // With somebody in your bed tonight, going to sleep and waking up happen on the futon (or the sofa) instead.
+        Overnight.Sleeper instead = type <= 2 && home.index() >= 0 ? Overnight.yourBed(p) : null;
+        if (instead != null && type <= 1) {
+            stand = instead.stand();
+            look = instead.centre();
+        }
         for (var v : List.of(stand, look)) {
             buf.writeDouble(v.x);
             buf.writeDouble(v.y);
             buf.writeDouble(v.z);
         }
-        for (BlockPos b : List.of(home.bedHead(), home.bedFoot())) {
-            buf.writeDouble(b.getX() + 0.5);
-            buf.writeDouble(b.getY());
-            buf.writeDouble(b.getZ() + 0.5);
+        List<Vec3d> ends = instead != null ? List.of(instead.head(), instead.foot())
+                : List.of(Vec3d.ofBottomCenter(home.bedHead()), Vec3d.ofBottomCenter(home.bedFoot()));
+        for (Vec3d b : ends) {
+            buf.writeDouble(b.x);
+            buf.writeDouble(b.y);
+            buf.writeDouble(b.z);
         }
         buf.writeVarInt(ticks);
         buf.writeString(text);
@@ -2334,9 +2372,9 @@ public final class RunManager {
         boolean marked = s.livingVictim >= 0 && !s.dead.contains(s.livingVictim);
         if (!marked && (s.day < 2 || RANDOM.nextFloat() >= DEATH_CHANCE[s.difficulty.ordinal()] * Habits.killing(s))) return "";
         // Not with you in the house. She can wait a night.
-        if (marked && sleepover.containsValue(s.livingVictim)) return "";
+        if (marked && (sleepover.containsValue(s.livingVictim) || Overnight.stayingOver(s.livingVictim))) return "";
         List<Integer> alive = new ArrayList<>();
-        for (int i : Roster.active(s.party.size())) if (!s.mystery().isYandere(i) && !s.dead.contains(i) && !sleepover.containsValue(i)) alive.add(i);
+        for (int i : Roster.active(s.party.size())) if (!s.mystery().isYandere(i) && !s.dead.contains(i) && !sleepover.containsValue(i) && !Overnight.stayingOver(i)) alive.add(i);
         if (alive.isEmpty()) return "";
         int victim = marked ? s.livingVictim : alive.get(RANDOM.nextInt(alive.size()));
         s.livingVictim = -1;
@@ -3576,7 +3614,7 @@ public final class RunManager {
         for (ServerPlayerEntity p : living(server)) announce(p, title, subtitle, 0);
     }
 
-    private static void announce(ServerPlayerEntity player, String title, String subtitle, int style) {
+    static void announce(ServerPlayerEntity player, String title, String subtitle, int style) {
         if (System.getenv("KOKUHAKU_BOT") != null) Kokuhaku.LOG.info("Told: {} | {}", title, subtitle);
         PacketByteBuf buf = PacketByteBufs.create();
         buf.writeString(title);
@@ -3703,6 +3741,79 @@ public final class RunManager {
     }
 
     /** Developer testing only: KOKUHAKU_STAGE sets up one of the new scenes. */
+    /**
+     * Developer testing only: answers each line as it comes up, a couple of seconds after it does, and
+     * sits you down when she's waiting for you to. KOKUHAKU_THEN_SLEEP=1 goes to bed once she's in hers.
+     */
+    private static void devPicks(ServerPlayerEntity p, RunState s, String[] picks, int next, int waited) {
+        if (next >= picks.length) {
+            Kokuhaku.LOG.info("Knock test: knocked on {}, fondness {}, longing {}, gone {}", s.knockedOn, java.util.Arrays.toString(s.fondness), s.longing, gone.contains(p.getUuid()));
+            if ("1".equals(System.getenv("KOKUHAKU_THEN_SLEEP"))) devSleep(p, s, 0);
+            return;
+        }
+        if (waited > 20 * 120) {
+            Kokuhaku.LOG.info("Knock test: nothing to answer after pick {}", next);
+            return;
+        }
+        if (!Talk.waiting(p)) {
+            Overnight.devSit(p);
+            later(10, () -> devPicks(p, s, picks, next, waited + 10));
+            return;
+        }
+        later(50, () -> {
+            int pick = Integer.parseInt(picks[next].trim());
+            Kokuhaku.LOG.info("Knock test: pick {} is {}", next, pick);
+            Talk.choose(p, pick);
+            later(10, () -> devPicks(p, s, picks, next + 1, 0));
+        });
+    }
+
+    /** Developer testing only: KOKUHAKU_GO_OUT=ticks, and after that long (from the morning, if there's a night first) you walk out of your front door. */
+    private static void devWalkOut(ServerPlayerEntity p, RunState s) {
+        String out = System.getenv("KOKUHAKU_GO_OUT");
+        if (out == null) return;
+        int day = s.day;
+        int after = Integer.parseInt(out.trim());
+        Runnable go = () -> {
+            BlockPos door = frontDoor(p.getServerWorld(), homeOf(s, p));
+            if (door == null) return;
+            p.stopRiding();
+            List<Vec3d> way = WalkRoute.fit(p.getServerWorld(), List.of(p.getPos(), Visitors.hall(p.getServerWorld(), door), Visitors.step(p.getServerWorld(), door, 2.6)), p);
+            Kokuhaku.LOG.info("Walk-out test: {} blocks to the step", (int) new PathWalker(way).length());
+            devStroll(p, new PathWalker(way), 0);
+        };
+        devAfterMorning(p, s, day, after, go);
+    }
+
+    private static void devAfterMorning(ServerPlayerEntity p, RunState s, int day, int after, Runnable go) {
+        if (s.day == day && "1".equals(System.getenv("KOKUHAKU_THEN_SLEEP"))) {
+            later(20, () -> devAfterMorning(p, s, day, after, go));
+            return;
+        }
+        later(after, go);
+    }
+
+    /** A walking pace, a step a tick, turning the way you're going. */
+    private static void devStroll(ServerPlayerEntity p, PathWalker way, double along) {
+        double length = Math.max(0.01, way.length());
+        double next = Math.min(length, along + 0.2);
+        Vec3d at = way.at(next / length), heading = way.heading(next / length);
+        p.networkHandler.requestTeleport(at.x, at.y, at.z, (float) Math.toDegrees(Math.atan2(heading.z, heading.x)) - 90f, 5f);
+        if (next < length) later(1, () -> devStroll(p, way, next));
+    }
+
+    private static void devSleep(ServerPlayerEntity p, RunState s, int waited) {
+        if (Overnight.inBed(p)) {
+            Kokuhaku.LOG.info("Knock test: she's in bed; to bed, {}", Overnight.yourBed(p));
+            later(100, () -> {
+                p.stopRiding();
+                intoBed(p, s);
+            });
+        } else if (waited < 20 * 90) {
+            later(10, () -> devSleep(p, s, waited + 10));
+        }
+    }
+
     private static void devStage(ServerPlayerEntity p, RunState s) {
         switch (System.getenv("KOKUHAKU_STAGE")) {
             case "hurt" -> {
@@ -4647,6 +4758,31 @@ public final class RunManager {
                 later(520, () -> Storm.dev(p, s, "flicker"));
                 later(526, () -> ServerPlayNetworking.send(p, Net.SHOT, PacketByteBufs.empty()));
             }
+            case "doorcall" -> {
+                // A school-day morning, and someone at your door. KOKUHAKU_GO_OUT=ticks walks you down and out to them after that long.
+                s.day = 3;
+                s.minute = Schedule.WAKE + 25;
+                p.getServerWorld().setTimeOfDay(Schedule.worldTime(s.day, s.minute));
+                sendState(p, s);
+                BlockPos inside = town.graph.pos(homeOf(s, p).inside());
+                later(20, () -> p.teleport(p.getServerWorld(), inside.getX() + 0.5, inside.getY(), inside.getZ() + 0.5, p.getYaw(), 0f));
+                later(60, () -> callDownstairs(p, s));
+                devWalkOut(p, s);
+            }
+            case "guest" -> {
+                // She's staying over, and goes to bed while you watch. KOKUHAKU_BEDDING=sofa puts you on the sofa; KOKUHAKU_THEN_SLEEP=1 sleeps.
+                s.day = 4;
+                s.minute = Schedule.EVENING + 200;
+                p.getServerWorld().setTimeOfDay(Schedule.worldTime(s.day, s.minute));
+                sendState(p, s);
+                int girl = -1;
+                for (int g = 0; g < Roster.GIRLS && girl < 0; g++) if (Roster.get(g).female() && !s.mystery().isYandere(g)) girl = g;
+                if ("her".equals(System.getenv("KOKUHAKU_VISITOR"))) girl = s.mystery().yanderes.get(0);
+                int who = girl;
+                later(30, () -> Overnight.devBedtime(p, s, who));
+                if ("1".equals(System.getenv("KOKUHAKU_THEN_SLEEP"))) later(60, () -> devSleep(p, s, 0));
+                devWalkOut(p, s);
+            }
             case "knock" -> {
                 // At home on a stormy evening, and someone at the door. KOKUHAKU_VISITOR=her|other says who, KOKUHAKU_KNOCK_PICKS=0,1 answers.
                 s.day = 4;
@@ -4658,14 +4794,7 @@ public final class RunManager {
                 later(20, () -> p.teleport(p.getServerWorld(), inside.getX() + 0.5, inside.getY(), inside.getZ() + 0.5, p.getYaw(), 0f));
                 later(80, () -> Knock.devKnock(p, s));
                 String picks = System.getenv("KOKUHAKU_KNOCK_PICKS");
-                if (picks != null) {
-                    String[] each = picks.split(",");
-                    for (int i = 0; i < each.length; i++) {
-                        int pick = Integer.parseInt(each[i].trim());
-                        later(200 + i * 120, () -> Talk.choose(p, pick));
-                    }
-                    later(200 + each.length * 120, () -> Kokuhaku.LOG.info("Knock test: knocked on {}, fondness {}, longing {}, gone {}", s.knockedOn, java.util.Arrays.toString(s.fondness), s.longing, gone.contains(p.getUuid())));
-                }
+                if (picks != null) devPicks(p, s, picks.split(","), 0, 0);
             }
             case "grab" -> {
                 s.day = 6;

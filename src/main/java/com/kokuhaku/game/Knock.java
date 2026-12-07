@@ -2,10 +2,12 @@ package com.kokuhaku.game;
 
 import com.kokuhaku.Difficulty;
 import com.kokuhaku.Kokuhaku;
+import com.kokuhaku.entity.StudentEntity;
 import com.kokuhaku.game.Roster.Personality;
 import com.kokuhaku.game.Roster.Student;
 import com.kokuhaku.world.town.Town;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
@@ -45,8 +47,29 @@ final class Knock {
     private static final int STALE_AFTER = 30;
     private static final Random RANDOM = new Random();
 
-    private record Visit(int girl, int day, int minute) {
+    /** Who's at the door, since when, and the girl herself out on the step, if she's anywhere to be had. */
+    private static final class Visit {
+        final int girl, day, minute;
+        final StudentEntity e;
+        final BlockPos door;
+        /** She doesn't go. She stands there, at the door, in the dark. */
+        boolean lingers;
+
+        Visit(int girl, int day, int minute, StudentEntity e, BlockPos door) {
+            this.girl = girl;
+            this.day = day;
+            this.minute = minute;
+            this.e = e;
+            this.door = door;
+        }
     }
+
+    /** How far out from the door she stands to knock, and how far down the street she comes from. */
+    private static final double ON_THE_STEP = 1.15, COMES_FROM = 18, WALKS_OFF = 30;
+    /** Ticks between knocking and the voice through the door. */
+    private static final int THEN_SPEAKS = 14;
+    /** How long she stands on your step, not knocking, when she's decided not to go. */
+    private static final int STANDS_THERE = 45 * 75;
 
     /** Whoever's at your door right now, by player. Never saved: a Continue starts with nobody knocking. */
     private static final Map<UUID, Visit> calling = new HashMap<>();
@@ -55,6 +78,7 @@ final class Knock {
     }
 
     static void clear() {
+        for (Visit v : calling.values()) if (v.e != null && Visitors.holds(v.e)) Visitors.release(v.e);
         calling.clear();
     }
 
@@ -63,7 +87,7 @@ final class Knock {
         Town.Home room = Radio.homeOf(p);
         if (room == null || !room.contains(p.getPos()) || RunManager.frontDoor(p.getServerWorld(), room) == null) return false;
         return !Ward.isAdmitted(p) && !Accomplice.is(p) && !RunManager.inScene(p) && !Talk.waiting(p) && !RunManager.hushed(p)
-                && !Chase.active(p) && !WalkScene.active(p) && Stalker.closeness(p) == 0 && !calling.containsKey(p.getUuid());
+                && !Chase.active(p) && !WalkScene.active(p) && Stalker.closeness(p) == 0 && !calling.containsKey(p.getUuid()) && !Overnight.active(p);
     }
 
     private static boolean due(RunState s) {
@@ -76,7 +100,7 @@ final class Knock {
         // A visit nobody's answering any more (the night came, or something else took over) is over.
         for (ServerPlayerEntity p : living) {
             Visit v = calling.get(p.getUuid());
-            if (v != null && !Talk.waiting(p) && (v.day() != s.day || s.minute - v.minute() > STALE_AFTER)) gone(p);
+            if (v != null && !Talk.waiting(p) && (v.day != s.day || s.minute - v.minute > STALE_AFTER)) gone(p);
         }
         if (!due(s)) return;
         boolean storm = Rain.storm(s), wet = Rain.now(s);
@@ -118,20 +142,100 @@ final class Knock {
     private static void knock(ServerPlayerEntity p, RunState s, int girl) {
         s.knockedOn = s.day;
         s.markDirty();
-        calling.put(p.getUuid(), new Visit(girl, s.day, s.minute));
         RunManager.setBusy(p, true);
         Kokuhaku.LOG.info("{} knocks at {}'s door{}", Roster.get(girl).firstName(), p.getGameProfile().getName(), s.mystery().isYandere(girl) ? " (it's her)" : "");
         Town.Home room = Radio.homeOf(p);
         BlockPos door = room == null ? null : RunManager.frontDoor(p.getServerWorld(), room);
+        StudentEntity e = door == null ? null : Visitors.find(p.server, girl);
+        Visit v = new Visit(girl, s.day, s.minute, e, door);
+        calling.put(p.getUuid(), v);
+        if (e != null && upTheStreet(p, s, v)) return;
+        Visit voice = new Visit(girl, s.day, s.minute, null, door);
+        calling.put(p.getUuid(), voice);
+        // Nobody to see: only the knocking, and a voice.
         Vec3d at = door == null ? p.getPos() : Vec3d.ofCenter(door);
         for (int i = 0; i < 3; i++) RunManager.later(i * 6, () -> RunManager.soundFor(p, SoundEvents.BLOCK_WOOD_HIT, at, 1f, 0.7f));
         RunManager.later(32, () -> {
-            if (calling.containsKey(p.getUuid())) ask(p, s, Roster.get(girl));
+            if (calling.get(p.getUuid()) == voice) ask(p, s, Roster.get(girl));
         });
     }
 
+    /**
+     * She comes up the street to your door, soaked if it's raining, from somewhere you couldn't have
+     * seen her start. False if there's nowhere out of your sight for her to come from.
+     */
+    private static boolean upTheStreet(ServerPlayerEntity p, RunState s, Visit v) {
+        StudentEntity e = v.e;
+        ServerWorld world = p.getServerWorld();
+        Vec3d step = Visitors.step(world, v.door, ON_THE_STEP), knocks = Vec3d.ofBottomCenter(v.door);
+        Visitors.hold(e);
+        e.setWet(Rain.now(s));
+        Visitors.put(e, step, yaw(step, knocks));
+        List<Vec3d> street = Visitors.offDownTheStreet(e, COMES_FROM);
+        int from = street.size() - 1;
+        while (from >= 0 && Visitors.seenBy(p, street.get(from))) from--;
+        if (from < 0 && Visitors.seenBy(p, step)) {
+            Visitors.release(e);
+            return false;
+        }
+        Runnable atTheDoor = () -> {
+            Visitors.face(e, knocks);
+            Visitors.lookAt(e, knocks.add(0, 1.5, 0));
+            RunManager.later(8, () -> {
+                if (calling.get(p.getUuid()) != v) return;
+                int knock = Roster.get(e.getSkin()).personality() == Personality.SHY ? StudentEntity.KNOCKING_SOFT : StudentEntity.KNOCKING;
+                e.setDoing(knock);
+                RunManager.later(StudentEntity.knockTicks(knock) + THEN_SPEAKS, () -> {
+                    if (calling.get(p.getUuid()) != v) return;
+                    speak(v);
+                    ask(p, s, Roster.get(v.girl));
+                });
+            });
+        };
+        if (from < 0) {
+            atTheDoor.run();
+            return true;
+        }
+        List<Vec3d> back = new ArrayList<>();
+        for (int i = from - 1; i >= 0; i--) back.add(street.get(i));
+        back.add(step);
+        Vec3d start = street.get(from);
+        Visitors.put(e, start, yaw(start, back.get(0)));
+        Visitors.walk(e, back, Visitors.INDOORS * 1.2, atTheDoor);
+        Kokuhaku.LOG.info("Knock: {} comes up the street, {} blocks", Roster.get(e.getSkin()).firstName(), (int) start.distanceTo(step));
+        return true;
+    }
+
+    private static float yaw(Vec3d from, Vec3d to) {
+        return (float) (Math.toDegrees(Math.atan2(to.z - from.z, to.x - from.x)) - 90);
+    }
+
+    /** Her voice through the door, and her hands going with it; then her arms back round herself, if she's wet. */
+    private static void speak(Visit v) {
+        if (v == null || v.e == null || !Visitors.holds(v.e)) return;
+        StudentEntity e = v.e;
+        e.setDoing(StudentEntity.NOTHING);
+        e.setWalkTalking(true);
+        RunManager.later(60, () -> {
+            if (!Visitors.holds(e) || e.doing() != StudentEntity.NOTHING || Visitors.walking(e)) return;
+            e.setWalkTalking(false);
+            if (e.isWet()) e.setDoing(StudentEntity.HUGGING);
+        });
+    }
+
+    /** Away down the street, back the way she came. */
+    private static void walkOff(StudentEntity e) {
+        if (!Visitors.holds(e)) return;
+        e.setDoing(StudentEntity.NOTHING);
+        e.setWalkTalking(false);
+        Visitors.lookAt(e, (Vec3d) null);
+        List<Vec3d> off = Visitors.offDownTheStreet(e, WALKS_OFF);
+        if (off.isEmpty()) Visitors.release(e);
+        else Visitors.walk(e, off, Visitors.AWAY, () -> Visitors.release(e));
+    }
+
     /** One line in each girl's own voice. Her too: she sounds just like herself. */
-    private static String voice(Student who, String cheerful, String shy, String cold, String gossip, String polite, String sporty) {
+    static String voice(Student who, String cheerful, String shy, String cold, String gossip, String polite, String sporty) {
         String line = switch (who.personality()) {
             case CHEERFUL -> cheerful;
             case SHY -> shy;
@@ -143,7 +247,7 @@ final class Knock {
         return line.replace("%n", who.firstName()).replace("%f", who.name());
     }
 
-    private static boolean isHer(RunState s, Student who) {
+    static boolean isHer(RunState s, Student who) {
         return s.mystery().isYandere(who.id());
     }
 
@@ -157,7 +261,7 @@ final class Knock {
     }
 
     /** She gives herself away, but only where the game would let her: Easy and Medium. */
-    private static boolean shows(RunState s) {
+    static boolean shows(RunState s) {
         return s.difficulty.ordinal() <= Difficulty.MEDIUM.ordinal();
     }
 
@@ -186,6 +290,7 @@ final class Knock {
     // ------------------------------------------------------------------ let in
 
     private static void letIn(ServerPlayerEntity p, RunState s, Student who, boolean wet) {
+        Visit v = calling.get(p.getUuid());
         String in = wet
                 ? voice(who, "%n bursts in, shaking water everywhere. ", "%n stands just inside the door, dripping, like she isn't sure she's allowed any further. ",
                 "%n wrings her hair out on your step before she comes in. ", "%n's looking round before her wet shoes are even off. ",
@@ -193,6 +298,12 @@ final class Knock {
                 : voice(who, "%n bounces in. ", "%n stands just inside the door, like she isn't sure she's allowed any further. ",
                 "%n comes in without looking at you. ", "%n's looking round before her shoes are even off. ",
                 "%n takes her shoes off and lines them up exactly. ", "%n comes in still out of breath. ");
+        if (v != null && v.e != null && Visitors.holds(v.e)) {
+            // She's really here: in she comes, and the rest is said sat down.
+            calling.remove(p.getUuid());
+            Overnight.comeIn(p, s, v.e, v.door, wet, in.trim());
+            return;
+        }
         String asks = voice(who, "\"Thank you thank you thank you. Okay, real question, though. Do you just let anyone in?\"",
                 "\"Th-thank you. ...Do you let everyone in? Or, um. Just...\" She doesn't finish.",
                 "\"Do you let everyone in, or am I special?\"",
@@ -246,6 +357,7 @@ final class Knock {
                 "\"Oh, through the door. Very mysterious. Something going on in there?\"",
                 "\"Of course. I understand. You needn't open it.\"",
                 "\"Seriously? Through the door? Come on.\"");
+        speak(calling.get(p.getUuid()));
         Talk.say(p, who.firstName() + ", through the door", asks,
                 Talk.option("You can't be too careful, these days.", q -> careful(q, s, who)),
                 Talk.option("I was asleep. Sorry.", q -> asleep(q, s, who)));
@@ -298,6 +410,8 @@ final class Knock {
             done(p, "At the front door", reply);
             return;
         }
+        Visit v = calling.get(p.getUuid());
+        if (v != null) v.lingers = true;
         wrong(p, s, who,
                 "A long quiet. Then, right up against the door: \"Okay. I'll go home. You'll come round. Everyone comes round in the end.\" You don't hear her leave." + (wet ? " In the morning there are footprints on the step, facing the door." : ""),
                 "\"No,\" she says, quite kindly, and the door opens. You locked it. You know you locked it.");
@@ -306,10 +420,33 @@ final class Knock {
     // ----------------------------------------------------------- stay quiet
 
     private static void stayQuiet(ServerPlayerEntity p, RunState s, Student who) {
+        Visit v = calling.get(p.getUuid());
+        if (v != null && v.e != null && Visitors.holds(v.e)) {
+            // She waits. Knocks again, softly. Says your name. Then she makes up her mind.
+            StudentEntity e = v.e;
+            RunManager.later(70, () -> {
+                if (calling.get(p.getUuid()) == v) e.setDoing(StudentEntity.KNOCKING_SOFT);
+            });
+            int knocked = 70 + StudentEntity.knockTicks(StudentEntity.KNOCKING_SOFT);
+            RunManager.later(knocked + 40, () -> {
+                if (calling.get(p.getUuid()) != v) return;
+                speak(v);
+                RunManager.announce(p, "", "From outside, not loudly: \"" + p.getGameProfile().getName() + "?\"", 0);
+            });
+            RunManager.later(knocked + 160, () -> {
+                if (calling.get(p.getUuid()) == v) quietAfter(p, s, who, v);
+            });
+            return;
+        }
+        quietAfter(p, s, who, v);
+    }
+
+    private static void quietAfter(ServerPlayerEntity p, RunState s, Student who, Visit v) {
         if (!isHer(s, who)) {
             done(p, "At the front door", "She knocks again. Waits. Says your name, once, not loudly. After a while you hear her go.");
             return;
         }
+        if (v != null) v.lingers = true;
         wrong(p, s, who,
                 "The knocking stops. Nobody goes. Under the door you can see the shadow of two feet, not moving, for a very long time. Then, through the letterbox, softly: \"I know you're in. It's alright. I'm good at waiting.\"",
                 "The knocking stops. Then a key in the lock. Your key: you'd know the sound anywhere. The door opens, and the hall light goes off.");
@@ -317,7 +454,7 @@ final class Knock {
 
     // --------------------------------------------------------------- endings
 
-    private static void like(RunState s, Student who, int change) {
+    static void like(RunState s, Student who, int change) {
         s.fondness[who.id()] = Math.max(-5, Math.min(5, s.fondness[who.id()] + change));
         s.markDirty();
     }
@@ -348,7 +485,7 @@ final class Knock {
      * The wrong answer, to her. She doesn't like it, and you'll hear about it. One
      * time in five she comes in anyway, and it's the hall, the dark, and her room.
      */
-    private static void wrong(ServerPlayerEntity p, RunState s, Student who, String leaves, String takes) {
+    static void wrong(ServerPlayerEntity p, RunState s, Student who, String leaves, String takes) {
         s.longed(-1);
         if (RANDOM.nextInt(TAKEN_ONE_IN) != 0 && !"1".equals(System.getenv("KOKUHAKU_KNOCK_TAKE"))) {
             Kokuhaku.LOG.info("The wrong answer at the door; she lets it go");
@@ -359,7 +496,9 @@ final class Knock {
         Kokuhaku.LOG.info("The wrong answer at the door: {} is taken", p.getGameProfile().getName());
         Shadow.saw(s, "She came to your door to see what you'd say, and you said the wrong thing. So she came in.");
         Talk.say(p, "At the front door", takes, Talk.option("...", q -> {
-            calling.remove(q.getUuid());
+            Visit v = calling.remove(q.getUuid());
+            if (v != null && v.e != null && Visitors.holds(v.e)) Visitors.release(v.e);
+            Overnight.takenFromInside(q);
             if (s.status != RunState.Status.PLAYING || RunManager.scenePlaying()) {
                 RunManager.setBusy(q, false);
                 return;
@@ -370,8 +509,18 @@ final class Knock {
 
     /** She's gone, one way or the other, and the house is yours again. */
     private static void gone(ServerPlayerEntity p) {
-        calling.remove(p.getUuid());
+        Visit v = calling.remove(p.getUuid());
         RunManager.setBusy(p, false);
         RunManager.hush(p, 0);
+        if (Overnight.wrongAnswerInside(p) || v == null || v.e == null) return;
+        if (!v.lingers) {
+            walkOff(v.e);
+            return;
+        }
+        // Stood quite still on your step, facing the door, for a long time.
+        StudentEntity e = v.e;
+        e.setDoing(StudentEntity.NOTHING);
+        e.setWalkTalking(false);
+        RunManager.later(STANDS_THERE, () -> walkOff(e));
     }
 }

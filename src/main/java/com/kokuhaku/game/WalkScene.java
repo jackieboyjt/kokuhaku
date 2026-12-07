@@ -42,6 +42,11 @@ public final class WalkScene {
     /** You stop this far short of the line, and how long a train can hold you up. */
     private static final double[] LOOK_FOR_TRAINS = {2, 4, 6, 8, 10};
     private static final int LONGEST_WAIT = 700;
+    /** Out of your own door: how long they take to fall in beside you, how soon they say hello, and how far you'd double back for a point on the route. */
+    private static final int JOIN_TICKS = 34, HELLO_AFTER = 4;
+    private static final double DOUBLING_BACK = 0.5;
+    /** Sent as a walk's text so the camera starts from your own eyes, with no fade: Cutscene.FROM_DOOR. */
+    private static final String FROM_DOOR = "door";
     private static final int LEAVE_AT = 7 * 60 + 48, PLAYER_FOLLOWS = 10, GAP = 24, ANSWER_TICKS = 220;
 
     /** One thing said on the way: by companion 0 or 1, with answers if it's a question. */
@@ -61,6 +66,9 @@ public final class WalkScene {
         double furthest;
         final Vec3d[] feet = new Vec3d[2];
         final float[] bodyYaw = new float[2];
+        /** Off your own front step: where each of them was standing when you came out to them. */
+        final Vec3d[] joinFrom = new Vec3d[2];
+        boolean fromDoor;
         final List<BlockPos> doors = new ArrayList<>();
         int inWall, floating, crabbing, held, onLine, besideTrain;
         boolean holding, warned;
@@ -126,20 +134,29 @@ public final class WalkScene {
 
     /** Starts the walk, if there's anywhere to walk from. */
     static boolean start(ServerPlayerEntity p, RunState s, Town town) {
-        return begin(p, s, WalkRoute.fit(p.getServerWorld(), route(p, s, town), p));
+        return begin(p, s, WalkRoute.fit(p.getServerWorld(), route(p, s, town), p), whoWalks(p, s), null);
     }
 
     /** The same walk, along a way that isn't on the town's map. */
     static boolean startAlong(ServerPlayerEntity p, RunState s, List<Vec3d> way) {
-        return begin(p, s, WalkRoute.fit(p.getServerWorld(), way, p));
+        return begin(p, s, WalkRoute.fit(p.getServerWorld(), way, p), whoWalks(p, s), null);
     }
 
-    private static boolean begin(ServerPlayerEntity p, RunState s, List<Vec3d> points) {
-        if (points.size() < 2) return false;
-        Scene scene = new Scene();
-        scene.player = p;
-        scene.path = new PathWalker(points);
-        scene.ticks = (int) (scene.path.length() / BLOCKS_PER_TICK);
+    /**
+     * Setting off from your own front door with whoever came to call for you: from right where you're
+     * both standing, the whole way, with no cut to the end of the street. They say hello as they turn
+     * and fall in beside you.
+     */
+    static boolean fromDoor(ServerPlayerEntity p, RunState s, Town town, List<StudentEntity> people, String hello) {
+        int to = Festival.on(s) ? town.place("field") : town.foyer;
+        List<Vec3d> way = new ArrayList<>(WalkRoute.routeTo(p, town, to));
+        // Never back past where you're already stood: straight on to the next point if that's no further.
+        while (way.size() > 3 && way.get(0).distanceTo(way.get(2)) <= way.get(1).distanceTo(way.get(2)) + DOUBLING_BACK) way.remove(1);
+        return begin(p, s, WalkRoute.fit(p.getServerWorld(), way, p), people, hello);
+    }
+
+    /** Who you'd walk in with this morning, if they're free: the ones not already walking someone else in. */
+    static List<StudentEntity> whoWalks(ServerPlayerEntity p, RunState s) {
         // Whoever's already walking someone else in can't be beside you too: they'd be dragged along both ways at once.
         java.util.Set<StudentEntity> busy = new java.util.HashSet<>();
         for (Scene other : scenes.values()) busy.addAll(other.people);
@@ -152,30 +169,56 @@ public final class WalkScene {
             free.sort(java.util.Comparator.comparingInt(StudentEntity::getSkin));
             if (!free.isEmpty()) with.add(free.get(r.nextInt(free.size())).getSkin());
         }
+        List<StudentEntity> people = new ArrayList<>();
         for (int id : with) {
             for (StudentEntity e : RunManager.studentsOf(p.server)) {
-                if (e.getSkin() != id || busy.contains(e)) continue;
-                e.getNavigation().stop();
-                e.setAiDisabled(true);
-                e.setNoGravity(true);
-                e.noClip = true;
-                scene.people.add(e);
+                if (e.getSkin() == id && !busy.contains(e) && !people.contains(e)) people.add(e);
             }
+        }
+        return people;
+    }
+
+    private static boolean begin(ServerPlayerEntity p, RunState s, List<Vec3d> points, List<StudentEntity> with, String hello) {
+        if (points.size() < 2) return false;
+        Scene scene = new Scene();
+        scene.player = p;
+        scene.path = new PathWalker(points);
+        scene.ticks = (int) (scene.path.length() / BLOCKS_PER_TICK);
+        scene.fromDoor = hello != null;
+        for (StudentEntity e : with) {
+            if (scene.people.size() >= 2) break;
+            e.getNavigation().stop();
+            e.setAiDisabled(true);
+            e.setNoGravity(true);
+            e.noClip = true;
+            if (scene.fromDoor) {
+                // From wherever they're standing on the step, not from a place on the path.
+                scene.joinFrom[scene.people.size()] = e.getPos();
+                scene.bodyYaw[scene.people.size()] = e.getYaw();
+            }
+            scene.people.add(e);
         }
         if (scene.people.isEmpty()) return false;
         scene.steps.addAll(WalkTalk.script(s, scene.people.stream().map(StudentEntity::getSkin).toList(), scene.ticks));
         scene.wait = 50;
+        if (scene.fromDoor) {
+            // Hello instead of good morning: you've just come out of the door to them.
+            scene.steps.poll();
+            scene.steps.addFirst(new Step(0, hello, List.of()));
+            scene.wait = HELLO_AFTER;
+        }
         // Anything still waiting on an answer from before is stale now: the walk mustn't answer it for you.
         Talk.choose(p, -1);
         scenes.put(p.getUuid(), scene);
         Traffic.holdFor(p.getUuid(), points);
         if (!Living.active(s) && scene.people.stream().anyMatch(e -> s.mystery().isYandere(e.getSkin()))) Shadow.saw(s, "She walked right beside you, asking about your homework.");
-        if (s.minute < LEAVE_AT) s.minute = LEAVE_AT;
+        // Out of your own door it's the whole way in, and the clock was never stopped: no jump in the sky.
+        if (s.minute < LEAVE_AT && !scene.fromDoor) s.minute = LEAVE_AT;
         s.markDirty();
         p.getServerWorld().setTimeOfDay(Schedule.worldTime(s.day, s.minute));
         RunManager.setBusy(p, true);
         Kokuhaku.LOG.info("Walking to school with {} over {} blocks, {} ticks", scene.people.stream().map(e -> Roster.get(e.getSkin()).firstName()).toList(), (int) scene.path.length(), scene.ticks);
-        RunManager.sendWalk(p, points, scene.ticks, true);
+        RunManager.sendWalk(p, points, scene.ticks, scene.fromDoor ? FROM_DOOR : "");
         move(scene);
         return true;
     }
@@ -248,7 +291,14 @@ public final class WalkScene {
             double height = under != null && Math.abs(under - on.y) <= LEVEL_WITH_YOU ? under : on.y;
             Vec3d was = first ? new Vec3d(flat.x, height, flat.z) : scene.feet[i];
             Vec3d next = new Vec3d(flat.x, first ? height : from + Math.max(-CLIMB_PER_TICK, Math.min(CLIMB_PER_TICK, height - from)), flat.z);
-            if (first) scene.bodyYaw[i] = yaw;
+            if (first && scene.joinFrom[i] == null) scene.bodyYaw[i] = yaw;
+            // Out on the step, they come away from where they were standing and fall in beside you over the first few strides.
+            if (scene.joinFrom[i] != null && scene.age < JOIN_TICKS) {
+                float t = (scene.age + 1) / (float) JOIN_TICKS, eased = t * t * (3 - 2 * t);
+                Vec3d start = scene.joinFrom[i];
+                next = new Vec3d(start.x + (next.x - start.x) * eased, start.y + (next.y - start.y) * eased, start.z + (next.z - start.z) * eased);
+                if (first) was = start;
+            }
             scene.feet[i] = next;
             scene.furthest = Math.max(scene.furthest, next.distanceTo(at));
             Vec3d moved = next.subtract(was);

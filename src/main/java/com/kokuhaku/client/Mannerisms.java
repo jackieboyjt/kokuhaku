@@ -49,6 +49,15 @@ public final class Mannerisms {
     private static final float ARM_LAG = 0.3f, ARM_ACROSS = 0.16f;
     /** After a fright: how long until the hand goes to the chest, and when it's back down again. */
     private static final long RELIEF_FROM_MS = 650, RELIEF_UNTIL_MS = 3200;
+    /** How quickly a visitor goes from one thing to the next, how long lying back and sitting up take, and how quickly the wet goes off. */
+    private static final float ACT_RATE = 6f, LIE_SECONDS = 1.8f, SIT_UP_SECONDS = 1.4f, WET_RATE = 0.4f;
+    /** On the sofa: how long each bit of fidgeting lasts. */
+    private static final int SOFA_SLOT = 140;
+    /** A knock: how far the arm goes back between raps (radians), and where it reaches to the door. */
+    private static final float KNOCK_BACK = 0.26f, KNOCK_REACH = -1.62f;
+    /** Drips off her while she's wet: one in this many ticks, and how near you have to be to hear a knock. */
+    private static final int DRIP_ONE_IN = 3;
+    private static final double KNOCK_HEARD = 28;
     private static final int LUNCH_SLOT = 120, HALL_FLOOR = 25, HALL_WEST = -601, HALL_EAST = -585, HALL_NORTH = -120, HALL_SOUTH = -102;
 
     /** Everyone goes from one thing to the next at their own pace, so each of them keeps track of how far they've got. */
@@ -65,6 +74,13 @@ public final class Mannerisms {
         boolean wasSat;
         /** Where they last stood, and where they stepped off from to sit. */
         Vec3d stood, from;
+        /** How far into each of the things a visitor does they are (see StudentEntity.doing), lying down, and wet through. */
+        final float[] act = new float[StudentEntity.LYING + 1];
+        float lie, wet;
+        /** Which knock this is, when it started (ms), and how many raps of it have been heard. */
+        int knockCount = -1, knockKind;
+        long knockStart;
+        int rapped;
     }
 
     private static final Map<StudentEntity, Easing> EASING = new WeakHashMap<>();
@@ -146,6 +162,21 @@ public final class Mannerisms {
             s.from = null;
         }
         s.sat = ease((s.clock - STEP_PART) / (1f - STEP_PART));
+        int doing = e.doing();
+        for (int i = 0; i < s.act.length; i++) s.act[i] = toward(s.act[i], i == doing ? 1f : 0f, ACT_RATE, seconds);
+        // Lying back, and sitting up again, are slow: she's tired, and it's someone else's bed.
+        s.lie = doing == StudentEntity.LYING ? Math.min(1f, s.lie + seconds / LIE_SECONDS) : Math.max(0f, s.lie - seconds / SIT_UP_SECONDS);
+        s.wet = toward(s.wet, e.isWet() ? 1f : 0f, WET_RATE, seconds);
+    }
+
+    /** How far she's lain back, 0 sat up to 1 flat out, eased. */
+    static float lying(StudentEntity e) {
+        return ease(easing(e).lie);
+    }
+
+    /** How wet they are, 0..1. */
+    static float wet(StudentEntity e) {
+        return easing(e).wet;
     }
 
     /** Developer testing only: how often a seated head changes direction hard from one frame to the next. */
@@ -450,6 +481,194 @@ public final class Mannerisms {
     }
 
 
+    /** Whether it's raining on them, so the umbrella's in their right hand and they knock with their left. */
+    private static boolean umbrellaHand(StudentEntity e) {
+        return !e.isWet() && e.getWorld().isRaining() && e.getWorld().isSkyVisible(e.getBlockPos().up(2));
+    }
+
+    /** How far the knocking arm is drawn back from the door this moment: none at each rap, the most between them. */
+    private static float knockBack(int kind, long since) {
+        int raps = StudentEntity.KNOCKS[kind], gap = StudentEntity.KNOCK_GAP_MS[kind];
+        long first = StudentEntity.KNOCK_RAISE_MS, last = first + (long) (raps - 1) * gap;
+        if (since <= first - gap * 0.55f) return 1f;
+        if (since <= first) return ease((first - since) / (gap * 0.55f));
+        if (since >= last) return ease((since - last) / (gap * 0.4f));
+        long into = (since - first) % gap;
+        // Snapped forward onto the door, and drawn back more slowly ready for the next.
+        float out = into / (gap * 0.35f), in = (gap - into) / (gap * 0.55f);
+        return ease(Math.min(1f, Math.min(out, in)));
+    }
+
+    /**
+     * What somebody does at your door and in your house. Knocking: the hand comes up to the door and
+     * raps, each one in time with the sound. Looking at the time: the left wrist up and turned, head
+     * down to it. Impatient: arms folded, a foot going, looking off down the street. Cold and wet: arms
+     * wrapped round herself, shoulders up, shivering. On the sofa: hands in her lap, a hand through her
+     * wet hair, the odd look round your room, and her hands going when she talks. Lying down: arms by
+     * her sides and legs out straight, while the renderer lays the rest of her back.
+     */
+    private static void visiting(PlayerEntityModel<StudentEntity> m, StudentEntity e, Easing s, float clock, float age, float standing, long now) {
+        float[] a = s.act;
+        float hug = a[StudentEntity.HUGGING] * standing;
+        float knocking = 0f;
+        for (int k = StudentEntity.KNOCKING; k <= StudentEntity.KNOCKING_SOFT; k++) knocking += a[k];
+        knocking = Math.min(1f, knocking) * standing;
+        // Wet and cold, she shivers through everything else she does.
+        float shiver = MathHelper.sin(age * 2.9f + e.getId()) * 0.03f * Math.max(hug, s.wet * standing * 0.6f);
+        if (hug > 0.001f) {
+            float rub = MathHelper.sin(age * 0.5f) * 0.08f;
+            arm(m.rightArm, hug, -1.12f + rub, -0.88f, 0.1f);
+            arm(m.leftArm, hug, -0.98f - rub, 0.9f, -0.1f);
+            m.rightArm.pivotY -= 0.7f * hug;
+            m.leftArm.pivotY -= 0.7f * hug;
+            m.head.pitch += 0.28f * hug;
+        }
+        m.rightArm.roll += shiver;
+        m.leftArm.roll -= shiver;
+        m.head.roll += shiver * 0.7f;
+        if (knocking > 0.001f) {
+            boolean left = umbrellaHand(e);
+            var hand = left ? m.leftArm : m.rightArm;
+            boolean known = s.knockCount == e.doingCount() && StudentEntity.isKnock(s.knockKind);
+            float back = known ? knockBack(s.knockKind, now - s.knockStart) : 1f;
+            arm(hand, knocking, KNOCK_REACH + KNOCK_BACK * back, left ? 0.18f : -0.18f, 0f);
+            m.head.pitch = MathHelper.lerp(knocking, m.head.pitch, 0.06f);
+            // Leaning into it a touch, and the hard knocks with her weight behind them.
+            m.body.pitch += 0.05f * knocking * (known && s.knockKind == StudentEntity.KNOCKING_HARD ? 2f : 1f);
+        }
+        float watch = a[StudentEntity.WATCH] * standing;
+        if (watch > 0.001f) {
+            arm(m.leftArm, watch, -1.38f, 0.62f, 0.1f);
+            arm(m.rightArm, watch, -0.95f, -0.45f, 0f);
+            m.head.pitch = MathHelper.lerp(watch, m.head.pitch, 0.5f);
+            m.head.yaw = MathHelper.lerp(watch, m.head.yaw, 0.28f);
+        }
+        float impatient = a[StudentEntity.IMPATIENT] * standing;
+        if (impatient > 0.001f) {
+            arm(m.rightArm, impatient, -0.95f, -0.72f, 0f);
+            arm(m.leftArm, impatient, -0.8f, 0.72f, 0f);
+            // Tapping her foot, and every so often a look off down the street, or up at your window.
+            float tap = Math.max(0f, MathHelper.sin(age * 1.15f)) * 0.16f * impatient;
+            m.rightLeg.pitch -= tap;
+            m.head.yaw += MathHelper.sin(clock * 0.045f) * 0.6f * impatient;
+            m.head.pitch += (MathHelper.sin(clock * 0.031f) * 0.12f - 0.08f) * impatient;
+        }
+        float sofa = a[StudentEntity.SOFA] * s.sat;
+        if (sofa > 0.001f) sofa(m, e, s, clock, age, sofa);
+        float lie = ease(s.lie);
+        if (lie > 0.001f) {
+            // Out flat: legs straight down the bed, arms by her sides, head on the pillow.
+            m.rightLeg.pitch = MathHelper.lerp(lie, m.rightLeg.pitch, 0f);
+            m.leftLeg.pitch = MathHelper.lerp(lie, m.leftLeg.pitch, 0f);
+            m.rightLeg.yaw = MathHelper.lerp(lie, m.rightLeg.yaw, 0.04f);
+            m.leftLeg.yaw = MathHelper.lerp(lie, m.leftLeg.yaw, -0.04f);
+            arm(m.rightArm, lie, -0.12f, 0f, 0.08f);
+            arm(m.leftArm, lie, -0.12f, 0f, -0.08f);
+            m.head.pitch = MathHelper.lerp(lie, m.head.pitch, -0.1f);
+            m.head.yaw = MathHelper.lerp(lie, m.head.yaw, MathHelper.sin(clock * 0.004f) * 0.35f);
+            m.body.yaw = MathHelper.lerp(lie, m.body.yaw, 0f);
+        }
+    }
+
+    private enum Fidget { LAP, HAIR, LOOK_ROUND, FEET, HUG }
+
+    /** Sat on your sofa, talking. */
+    private static void sofa(PlayerEntityModel<StudentEntity> m, StudentEntity e, Easing s, float clock, float age, float amount) {
+        // Hands in her lap to begin with: that's where they come back to.
+        arm(m.rightArm, amount, -0.62f, -0.38f, 0f);
+        arm(m.leftArm, amount, -0.58f, 0.38f, 0f);
+        m.head.pitch += 0.05f * amount;
+        long slot = (long) (clock / SOFA_SLOT);
+        float t = (clock % SOFA_SLOT) / SOFA_SLOT;
+        int roll = mix(slot, e.getId() * 19L);
+        Fidget[] mine = switch (kind(e)) {
+            case SHY -> new Fidget[]{Fidget.LAP, Fidget.HUG, Fidget.HAIR, Fidget.LAP};
+            case COLD -> new Fidget[]{Fidget.LAP, Fidget.LOOK_ROUND, Fidget.HUG};
+            case SPORTY -> new Fidget[]{Fidget.FEET, Fidget.HAIR, Fidget.LOOK_ROUND};
+            case GOSSIP -> new Fidget[]{Fidget.LOOK_ROUND, Fidget.LOOK_ROUND, Fidget.HAIR};
+            case CHEERFUL -> new Fidget[]{Fidget.FEET, Fidget.LOOK_ROUND, Fidget.HAIR};
+            case POLITE -> new Fidget[]{Fidget.LAP, Fidget.LAP, Fidget.HAIR};
+        };
+        Fidget f = mine[roll % mine.length];
+        // Still wet, she keeps going back to her hair.
+        if (s.wet > 0.5f && roll % 3 == 0) f = Fidget.HAIR;
+        float w = held(t) * amount * (1f - s.speak);
+        switch (f) {
+            case HAIR -> {
+                arm(m.rightArm, w, -2.55f + MathHelper.sin(age * 0.55f) * 0.12f, -0.2f, -0.25f + MathHelper.sin(age * 0.4f) * 0.08f);
+                m.head.roll += 0.14f * w;
+                m.head.pitch += 0.1f * w;
+            }
+            case LOOK_ROUND -> {
+                m.head.yaw += MathHelper.sin(clock * 0.04f) * 0.7f * w;
+                m.head.pitch -= 0.12f * w;
+            }
+            case FEET -> {
+                float swing = MathHelper.sin(age * 0.32f) * 0.2f * w;
+                m.rightLeg.pitch += swing;
+                m.leftLeg.pitch -= swing;
+            }
+            case HUG -> {
+                arm(m.rightArm, w, -1.05f, -0.85f, 0f);
+                arm(m.leftArm, w, -0.95f, 0.85f, 0f);
+                m.head.pitch += 0.2f * w;
+            }
+            default -> {
+            }
+        }
+        float talking = amount * s.speak;
+        if (talking > 0.01f) {
+            float hands = (kind(e) == Personality.COLD || kind(e) == Personality.SHY ? 0.5f : 1f) * talking;
+            arm(m.rightArm, hands, -0.8f + MathHelper.sin(age * 0.31f) * 0.3f, -0.3f + MathHelper.sin(age * 0.17f) * 0.22f, 0f);
+            if (roll % 2 == 0) arm(m.leftArm, hands * 0.6f, -0.7f + MathHelper.sin(age * 0.26f + 1f) * 0.22f, 0.3f, 0f);
+            m.head.pitch += MathHelper.sin(age * 0.23f) * 0.05f * talking;
+        } else if (roll % 3 == 1) {
+            // Listening: a nod now and then.
+            m.head.pitch += Math.max(0f, MathHelper.sin(age * 0.4f)) * 0.08f * amount;
+        }
+        // Turned to you from the waist, not just the neck, when she's looking your way.
+        float turn = MathHelper.clamp(m.head.yaw * 0.3f, -0.3f, 0.3f) * amount;
+        m.body.yaw += turn;
+        m.rightArm.pivotZ += MathHelper.sin(turn) * 5f;
+        m.leftArm.pivotZ -= MathHelper.sin(turn) * 5f;
+    }
+
+    /**
+     * Each tick: a rap of the knuckles on the door when the hand gets there, and drips off anyone who's
+     * come in out of the rain. Done here and not as they're drawn, so a knock you can't see still sounds.
+     */
+    public static void tick(MinecraftClient c) {
+        if (c.world == null || c.player == null || c.isPaused()) return;
+        long now = System.currentTimeMillis();
+        for (StudentEntity e : c.world.getEntitiesByClass(StudentEntity.class, c.player.getBoundingBox().expand(KNOCK_HEARD), x -> x.getPeek() == 0)) {
+            Easing s = easing(e);
+            int doing = e.doing();
+            if (StudentEntity.isKnock(doing) && s.knockCount != e.doingCount()) {
+                s.knockCount = e.doingCount();
+                s.knockKind = doing;
+                s.knockStart = now;
+                s.rapped = 0;
+            }
+            if (StudentEntity.isKnock(s.knockKind) && s.knockCount == e.doingCount()) {
+                int raps = StudentEntity.KNOCKS[s.knockKind];
+                while (s.rapped < raps && now - s.knockStart >= StudentEntity.KNOCK_RAISE_MS + (long) s.rapped * StudentEntity.KNOCK_GAP_MS[s.knockKind]) {
+                    s.rapped++;
+                    float yaw = e.bodyYaw * MathHelper.RADIANS_PER_DEGREE;
+                    double side = umbrellaHand(e) ? 0.3 : -0.3;
+                    double x = e.getX() - MathHelper.sin(yaw) * 0.75 + MathHelper.cos(yaw) * side, z = e.getZ() + MathHelper.cos(yaw) * 0.75 + MathHelper.sin(yaw) * side;
+                    float volume = s.knockKind == StudentEntity.KNOCKING_HARD ? 1f : s.knockKind == StudentEntity.KNOCKING_SOFT ? 0.45f : 0.75f;
+                    c.world.playSound(x, e.getY() + 1.35, z, net.minecraft.sound.SoundEvents.BLOCK_WOOD_HIT, net.minecraft.sound.SoundCategory.NEUTRAL,
+                            volume, 0.62f + BUZZ.nextFloat() * 0.08f, false);
+                }
+            }
+            if (e.isWet() && BUZZ.nextInt(DRIP_ONE_IN) == 0) {
+                double r = 0.28;
+                c.world.addParticle(net.minecraft.particle.ParticleTypes.FALLING_WATER, e.getX() + (BUZZ.nextDouble() - 0.5) * 2 * r,
+                        e.getY() + 0.4 + BUZZ.nextDouble() * (e.isSittingDown() ? 0.6 : 1.3), e.getZ() + (BUZZ.nextDouble() - 0.5) * 2 * r, 0, 0, 0);
+            }
+        }
+    }
+
     /** A hand up, and a couple of waggles. */
     private static void waving(PlayerEntityModel<StudentEntity> m, float age, float amount) {
         arm(m.leftArm, amount, -2.75f, 0f, -0.2f + MathHelper.sin(age * 0.8f) * 0.3f);
@@ -490,14 +709,18 @@ public final class Mannerisms {
             m.leftArm.pitch += RIDING_ARM * up;
         }
         float walk = walkAmount(limbSpeed) * up;
-        if (s.sat > 0.01f) seated(m, e, clock, age, s.sat, s.speak);
+        // On a sofa at someone's house, or in a bed, it's not a lesson: no writing, no chin in the hand.
+        float home = s.act[StudentEntity.SOFA] + s.act[StudentEntity.LYING];
+        if (s.sat > 0.01f) seated(m, e, clock, age, s.sat * (1f - Math.min(1f, home)), s.speak);
         if (walk > 0.001f) {
             walking(m, e, clock, age, walk, s.speak);
             gait(m, e, limbPos, limbSpeed, walk);
         }
         float still = (1f - walk) * up;
         if (still > 0.001f) {
-            idle(m, e, clock, age, still * (1f - s.chat));
+            float busy = Math.min(1f, s.act[StudentEntity.KNOCKING] + s.act[StudentEntity.KNOCKING_HARD] + s.act[StudentEntity.KNOCKING_SOFT]
+                    + s.act[StudentEntity.WATCH] + s.act[StudentEntity.IMPATIENT] + s.act[StudentEntity.HUGGING]);
+            idle(m, e, clock, age, still * (1f - s.chat) * (1f - busy));
             chatting(m, e, clock, age, still * s.chat, s.speak);
         }
         // Turning on the spot takes your feet with you.
@@ -506,7 +729,8 @@ public final class Mannerisms {
         m.rightLeg.pitch += shuffle;
         m.leftLeg.pitch -= shuffle;
         if (s.wave > 0.01f) waving(m, age, s.wave);
-        breathe(m, s, 1f);
+        visiting(m, e, s, clock, age, still, now);
+        breathe(m, s, 1f - 0.5f * ease(s.lie));
         m.head.yaw += s.lead * TURN_LEAD;
         // In the snow, standing about out under the sky, the cold gets into them.
         boolean outInSnow = com.kokuhaku.game.Schedule.isSnowDay(ClientRun.day) && !com.kokuhaku.world.MenuRoom.holds(e) && e.getWorld().isSkyVisible(e.getBlockPos().up(2));

@@ -107,12 +107,45 @@ public class DialogueScreen extends Screen {
         return height - BOTTOM - (sideBySide() ? Math.max(words, answers + 12) : words + answers + 4);
     }
 
-    /** Your eyes go to their face. */
+    /** Your eyes go to their face: turned to, the way you'd turn your head, not snapped. */
     private void lookAtThem() {
         if (client.player == null || Cutscene.active()) return;
         Entity them = speaker >= 0 ? client.world.getEntityById(speaker) : client.targetedEntity;
-        if (them instanceof StudentEntity student) client.player.lookAt(EntityAnchorArgumentType.EntityAnchor.EYES, them.getEyePos().add(0, student.isSittingDown() ? SEATED_EYES : 0, 0));
+        if (!(them instanceof StudentEntity student)) return;
+        net.minecraft.util.math.Vec3d to = them.getEyePos().add(0, student.isSittingDown() ? SEATED_EYES : 0, 0).subtract(client.player.getEyePos());
+        double across = Math.sqrt(to.x * to.x + to.z * to.z);
+        lookYaw = (float) Math.toDegrees(Math.atan2(to.z, to.x)) - 90f;
+        lookPitch = (float) -Math.toDegrees(Math.atan2(to.y, across));
+        lookingSince = System.nanoTime();
     }
+
+    /** Where your eyes are going, and since when; NaN once they're there. */
+    private float lookYaw = Float.NaN, lookPitch;
+    private long lookingSince;
+    /** How quickly your head comes round: most of the way in a quarter of a second. */
+    private static final float TURN_SECONDS = 0.12f, TURN_FOR_SECONDS = 1.2f;
+
+    private void turnToThem() {
+        if (Float.isNaN(lookYaw) || client.player == null) return;
+        long now = System.nanoTime();
+        float seconds = Math.min(0.1f, (now - lastTurn) / 1e9f);
+        lastTurn = now;
+        if ((now - lookingSince) / 1e9f > TURN_FOR_SECONDS) {
+            lookYaw = Float.NaN;
+            return;
+        }
+        float k = 1f - (float) Math.exp(-seconds / TURN_SECONDS);
+        var p = client.player;
+        float yaw = p.getYaw() + net.minecraft.util.math.MathHelper.wrapDegrees(lookYaw - p.getYaw()) * k;
+        float pitch = p.getPitch() + (lookPitch - p.getPitch()) * k;
+        p.setYaw(yaw);
+        p.setPitch(pitch);
+        p.prevYaw = yaw;
+        p.prevPitch = pitch;
+        p.setHeadYaw(yaw);
+    }
+
+    private long lastTurn = System.nanoTime();
 
     @Override
     protected void init() {
@@ -241,6 +274,7 @@ public class DialogueScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+        turnToThem();
         int black = Cutscene.active() ? (int) (Cutscene.blackness() * 255) : 0;
         if (black > 0) context.fill(0, 0, width, height, black << 24);
         int left = boxLeft(), right = boxRight();

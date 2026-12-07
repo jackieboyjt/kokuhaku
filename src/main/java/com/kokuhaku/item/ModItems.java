@@ -19,6 +19,10 @@ public final class ModItems {
     public static final Item CHALK = Registry.register(Registries.ITEM, new Identifier(Kokuhaku.MOD_ID, "chalk"),
             new Item(new Item.Settings().maxCount(1)));
 
+    /** A futon, rolled up, to lay out on the floor. */
+    public static final Item FUTON = Registry.register(Registries.ITEM, new Identifier(Kokuhaku.MOD_ID, "futon"),
+            new net.minecraft.item.BlockItem(com.kokuhaku.block.ModBlocks.FUTON, new Item.Settings().maxCount(1)));
+
     private ModItems() {
     }
 

@@ -50,6 +50,11 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
     /** From your middle to the floor under the chair's left edge. */
     private static final float FALL_PIVOT_X = -0.5f, FALL_PIVOT_Y = -0.25f;
     private static final Identifier HEART = new Identifier(KokuhakuClient.MOD_ID, "textures/entity/heart.png");
+    /** Lying down: the height of her hips she lies back about, how far up off the mattress her back is, when the covers start coming up, and how dark the wet makes her. */
+    private static final float LIE_PIVOT = 0.1f, LIE_LIFT = 0.14f, COVERS_FROM = 0.55f, WET_DARK = 0.17f;
+    /** The quilt over her, in the model's pixels: how wide, how high over her front, how far down her sides, her chest and her feet. */
+    private static final float QUILT_HALF = 5.2f, QUILT_FRONT = -3.4f, QUILT_BACK = 2.4f, QUILT_CHEST = 2.5f, QUILT_FEET = 25f;
+    private static final Identifier QUILT = new Identifier(KokuhakuClient.MOD_ID, "textures/block/futon.png");
     private final HeldItemRenderer heldItems;
     private final GlassesModel glasses = new GlassesModel();
 
@@ -398,7 +403,7 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
         int peekNow = entity.getPeek();
         boolean wantUmbrella = pose == Pose.NONE && !MenuScene.isMenuGirl(entity) && !com.kokuhaku.world.MenuRoom.holds(entity) && peekNow == 0
                 && entity.getMainHandStack().isEmpty() && !sitting && seated < 0.01f
-                && (entity.getWorld().isRaining() || Schedule.isSnowDay(ClientRun.day)) && entity.getWorld().isSkyVisible(entity.getBlockPos().up(2));
+                && !entity.isWet() && (entity.getWorld().isRaining() || Schedule.isSnowDay(ClientRun.day)) && entity.getWorld().isSkyVisible(entity.getBlockPos().up(2));
         Blend eases = blend(entity, entity.isFlustered(), wantUmbrella, peekNow == StudentEntity.RUNNING, Math.abs(peekNow) == 1, Integer.signum(peekNow));
         if (eases.fluster > 0f) {
             // Eyes on the floor, and a little shake of the head.
@@ -530,6 +535,9 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
             CharacterLight.sample(entity, exactly, tickDelta, light);
             light = CharacterLight.light;
             r *= CharacterLight.r; g *= CharacterLight.g; b *= CharacterLight.b;
+            // In out of the rain, soaked: darker all over, and it takes a while to go off.
+            float wet = inTown ? Mannerisms.wet(entity) : 0f;
+            r *= 1f - WET_DARK * wet; g *= 1f - WET_DARK * 0.8f * wet; b *= 1f - WET_DARK * 0.3f * wet;
         }
         // The candles reach this far: you've got to be able to see the ropes.
         if (tiedUp) light = LightmapTextureManager.pack(11, 0);
@@ -568,6 +576,13 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
         }
         matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180f - bodyYaw + spin + (pose == Pose.NONE ? 0f : eased[TURN])));
         if (leaning) matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-side * 13f * leanIn));
+        float lying = inTown ? Mannerisms.lying(entity) : 0f;
+        if (lying > 0f) {
+            // Sat up in bed, she lies back from the hips until she's flat, and the covers come up over her.
+            matrices.translate(0, LIE_PIVOT, 0);
+            matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(90f * lying));
+            matrices.translate(0, -LIE_PIVOT + LIE_LIFT * lying, 0);
+        }
         if (sprinting > 0f && !leaning) {
             // Off the ground between strides, highest as her legs pass each other, rolling a little over each foot,
             // and leaning into it more the faster she's going.
@@ -623,6 +638,7 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
             HerPoses.legRopes(matrices, consumers, light);
             matrices.pop();
         }
+        if (lying > COVERS_FROM) covers(matrices, consumers, light, smooth((lying - COVERS_FROM) / (1f - COVERS_FROM)));
         if (wearsGlasses(skin) && !youItself && !shape) {
             matrices.push();
             model.head.rotate(matrices);
@@ -644,6 +660,34 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
         if (endRoom && JumpscareScreen.hearts) renderHearts(entity, matrices, consumers, age);
 
         super.render(entity, yaw, tickDelta, matrices, consumers, light); // name label
+    }
+
+    /**
+     * The quilt over her, in the model's own space (she's already been laid back): drawn up from her feet
+     * to her chest as she settles, over her front and down both sides, with the pattern of the futon's own.
+     */
+    private void covers(MatrixStack matrices, VertexConsumerProvider consumers, int light, float pulled) {
+        VertexConsumer vc = consumers.getBuffer(RenderLayer.getEntityCutoutNoCull(QUILT));
+        Matrix4f m = matrices.peek().getPositionMatrix();
+        Matrix3f n = matrices.peek().getNormalMatrix();
+        float px = 1f / 16f, top = MathHelper.lerp(pulled, QUILT_FEET - 1f, QUILT_CHEST), h = QUILT_HALF, f = QUILT_FRONT, b = QUILT_BACK, feet = QUILT_FEET;
+        float v = (feet - top) / (feet - QUILT_CHEST) * 0.5f;
+        // Over her front: the quilt's face.
+        quad(vc, m, n, light, new float[][]{{-h, top, f}, {h, top, f}, {h, feet, f}, {-h, feet, f}}, 0.5f, 1f, 0f, v, 0f, 0f, -1f, px);
+        // Down each side, and over the end at her feet.
+        quad(vc, m, n, light, new float[][]{{h, top, f}, {h, top, b}, {h, feet, b}, {h, feet, f}}, 0.5f, 1f, 0.5f, 0.625f, 1f, 0f, 0f, px);
+        quad(vc, m, n, light, new float[][]{{-h, top, b}, {-h, top, f}, {-h, feet, f}, {-h, feet, b}}, 0.5f, 1f, 0.5f, 0.625f, -1f, 0f, 0f, px);
+        quad(vc, m, n, light, new float[][]{{-h, feet, f}, {h, feet, f}, {h, feet, b}, {-h, feet, b}}, 0.5f, 1f, 0.5f, 0.625f, 0f, 1f, 0f, px);
+        // The turned-down edge at her chest.
+        quad(vc, m, n, light, new float[][]{{-h, top, b}, {h, top, b}, {h, top, f}, {-h, top, f}}, 0f, 0.5f, 0.5f, 0.625f, 0f, -1f, 0f, px);
+    }
+
+    private static void quad(VertexConsumer vc, Matrix4f m, Matrix3f n, int light, float[][] at, float u0, float u1, float v0, float v1, float nx, float ny, float nz, float px) {
+        float[][] uv = {{u0, v0}, {u1, v0}, {u1, v1}, {u0, v1}};
+        for (int i = 0; i < 4; i++) {
+            vc.vertex(m, at[i][0] * px, at[i][1] * px, at[i][2] * px).color(255, 255, 255, 255).texture(uv[i][0], uv[i][1])
+                    .overlay(OverlayTexture.DEFAULT_UV).light(light).normal(n, nx, ny, nz).next();
+        }
     }
 
     private void drawAt(MatrixStack matrices, VertexConsumer vc, int light, float dx, float r, float g, float b, float a) {

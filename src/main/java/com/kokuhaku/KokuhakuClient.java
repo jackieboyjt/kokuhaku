@@ -124,6 +124,7 @@ public class KokuhakuClient implements ClientModInitializer {
         HudRenderCallback.EVENT.register(com.kokuhaku.client.PhoneBanner::render);
         ClientTickEvents.END_CLIENT_TICK.register(com.kokuhaku.client.PhotoAlbum::tick);
         ClientTickEvents.END_CLIENT_TICK.register(com.kokuhaku.client.Snowfall::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(com.kokuhaku.client.Mannerisms::tick);
         ClientTickEvents.END_CLIENT_TICK.register(com.kokuhaku.client.VoicePlayer::tick);
         WorldRenderEvents.END.register(context -> com.kokuhaku.client.PhotoAlbum.frameDrawn());
         WorldRenderEvents.END.register(context -> com.kokuhaku.client.FilmLook.worldDrawn());
