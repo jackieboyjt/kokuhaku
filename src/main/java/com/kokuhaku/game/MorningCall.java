@@ -67,6 +67,8 @@ final class MorningCall {
     static boolean begin(ServerPlayerEntity p, RunState s, BlockPos door) {
         List<StudentEntity> people = WalkScene.whoWalks(p, s);
         if (people.isEmpty() || door == null) return false;
+        Call was = calls.get(p.getUuid());
+        if (was != null) end(was, false);
         Call c = new Call();
         c.player = p;
         c.door = door;

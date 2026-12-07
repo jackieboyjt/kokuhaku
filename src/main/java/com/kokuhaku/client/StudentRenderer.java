@@ -50,10 +50,12 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
     /** From your middle to the floor under the chair's left edge. */
     private static final float FALL_PIVOT_X = -0.5f, FALL_PIVOT_Y = -0.25f;
     private static final Identifier HEART = new Identifier(KokuhakuClient.MOD_ID, "textures/entity/heart.png");
+    /** Developer testing only: what lying down is doing, in the log. */
+    private static final boolean DEV_LOG = System.getenv("KOKUHAKU_STAGE") != null;
     /** Lying down: the height of her hips she lies back about, how far up off the mattress her back is, when the covers start coming up, and how dark the wet makes her. */
-    private static final float LIE_PIVOT = 0.1f, LIE_LIFT = 0.14f, COVERS_FROM = 0.55f, WET_DARK = 0.17f;
+    private static final float LIE_PIVOT = 0.7f, LIE_LIFT = 0.04f, COVERS_FROM = 0.55f, WET_DARK = 0.17f;
     /** The quilt over her, in the model's pixels: how wide, how high over her front, how far down her sides, her chest and her feet. */
-    private static final float QUILT_HALF = 5.2f, QUILT_FRONT = -3.4f, QUILT_BACK = 2.4f, QUILT_CHEST = 2.5f, QUILT_FEET = 25f;
+    private static final float QUILT_HALF = 7f, QUILT_FRONT = -2.9f, QUILT_BACK = 1.4f, QUILT_CHEST = 2.5f, QUILT_FEET = 25f;
     private static final Identifier QUILT = new Identifier(KokuhakuClient.MOD_ID, "textures/block/futon.png");
     private final HeldItemRenderer heldItems;
     private final GlassesModel glasses = new GlassesModel();
@@ -577,11 +579,14 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
         matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180f - bodyYaw + spin + (pose == Pose.NONE ? 0f : eased[TURN])));
         if (leaning) matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-side * 13f * leanIn));
         float lying = inTown ? Mannerisms.lying(entity) : 0f;
+        if (lying > 0f && DEV_LOG && entity.age % 40 == 0 && tickDelta < 0.2f) {
+            com.kokuhaku.Kokuhaku.LOG.info("Lying: {} at {}, body {}, seated {}, sitting {}", lying, exactly, bodyYaw, seated, sitting);
+        }
         if (lying > 0f) {
             // Sat up in bed, she lies back from the hips until she's flat, and the covers come up over her.
-            matrices.translate(0, LIE_PIVOT, 0);
+            matrices.translate(0, LIE_PIVOT + LIE_LIFT * lying, 0);
             matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(90f * lying));
-            matrices.translate(0, -LIE_PIVOT + LIE_LIFT * lying, 0);
+            matrices.translate(0, -LIE_PIVOT, 0);
         }
         if (sprinting > 0f && !leaning) {
             // Off the ground between strides, highest as her legs pass each other, rolling a little over each foot,

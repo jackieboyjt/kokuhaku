@@ -144,6 +144,75 @@ public final class Visitors {
         h.faceSpot = null;
     }
 
+    /**
+     * Through the house to there, the way you'd go: across the floor a square at a time, up and down the
+     * stairs rather than through the ceiling. Straight there if the floor doesn't join up.
+     */
+    static void walkIndoors(StudentEntity e, House house, Vec3d to, double pace, Runnable then) {
+        Held h = held.get(e);
+        if (h == null) return;
+        List<Vec3d> path = across(house, e.getPos(), to);
+        if (path == null) {
+            walk(e, List.of(to), pace, then);
+            return;
+        }
+        ServerWorld world = (ServerWorld) e.getWorld();
+        List<Vec3d> points = new ArrayList<>();
+        points.add(e.getPos());
+        for (Vec3d v : path) {
+            Double ground = WalkRoute.ground(world, v.x, v.z, v.y + 0.6, e);
+            points.add(ground == null ? v : new Vec3d(v.x, ground, v.z));
+        }
+        points.add(to);
+        e.standUp();
+        e.setDoing(StudentEntity.NOTHING);
+        h.way = new PathWalker(points);
+        h.along = 0;
+        h.pace = pace * e.pace();
+        h.then = then;
+        h.faceSpot = null;
+    }
+
+    /** The squares of floor between two places in the house, the fewest of them; null if they don't join. */
+    private static List<Vec3d> across(House house, Vec3d from, Vec3d to) {
+        BlockPos start = nearestFloor(house, from), end = nearestFloor(house, to);
+        if (start == null || end == null) return null;
+        Map<BlockPos, BlockPos> came = new HashMap<>();
+        Deque<BlockPos> next = new ArrayDeque<>();
+        came.put(start, start);
+        next.add(start);
+        while (!next.isEmpty() && !came.containsKey(end)) {
+            BlockPos at = next.poll();
+            for (Direction way : Direction.Type.HORIZONTAL) {
+                for (int dy = -1; dy <= 1; dy++) {
+                    BlockPos step = at.offset(way).up(dy);
+                    if (!house.floor().contains(step) || came.containsKey(step)) continue;
+                    came.put(step, at);
+                    next.add(step);
+                }
+            }
+        }
+        if (!came.containsKey(end)) return null;
+        List<Vec3d> path = new ArrayList<>();
+        for (BlockPos at = end; !at.equals(start); at = came.get(at)) path.add(0, Vec3d.ofBottomCenter(at));
+        // The square you're stood on, and the one you end on, are already where you are and where you're going.
+        if (!path.isEmpty()) path.remove(path.size() - 1);
+        return path;
+    }
+
+    private static BlockPos nearestFloor(House house, Vec3d at) {
+        BlockPos best = null;
+        double near = 2.5 * 2.5;
+        for (BlockPos f : house.floor()) {
+            double d = Vec3d.ofBottomCenter(f).squaredDistanceTo(at);
+            if (Math.abs(f.getY() - at.y) < 1.6 && d < near) {
+                near = d;
+                best = f;
+            }
+        }
+        return best;
+    }
+
     static boolean walking(StudentEntity e) {
         Held h = held.get(e);
         return h != null && h.way != null;
@@ -178,10 +247,9 @@ public final class Visitors {
         h.faceSpot = null;
         h.yaw = seat.yaw();
         h.feet = seat.hips();
-        e.refreshPositionAndAngles(seat.hips().x, seat.hips().y, seat.hips().z, seat.yaw(), 0f);
-        e.setBodyYaw(seat.yaw());
-        e.setHeadYaw(seat.yaw());
         e.sit();
+        e.shiftSeat(seat.hips(), seat.yaw());
+        e.setHeadYaw(seat.yaw());
     }
 
     /** Sat down, they shift over to here and come round to that way, smoothly, over so many ticks. */
@@ -227,8 +295,7 @@ public final class Visitors {
                 float t = (float) ++h.slid / h.slideTicks, k = t * t * (3 - 2 * t);
                 Vec3d at = h.slideFrom.lerp(h.slideTo, k);
                 float yaw = h.slideYawFrom + (h.slideYawTo - h.slideYawFrom) * k;
-                e.refreshPositionAndAngles(at.x, at.y, at.z, yaw, 0f);
-                e.setBodyYaw(yaw);
+                e.shiftSeat(at, yaw);
                 h.feet = at;
                 h.yaw = yaw;
                 if (h.slid >= h.slideTicks) h.slideTo = null;
@@ -469,7 +536,7 @@ public final class Visitors {
         return head.lerp(foot, HIPS_DOWN_THE_BED).add(0, top, 0);
     }
 
-    private static final double HIPS_DOWN_THE_BED = 0.62;
+    private static final double HIPS_DOWN_THE_BED = 0.68;
 
     /** A spot of floor beside a bed long enough to lay a futon out on, the same way as the bed. Null if there isn't one. */
     static Bed futonSpot(ServerWorld world, Bed bed, Town.Home home, Set<BlockPos> floor) {

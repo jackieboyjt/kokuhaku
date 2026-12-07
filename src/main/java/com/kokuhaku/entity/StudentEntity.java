@@ -731,6 +731,16 @@ public class StudentEntity extends PathAwareEntity {
         if (!isSittingDown()) super.pushAwayFrom(entity);
     }
 
+    /** Shifted over while sat down (along a sofa, back onto a pillow): the chair she stays in is here now. */
+    public void shiftSeat(Vec3d at, float yaw) {
+        refreshPositionAndAngles(at.x, at.y, at.z, yaw, getPitch());
+        setBodyYaw(yaw);
+        if (isSittingDown()) {
+            seatedAt = at;
+            seatedYaw = yaw;
+        }
+    }
+
     private void stayInTheChair() {
         if (!isSittingDown()) {
             seatedAt = null;

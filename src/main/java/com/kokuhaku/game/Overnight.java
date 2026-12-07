@@ -34,8 +34,6 @@ import java.util.UUID;
 final class Overnight {
     /** How close to your end of the sofa, and for how long, before you sit; how close for talking stood up. */
     private static final double SITS_YOU_WITHIN = 1.4, TALKS_WITHIN = 3.2;
-    /** Your hips go this far above a seat's, being taller. */
-    private static final double YOUR_HIPS_UP = 0.5;
     /** Gone off and left her sat there: this far, for this long, and she sees herself out. */
     private static final double LEFT_HER = 24;
     private static final int SITS_YOU_AFTER = 14, LEFT_HER_FOR = 20 * 40, WAITS_FOR_YOU = 20 * 150, NOBODY_ANSWERS = 20 * 30;
@@ -164,11 +162,29 @@ final class Overnight {
         Double ground = WalkRoute.ground(world, start.x, start.z, edge.front().y + 0.5, null);
         Visitors.put(e, ground == null ? edge.front() : new Vec3d(start.x, ground, start.z), edge.yaw() + 180f);
         if (g.bedding == Bedding.FUTON) layOut(g);
-        Vec3d watch = Vec3d.ofBottomCenter(g.herBed.foot()).add(Vec3d.ofBottomCenter(g.herBed.foot()).subtract(Vec3d.ofBottomCenter(g.herBed.head())).multiply(2.2));
-        Double floor = WalkRoute.ground(world, watch.x, watch.z, mid.y, null);
-        if (floor != null) watch = new Vec3d(watch.x, floor, watch.z);
-        Vec3d look = mid.subtract(watch);
-        p.teleport(world, watch.x, watch.y, watch.z, (float) Math.toDegrees(Math.atan2(look.z, look.x)) - 90f, 30f);
+        // Across the room from the side she gets in, looking at the pillow.
+        Vec3d pillow = Visitors.lyingAt(g.herBed, BED_TOP);
+        Vec3d watch = edge.front();
+        double best = Double.MAX_VALUE;
+        for (BlockPos at : g.house.floor()) {
+            Vec3d spot = Vec3d.ofBottomCenter(at);
+            double far = spot.distanceTo(pillow);
+            if (far < 1.8 || far > 4.5 || Math.abs(spot.y - pillow.y) > 1.2 || !world.getBlockState(at).isAir() || !world.getBlockState(at.up()).isAir()) continue;
+            Vec3d eye = spot.add(0, 1.62, 0);
+            if (world.raycast(new net.minecraft.world.RaycastContext(eye, pillow.add(0, 0.3, 0), net.minecraft.world.RaycastContext.ShapeType.VISUAL, net.minecraft.world.RaycastContext.FluidHandling.NONE, p)).getType() != net.minecraft.util.hit.HitResult.Type.MISS) continue;
+            // Side on to the bed is best, a little towards the foot.
+            Vec3d along = Vec3d.ofCenter(g.herBed.foot()).subtract(Vec3d.ofCenter(g.herBed.head())).normalize();
+            double side = Math.abs(spot.subtract(pillow).normalize().dotProduct(along));
+            double score = Math.abs(far - 2.6) + 2 * side;
+            if (score < best) {
+                best = score;
+                watch = spot;
+            }
+        }
+        Vec3d look = pillow.subtract(watch.add(0, 1.62, 0));
+        float yaw = (float) Math.toDegrees(Math.atan2(look.z, look.x)) - 90f, pitch = (float) -Math.toDegrees(Math.atan2(look.y, look.horizontalLength()));
+        p.teleport(world, watch.x, watch.y, watch.z, yaw, pitch);
+        Kokuhaku.LOG.info("Overnight test: you watch from {}, she starts at {}, edge {}", watch, e.getPos(), edge.hips());
         RunManager.later(40, () -> toBed(g));
     }
 
@@ -213,7 +229,7 @@ final class Overnight {
                     Visitors.lookAt(e, p);
                     return;
                 }
-                Visitors.walk(e, List.of(g.hers.front()), Visitors.INDOORS, () -> sitDown(g));
+                Visitors.walkIndoors(e, g.house, g.hers.front(), Visitors.INDOORS, () -> sitDown(g));
             });
         });
     }
@@ -241,7 +257,7 @@ final class Overnight {
     /** Sits you down in your place beside her: the camera eases you down into it. */
     private static void sitYou(Guest g) {
         if (g.yours == null || g.player.hasVehicle()) return;
-        Seats.sitAt(g.player, g.yours.block(), g.yours.hips().add(0, YOUR_HIPS_UP, 0), g.yours.yaw());
+        Seats.sitAt(g.player, g.yours.block(), g.yours.hips(), g.yours.yaw());
     }
 
     // ------------------------------------------------------------------ tick
@@ -272,7 +288,7 @@ final class Overnight {
         laid.removeIf(l -> {
             ServerPlayerEntity p = l.player();
             Vec3d at = Vec3d.ofBottomCenter(l.head());
-            if (!p.isRemoved() && !WalkScene.active(p) && p.getPos().squaredDistanceTo(at) < 20 * 20 && Visitors.seenBy(p, at.add(0, -1.2, 0))) return false;
+            if (!p.isRemoved() && !WalkScene.active(p) && p.getPos().squaredDistanceTo(at) < 20 * 20 && canSee(p, l)) return false;
             putAway(l);
             return true;
         });
@@ -361,7 +377,7 @@ final class Overnight {
 
     private static void talk(Guest g, RunState s) {
         g.phase = Phase.TALKING;
-        Kokuhaku.LOG.info("Overnight: {} and {} sit and talk", g.who.firstName(), g.player.getGameProfile().getName());
+        Kokuhaku.LOG.info("Overnight: {} and {} sit and talk: she is at {} on {}, you at {} riding {}", g.who.firstName(), g.player.getGameProfile().getName(), g.e.getPos(), g.hers, g.player.getPos(), g.player.hasVehicle());
         Student who = g.who;
         String asks = voice(who, "\"Thank you thank you thank you. Okay, real question, though. Do you just let anyone in?\"",
                 "\"Th-thank you. ...Do you let everyone in? Or, um. Just...\" She doesn't finish.",
@@ -578,13 +594,13 @@ final class Overnight {
         RunManager.setBusy(g.player, false);
         Visitors.lookAt(e, (Vec3d) null);
         Vec3d hall = Visitors.hall(world, g.door), step = Visitors.step(world, g.door, 1.4);
-        Visitors.walk(e, List.of(hall, step), Visitors.INDOORS, () -> {
+        Visitors.walkIndoors(e, g.house, hall, Visitors.INDOORS, () -> Visitors.walk(e, List.of(step), Visitors.INDOORS, () -> {
             guests.remove(g.player.getUuid());
             Visitors.shutDoor(world, g.door);
             List<Vec3d> off = Visitors.offDownTheStreet(e, WALKS_OFF);
             if (off.isEmpty()) Visitors.release(e);
             else Visitors.walk(e, off, Visitors.AWAY, () -> Visitors.release(e));
-        });
+        }));
         if (quietly) RunManager.announce(g.player, "", g.who.firstName() + " lets herself out.", 0);
     }
 
@@ -660,6 +676,16 @@ final class Overnight {
         world.setBlockState(g.futon.head(), futon.with(FutonBlock.PART, BedPart.HEAD), 3);
     }
 
+    /** Whether you'd see it go: a clear line from your eyes to the top of it, or to the end of it. */
+    private static boolean canSee(ServerPlayerEntity p, Laid l) {
+        for (BlockPos part : new BlockPos[]{l.head(), l.foot()}) {
+            Vec3d top = Vec3d.ofBottomCenter(part).add(0, FUTON_TOP + 0.05, 0);
+            var hit = p.getWorld().raycast(new net.minecraft.world.RaycastContext(p.getEyePos(), top, net.minecraft.world.RaycastContext.ShapeType.VISUAL, net.minecraft.world.RaycastContext.FluidHandling.NONE, p));
+            if (hit.getType() == net.minecraft.util.hit.HitResult.Type.MISS || hit.getBlockPos().equals(l.head()) || hit.getBlockPos().equals(l.foot())) return true;
+        }
+        return false;
+    }
+
     private static void putAway(Laid l) {
         ServerWorld world = l.player().getServerWorld();
         for (BlockPos pos : new BlockPos[]{l.head(), l.foot()}) if (world.getBlockState(pos).isOf(ModBlocks.FUTON)) world.setBlockState(pos, Blocks.AIR.getDefaultState(), 3);
@@ -673,7 +699,7 @@ final class Overnight {
         Visitors.Seat edge = edgeOf(world, g, g.herBed);
         Visitors.lookAt(e, (Vec3d) null);
         RunManager.setBusy(g.player, false);
-        Visitors.walk(e, List.of(edge.front()), Visitors.INDOORS, () -> {
+        Visitors.walkIndoors(e, g.house, edge.front(), Visitors.INDOORS, () -> {
             if (guests.get(g.player.getUuid()) != g) return;
             Visitors.sit(e, edge);
             RunManager.later(ON_THE_EDGE, () -> {
@@ -684,6 +710,7 @@ final class Overnight {
                 Visitors.slide(e, Visitors.lyingAt(g.herBed, BED_TOP), yaw, LIES_DOWN);
                 g.phase = Phase.IN_BED;
                 g.waited = 0;
+                Kokuhaku.LOG.info("Overnight: {} lies down at {}, facing {}", g.who.firstName(), Visitors.lyingAt(g.herBed, BED_TOP), yaw);
                 RunManager.announce(g.player, "", switch (g.bedding) {
                     case SECOND_BED -> "She's in bed. Yours is the other one.";
                     case FUTON -> "She's in your bed. The futon's yours.";
@@ -799,10 +826,10 @@ final class Overnight {
             if (!Visitors.holds(e)) return;
             Visitors.lookAt(e, (Vec3d) null);
             Vec3d hall = Visitors.hall(world, g.door), step = Visitors.step(world, g.door, 1.15);
-            Visitors.walk(e, List.of(hall, step), Visitors.INDOORS, () -> {
+            Visitors.walkIndoors(e, g.house, hall, Visitors.INDOORS, () -> Visitors.walk(e, List.of(step), Visitors.INDOORS, () -> {
                 Visitors.shutDoor(world, g.door);
                 outside.run();
-            });
+            }));
         });
     }
 

@@ -1886,8 +1886,8 @@ public final class RunManager {
         Radio.bedtime(player, s);
         asleep.add(player.getUuid());
         List<ServerPlayerEntity> all = living(player.server);
-        // Anyone who got up again and went out isn't asleep any more.
-        asleep.removeIf(id -> all.stream().noneMatch(q -> q.getUuid().equals(id) && isHome(q, s)));
+        // Anyone who got up again and went out isn't asleep any more. The sofa, with a guest in your bed, is still home.
+        asleep.removeIf(id -> all.stream().noneMatch(q -> q.getUuid().equals(id) && (isHome(q, s) || Overnight.active(q))));
         if (all.stream().allMatch(p -> asleep.contains(p.getUuid()))) {
             goToSleep(player.server, s);
             return;
@@ -1911,7 +1911,8 @@ public final class RunManager {
         for (ServerPlayerEntity p : living(server)) sendCutscene(p, 0, homeOf(s, p), SLEEP_TICKS + SCENE_OVERLAP, "");
         later(SLEEP_TICKS, () -> {
             List<ServerPlayerEntity> all = living(server);
-            if (all.isEmpty() || !Nightmares.play(all.get(0), s, homeOf(s, all.get(0)), () -> nightFalls(server, s))) nightFalls(server, s);
+            // No bad dreams with somebody asleep across the room: you sleep, for once.
+            if (all.isEmpty() || Overnight.active(all.get(0)) || !Nightmares.play(all.get(0), s, homeOf(s, all.get(0)), () -> nightFalls(server, s))) nightFalls(server, s);
         });
     }
 
@@ -3780,26 +3781,60 @@ public final class RunManager {
             p.stopRiding();
             List<Vec3d> way = WalkRoute.fit(p.getServerWorld(), List.of(p.getPos(), Visitors.hall(p.getServerWorld(), door), Visitors.step(p.getServerWorld(), door, 2.6)), p);
             Kokuhaku.LOG.info("Walk-out test: {} blocks to the step", (int) new PathWalker(way).length());
-            devStroll(p, new PathWalker(way), 0);
+            // "Coming!", first: nobody walks downstairs with the answer still open.
+            if (Talk.waiting(p)) Talk.choose(p, 0);
+            devStroll(p, new PathWalker(way), 0, Vec3d.ofBottomCenter(door));
         };
-        devAfterMorning(p, s, day, after, go);
+        devAfterMorning(p, s, day, after, go, 0);
     }
 
-    private static void devAfterMorning(ServerPlayerEntity p, RunState s, int day, int after, Runnable go) {
-        if (s.day == day && "1".equals(System.getenv("KOKUHAKU_THEN_SLEEP"))) {
-            later(20, () -> devAfterMorning(p, s, day, after, go));
+    /** Waits for the morning, if there's a night first, reads whatever's under the door, and waits for whoever's calling. */
+    private static void devAfterMorning(ServerPlayerEntity p, RunState s, int day, int after, Runnable go, int waited) {
+        boolean night = "1".equals(System.getenv("KOKUHAKU_THEN_SLEEP"));
+        if (s.day == day && night || transitioning) {
+            later(20, () -> devAfterMorning(p, s, day, after, go, waited));
             return;
         }
+        if (!MorningCall.active(p) && waited < 20 * 60) {
+            if (Talk.waiting(p)) Talk.choose(p, 0);
+            later(20, () -> devAfterMorning(p, s, day, after, go, waited + 20));
+            return;
+        }
+        Kokuhaku.LOG.info("Walk-out test: someone's calling: {}", MorningCall.active(p));
         later(after, go);
     }
 
+    /** Developer testing only: KOKUHAKU_WATCH_DOOR=blocks puts you out in front of your door that far off, to watch whoever's on the step. */
+    private static void devWatchDoor(ServerPlayerEntity p, RunState s, int after) {
+        String far = System.getenv("KOKUHAKU_WATCH_DOOR");
+        if (far == null) return;
+        later(after, () -> {
+            BlockPos door = frontDoor(p.getServerWorld(), homeOf(s, p));
+            if (door == null) return;
+            Vec3d at = Visitors.step(p.getServerWorld(), door, 1.15 + Double.parseDouble(far.trim()));
+            Vec3d to = Vec3d.ofBottomCenter(door).subtract(at);
+            p.teleport(p.getServerWorld(), at.x, at.y, at.z, (float) Math.toDegrees(Math.atan2(to.z, to.x)) - 90f, 12f);
+            Kokuhaku.LOG.info("Door test: watching the step from {}", at);
+        });
+    }
+
     /** A walking pace, a step a tick, turning the way you're going. */
-    private static void devStroll(ServerPlayerEntity p, PathWalker way, double along) {
+    private static void devStroll(ServerPlayerEntity p, PathWalker way, double along, Vec3d door) {
         double length = Math.max(0.01, way.length());
         double next = Math.min(length, along + 0.2);
         Vec3d at = way.at(next / length), heading = way.heading(next / length);
         p.networkHandler.requestTeleport(at.x, at.y, at.z, (float) Math.toDegrees(Math.atan2(heading.z, heading.x)) - 90f, 5f);
-        if (next < length) later(1, () -> devStroll(p, way, next));
+        if (next < length) later(1, () -> devStroll(p, way, next, door));
+        else devTurn(p, door, 0);
+    }
+
+    /** Round, slowly, to look back at the door you came out of. */
+    private static void devTurn(ServerPlayerEntity p, Vec3d door, int step) {
+        Vec3d to = door.subtract(p.getPos());
+        float want = (float) Math.toDegrees(Math.atan2(to.z, to.x)) - 90f;
+        float yaw = p.getYaw() + MathHelper.clamp(MathHelper.wrapDegrees(want - p.getYaw()), -9f, 9f);
+        p.networkHandler.requestTeleport(p.getX(), p.getY(), p.getZ(), yaw, 8f);
+        if (step < 30) later(1, () -> devTurn(p, door, step + 1));
     }
 
     private static void devSleep(ServerPlayerEntity p, RunState s, int waited) {
@@ -3807,6 +3842,8 @@ public final class RunManager {
             Kokuhaku.LOG.info("Knock test: she's in bed; to bed, {}", Overnight.yourBed(p));
             later(100, () -> {
                 p.stopRiding();
+                Overnight.Sleeper bed = Overnight.yourBed(p);
+                if (bed != null) p.teleport(p.getServerWorld(), bed.stand().x, bed.stand().y, bed.stand().z, p.getYaw(), 0f);
                 intoBed(p, s);
             });
         } else if (waited < 20 * 90) {
@@ -4768,6 +4805,7 @@ public final class RunManager {
                 later(20, () -> p.teleport(p.getServerWorld(), inside.getX() + 0.5, inside.getY(), inside.getZ() + 0.5, p.getYaw(), 0f));
                 later(60, () -> callDownstairs(p, s));
                 devWalkOut(p, s);
+                devWatchDoor(p, s, 90);
             }
             case "guest" -> {
                 // She's staying over, and goes to bed while you watch. KOKUHAKU_BEDDING=sofa puts you on the sofa; KOKUHAKU_THEN_SLEEP=1 sleeps.
@@ -4793,6 +4831,8 @@ public final class RunManager {
                 BlockPos inside = town.graph.pos(homeOf(s, p).inside());
                 later(20, () -> p.teleport(p.getServerWorld(), inside.getX() + 0.5, inside.getY(), inside.getZ() + 0.5, p.getYaw(), 0f));
                 later(80, () -> Knock.devKnock(p, s));
+                devWatchDoor(p, s, 84);
+                devWalkOut(p, s);
                 String picks = System.getenv("KOKUHAKU_KNOCK_PICKS");
                 if (picks != null) devPicks(p, s, picks.split(","), 0, 0);
             }
