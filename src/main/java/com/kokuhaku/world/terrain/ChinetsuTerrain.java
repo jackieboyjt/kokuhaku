@@ -7,6 +7,7 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.PillarBlock;
 import net.minecraft.block.SnowBlock;
+import net.minecraft.block.StairsBlock;
 import net.minecraft.block.VineBlock;
 import net.minecraft.block.enums.BambooLeaves;
 import net.minecraft.registry.Registry;
@@ -40,6 +41,8 @@ import net.minecraft.world.gen.noise.NoiseConfig;
 
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.stream.Stream;
@@ -73,8 +76,7 @@ public final class ChinetsuTerrain extends ChunkGenerator {
             SAND = Blocks.SAND.getDefaultState(), SANDSTONE = Blocks.SANDSTONE.getDefaultState(), GRAVEL = Blocks.GRAVEL.getDefaultState(),
             CLAY = Blocks.CLAY.getDefaultState(), SNOW_BLOCK = Blocks.SNOW_BLOCK.getDefaultState(), MUD = Blocks.MUD.getDefaultState(),
             COARSE = Blocks.COARSE_DIRT.getDefaultState(), PODZOL = Blocks.PODZOL.getDefaultState(), MOSS = Blocks.MOSS_BLOCK.getDefaultState(),
-            PATH = Blocks.DIRT_PATH.getDefaultState(), RICE = Blocks.SEAGRASS.getDefaultState(),
-            COBBLE = Blocks.COBBLESTONE.getDefaultState(), MOSSY_COBBLE = Blocks.MOSSY_COBBLESTONE.getDefaultState();
+            PATH = Blocks.DIRT_PATH.getDefaultState(), RICE = Blocks.SEAGRASS.getDefaultState();
     /** Bands of rock, bottom to top, repeating: what a cliff face shows. */
     private static final BlockState[] STRATA = {STONE, STONE, Blocks.ANDESITE.getDefaultState(), STONE, Blocks.TUFF.getDefaultState(),
             STONE, Blocks.ANDESITE.getDefaultState(), STONE, STONE, Blocks.CALCITE.getDefaultState(), STONE, Blocks.TUFF.getDefaultState()};
@@ -154,7 +156,7 @@ public final class ChinetsuTerrain extends ChunkGenerator {
         if (field != null) {
             if (field.bank()) {
                 // The banks are built up on dry stone, which shows where a field steps down to the next.
-                for (int y = top - 6; y < top - 1; y++) set(chunk, lx, y, lz, Math.floorMod(x * 7 + y * 3 + z * 13, 5) < 2 ? MOSSY_COBBLE : COBBLE);
+                for (int y = top - 6; y < top - 1; y++) set(chunk, lx, y, lz, wallStone(x, y, z, y - (top - 6)));
                 set(chunk, lx, top - 1, lz, DIRT);
                 set(chunk, lx, top, lz, field.path() ? PATH : GRASS);
                 return;
@@ -172,6 +174,8 @@ public final class ChinetsuTerrain extends ChunkGenerator {
                 return;
             }
             for (int y = top - 4; y <= top; y++) set(chunk, lx, y, lz, y >= top - 2 ? SAND : SANDSTONE);
+            // Where a path comes down to the sea, boards laid over the sand, down to the water.
+            if (land.trail(x, z) < 8 && onShore(x, z)) set(chunk, lx, top + 1, lz, BOARDS);
             return;
         }
         if (top >= snow) {
@@ -180,7 +184,7 @@ public final class ChinetsuTerrain extends ChunkGenerator {
             return;
         }
         double trail = land.trail(x, z);
-        if (trail < 1.9 && slope <= 2) {
+        if (trail < 1.9 && slope <= 2 && !pastShore(x, z)) {
             // A path out of town: worn bare down the middle, and to loose earth and gravel along its sides.
             int wear = Math.floorMod(x * 29 + z * 47, 10);
             BlockState worn = trail < 1.0 || wear < 3 ? PATH : wear < 6 ? COARSE : wear < 7 ? GRAVEL : GRASS;
@@ -192,6 +196,12 @@ public final class ChinetsuTerrain extends ChunkGenerator {
         if (slope >= 2 && top < 110 && land.townBank(x, z)) {
             // The bank down from the town. Where it steps, the step is a wall of fitted stones, the way a hillside's
             // terraced here, gone green in the joints; at its foot, and on the slopes between, it's grass.
+            if (drop > WALL_HIGHEST) {
+                // Too high for anyone to have walled: the rock, where the map's own cliff carries on out into the country.
+                for (int y = top - drop + 1; y < top; y++) set(chunk, lx, y, lz, crag(x, y, z));
+                set(chunk, lx, top, lz, patch > 0.1 ? MOSS : GRASS);
+                return;
+            }
             if (drop >= 2) {
                 for (int y = top - drop + 1; y < top; y++) set(chunk, lx, y, lz, wallStone(x, y, z, y - (top - drop)));
                 set(chunk, lx, top, lz, Math.floorMod(x * 13 + z * 7 + top, 10) < 2 ? MOSS : GRASS);
@@ -219,9 +229,35 @@ public final class ChinetsuTerrain extends ChunkGenerator {
         set(chunk, lx, top, lz, surface);
     }
 
-    /** The stones of a dry-stone wall: mostly rough and mossy, pale enough to show in the shade of the bank. */
-    private static final BlockState[] WALL = {COBBLE, MOSSY_COBBLE, Blocks.ANDESITE.getDefaultState(), COBBLE, MOSSY_COBBLE, Blocks.STONE_BRICKS.getDefaultState(),
-            MOSSY_COBBLE, COBBLE, Blocks.MOSSY_STONE_BRICKS.getDefaultState(), Blocks.ANDESITE.getDefaultState(), STONE, Blocks.POLISHED_ANDESITE.getDefaultState()};
+    /** The highest a terrace wall is built; a higher drop is left as rock. */
+    private static final int WALL_HIGHEST = 8;
+
+    private static final BlockState TUFF = Blocks.TUFF.getDefaultState(), DEEP_COBBLE = Blocks.COBBLED_DEEPSLATE.getDefaultState(),
+            CALCITE = Blocks.CALCITE.getDefaultState(), DRIPSTONE = Blocks.DRIPSTONE_BLOCK.getDefaultState();
+
+    /**
+     * The stones of a dry-stone wall: rough grey stones, some darker, the odd pale or warm one, pale enough to show in
+     * the shade of the bank. None of them the map's own stone or cobble: its texture pack makes those into the dark
+     * panels its buildings are clad in, which in a wall in a hillside look like a basement showing.
+     */
+    private static final BlockState[] WALL = {TUFF, DEEP_COBBLE, TUFF, Blocks.STONE_BRICKS.getDefaultState(), TUFF, CALCITE, TUFF, DEEP_COBBLE,
+            DRIPSTONE, TUFF, Blocks.STONE_BRICKS.getDefaultState(), TUFF};
+
+    /** Bands of rock in a cliff by the town, of the same stones, so the map's cliffs and the country's are one rock. */
+    private static final BlockState[] CRAG = {TUFF, TUFF, DRIPSTONE, TUFF, DEEP_COBBLE, TUFF, TUFF, CALCITE, TUFF, DRIPSTONE, TUFF, DEEP_COBBLE};
+
+    /** The rock of a cliff by the town: in bands a block or two deep that wander a little, mossy here and there. */
+    public static BlockState crag(int x, int y, int z) {
+        int wander = Math.floorMod(Math.floorDiv(x, 6) * 0x2c1b3c6d ^ Math.floorDiv(z, 6) * 0x297a2d39, 3);
+        int h = x * 0x27d4eb2d ^ y * 0x165667b1 ^ z * 0x5bd1e995;
+        h ^= h >>> 15;
+        h *= 0x85ebca6b;
+        h ^= h >>> 13;
+        int roll = Math.floorMod(h, 100);
+        if (roll < 9) return MOSS;
+        if (roll < 15) return DEEP_COBBLE;
+        return CRAG[Math.floorMod(Math.floorDiv(y + wander, 2) * 5, CRAG.length)];
+    }
 
     /**
      * One stone of a dry-stone wall: stones two wide, each course set over the joints of the one below, the colour
@@ -234,7 +270,7 @@ public final class ChinetsuTerrain extends ChunkGenerator {
         h *= 0x85ebca6b;
         h ^= h >>> 13;
         BlockState s = WALL[Math.floorMod(h, WALL.length)];
-        if (up <= 1 && Math.floorMod(h >>> 8, 3) == 0) s = MOSSY_COBBLE;
+        if (up <= 1 && Math.floorMod(h >>> 8, 3) == 0) s = MOSS;
         return s;
     }
 
@@ -277,6 +313,7 @@ public final class ChinetsuTerrain extends ChunkGenerator {
         if (random.nextInt(4) == 0) fallenLog(world, random, pos, d);
         if (d < 100) bank(world, random, pos);
         trailhead(world, pos);
+        shoreEnd(world, pos);
 
         // Grass and ferns and the odd flower underfoot.
         for (int n = 0; n < 48; n++) {
@@ -439,6 +476,125 @@ public final class ChinetsuTerrain extends ChunkGenerator {
                 world.setBlockState(foot.up(), Blocks.STONE_BRICK_WALL.getDefaultState(), 2);
                 world.setBlockState(foot.up(2), Blocks.LANTERN.getDefaultState(), 2);
             }
+        }
+    }
+
+    private static final BlockState BOARDS = Blocks.SPRUCE_SLAB.getDefaultState();
+
+    /**
+     * Where a path out of town comes to the sea: how far along it the beach starts, and how far the water; the way
+     * down to the water from there, straight; and where the boards over the sand start. Paths that never reach the sea
+     * have none of it.
+     */
+    private record Shore(double sand, double water, Direction seaward, int x, int z) {
+        static final Shore NONE = new Shore(Double.MAX_VALUE, Double.MAX_VALUE, Direction.SOUTH, 0, 0);
+    }
+
+    private final Map<TownMask.Trail, Shore> shores = new ConcurrentHashMap<>();
+
+    private Shore shore(TownMask.Trail t) {
+        Shore known = shores.get(t);
+        if (known != null) return known;
+        TownMask mask = TownMask.current();
+        double sand = Double.MAX_VALUE, water = Double.MAX_VALUE;
+        for (double along = 0; along <= 130; along += 1) {
+            double[] p = t.at(along);
+            int x = (int) Math.floor(p[0]), z = (int) Math.floor(p[1]);
+            if (mask.kept(x >> 4, z >> 4)) continue;
+            int top = land.top(x, z);
+            if (sand == Double.MAX_VALUE && top <= SEA + 2 && land.seaward(x, z) > -0.22) sand = along;
+            if (top < SEA) {
+                water = along;
+                break;
+            }
+        }
+        Shore out = Shore.NONE;
+        if (water != Double.MAX_VALUE) {
+            sand = Math.min(sand, water);
+            double[] a = t.at(Math.max(0, sand - 4)), b = t.at(water);
+            double[] start = t.at(Math.max(0, sand - 1));
+            out = new Shore(sand, water, Direction.getFacing(b[0] - a[0], 0, b[1] - a[1]), (int) Math.floor(start[0]), (int) Math.floor(start[1]));
+        }
+        if (shores.size() > 64) shores.clear();
+        shores.put(t, out);
+        return out;
+    }
+
+    /** The path out of town nearest a spot. */
+    private TownMask.Trail nearestTrail(int x, int z) {
+        TownMask.Trail best = null;
+        double near = Double.MAX_VALUE;
+        for (TownMask.Trail t : TownMask.current().trails()) {
+            double d = t.distance(x + 0.5, z + 0.5);
+            if (d < near) {
+                near = d;
+                best = t;
+            }
+        }
+        return best;
+    }
+
+    /** Whether the nearest path's already come down to the sea and ended by here. */
+    private boolean pastShore(int x, int z) {
+        TownMask.Trail t = nearestTrail(x, z);
+        return t != null && t.along(x + 0.5, z + 0.5) > shore(t).sand() + 0.5;
+    }
+
+    /** Whether here's on the boards the nearest path goes down the beach on: three wide, straight down to the water. */
+    private boolean onShore(int x, int z) {
+        TownMask.Trail t = nearestTrail(x, z);
+        if (t == null) return false;
+        Shore s = shore(t);
+        if (s == Shore.NONE) return false;
+        Direction d = s.seaward();
+        int dx = x - s.x(), dz = z - s.z();
+        int along = dx * d.getOffsetX() + dz * d.getOffsetZ(), across = Math.abs(dx * d.getOffsetZ() - dz * d.getOffsetX());
+        return along >= 0 && along <= s.water() - s.sand() + 6 && across <= 1;
+    }
+
+    /**
+     * Where a path comes down to the sea: a bench beside it at the top of the beach, to sit and look out from, and a
+     * stone lantern across from it to find the way back up by.
+     */
+    private void shoreEnd(StructureWorldAccess world, ChunkPos pos) {
+        for (TownMask.Trail t : TownMask.current().trails()) {
+            Shore s = shore(t);
+            if (s == Shore.NONE || s.sand() < 12) continue;
+            double[] p = t.at(s.sand() - 3), a = t.at(s.sand() - 5), b = t.at(s.sand() - 1);
+            double hx = b[0] - a[0], hz = b[1] - a[1], len = Math.hypot(hx, hz);
+            if (len < 0.5) continue;
+            hx /= len;
+            hz /= len;
+            Direction seaward = s.seaward();
+            int side = Math.floorMod((int) Math.floor(t.phase() * 100), 2) == 0 ? 1 : -1;
+            // The lantern.
+            int lx = (int) Math.floor(p[0] + hz * side * 2.6), lz = (int) Math.floor(p[1] - hx * side * 2.6);
+            if (lx >> 4 == pos.x && lz >> 4 == pos.z) {
+                int y = world.getTopY(Heightmap.Type.WORLD_SURFACE_WG, lx, lz);
+                BlockPos foot = new BlockPos(lx, y, lz);
+                if (y > SEA + 1 && (soil(world, lx, y - 1, lz) || world.getBlockState(foot.down()).isOf(Blocks.SAND))) {
+                    world.setBlockState(foot, Blocks.MOSSY_STONE_BRICK_WALL.getDefaultState(), 2);
+                    world.setBlockState(foot.up(), Blocks.STONE_BRICK_WALL.getDefaultState(), 2);
+                    world.setBlockState(foot.up(2), Blocks.LANTERN.getDefaultState(), 2);
+                }
+            }
+            // The bench, two seats long, out from the path's side, facing the sea.
+            int bx = (int) Math.floor(p[0] - hz * side * 2.6), bz = (int) Math.floor(p[1] + hx * side * 2.6);
+            if (bx >> 4 != pos.x || bz >> 4 != pos.z) continue;
+            Direction out = Direction.getFacing(-hz * side, 0, hx * side);
+            if (out.getAxis() == seaward.getAxis()) out = seaward.rotateYClockwise();
+            int y = world.getTopY(Heightmap.Type.WORLD_SURFACE_WG, bx, bz);
+            BlockPos first = new BlockPos(bx, y, bz), second = first.offset(out);
+            if (y <= SEA + 1 || world.getTopY(Heightmap.Type.WORLD_SURFACE_WG, second.getX(), second.getZ()) != y) continue;
+            boolean ground = true;
+            for (BlockPos seat : new BlockPos[]{first, second}) {
+                BlockState under = world.getBlockState(seat.down());
+                ground &= (soil(world, seat.getX(), y - 1, seat.getZ()) || under.isOf(Blocks.SAND)) && world.getBlockState(seat).isAir();
+            }
+            if (!ground) continue;
+            BlockState seat = Blocks.SPRUCE_STAIRS.getDefaultState().with(StairsBlock.FACING, seaward.getOpposite());
+            world.setBlockState(first, seat, 2);
+            world.setBlockState(second, seat, 2);
         }
     }
 

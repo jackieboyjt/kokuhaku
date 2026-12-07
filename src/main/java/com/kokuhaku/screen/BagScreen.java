@@ -152,11 +152,39 @@ public class BagScreen extends Screen {
     private int named() {
         String t = (name == null ? typed : name.getText()).strip().toLowerCase(Locale.ROOT);
         if (t.isEmpty()) return -1;
+        t = t.replaceAll("\\s+", " ");
+        // Exact first, whole or surname next, then a slip of the keyboard: whoever's closest, if only one is.
+        int best = -1, bestCost = Integer.MAX_VALUE;
+        boolean tie = false;
         for (int i = 0; i < girls.size(); i++) {
             String full = girls.getCompound(i).getString("Name").toLowerCase(Locale.ROOT);
-            if (full.equals(t) || full.split(" ")[0].equals(t)) return i;
+            String[] parts = full.split(" ");
+            if (full.equals(t) || parts[0].equals(t)) return i;
+            int cost = parts.length > 1 && parts[parts.length - 1].equals(t) ? 0 : Integer.MAX_VALUE;
+            for (String c : new String[]{full, parts[0], parts[parts.length - 1]}) {
+                int d = distance(c, t);
+                if (d <= (c.length() > 5 ? 2 : 1)) cost = Math.min(cost, d);
+            }
+            if (cost < bestCost) { best = i; bestCost = cost; tie = false; }
+            else if (cost == bestCost && cost != Integer.MAX_VALUE) tie = true;
         }
-        return -1;
+        return tie ? -1 : best;
+    }
+
+    /** How many letters you'd change, add or drop to get from one to the other. */
+    private static int distance(String a, String b) {
+        int[] row = new int[b.length() + 1];
+        for (int j = 0; j <= b.length(); j++) row[j] = j;
+        for (int i = 1; i <= a.length(); i++) {
+            int prev = row[0];
+            row[0] = i;
+            for (int j = 1; j <= b.length(); j++) {
+                int keep = row[j];
+                row[j] = Math.min(Math.min(row[j] + 1, row[j - 1] + 1), prev + (a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1));
+                prev = keep;
+            }
+        }
+        return row[b.length()];
     }
 
     /** Developer testing only: types a name in, as a player would, and narrows to her. */
