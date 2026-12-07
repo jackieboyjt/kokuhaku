@@ -43,13 +43,21 @@ final class GraphCheck {
         int links = 0, retired = 0;
         java.util.Map<String, Integer> reasons = new java.util.HashMap<>();
         boolean[] off = new boolean[graph.size()];
+        // A handful hang in mid-air. If it's a lot, the town isn't all there to look at yet: leave them be.
+        boolean[] hanging = new boolean[graph.size()];
+        int hung = 0;
+        for (int n = 0; n < graph.size(); n++) if (hanging[n] = floating(world, graph.pos(n), who)) hung++;
+        if (hung > graph.size() / MOST_HANGING) {
+            Kokuhaku.LOG.warn("Graph check: {} of {} waypoints have nothing under them, so none are retired for it", hung, graph.size());
+            java.util.Arrays.fill(hanging, false);
+        }
         // Nobody walks along the top of a hedge, a railing or a window.
         for (int n = 0; n < graph.size(); n++) {
             var under = world.getBlockState(graph.pos(n).down()).getBlock();
             boolean onTop = under instanceof net.minecraft.block.LeavesBlock || under instanceof net.minecraft.block.PaneBlock || under instanceof net.minecraft.block.FenceBlock
                     || com.kokuhaku.world.town.Furniture.at(world, graph.pos(n).down());
             // Nor in mid-air over a bed or a rug, a floor up from where the floor really is.
-            boolean floating = !onTop && floating(world, graph.pos(n), who);
+            boolean floating = !onTop && hanging[n];
             if (!onTop && !floating) continue;
             String why = floating ? "floating over " : "retired on ";
             if (DIAG && reasons.merge(why + net.minecraft.registry.Registries.BLOCK.getId(under).getPath(), 1, Integer::sum) % 40 == 1) dump(world, graph.pos(n), graph.pos(n));
@@ -125,6 +133,7 @@ final class GraphCheck {
 
     /** How far off the ground a waypoint can be and still be where someone stands: a slab or a stair's half step either way. */
     private static final double BELOW = 0.7, ABOVE = 1.05;
+    private static final int MOST_HANGING = 4;
 
     /** Nothing to stand on near enough below it: the map's walking was worked out before a room was furnished. */
     private static boolean floating(ServerWorld world, BlockPos at, StudentEntity who) {
