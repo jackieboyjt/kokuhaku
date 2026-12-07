@@ -138,7 +138,7 @@ public final class Scenarios {
                         Talk.option("Keep your head down.", q -> {
                             s.known.add(g);
                             s.markDirty();
-                            RunManager.tell(q, "", Roster.get(g).firstName() + " catches you at the door and tells you about herself. Her profile's in your bag.");
+                            RunManager.tell(q, Roster.get(g).firstName() + " catches you at the door", "\"" + Dialogue.aboutMe(Roster.get(g), s.mystery()) + " ...There. Now you know something about me.\"");
                         }));
             }
             case POLICE -> {

@@ -28,20 +28,26 @@ final class People {
     private static final Map<Integer, Memory> memories = new HashMap<>();
 
     private static final Map<Personality, List<String>> FIRST_MEETING = Map.of(
-            Personality.CHEERFUL, List.of("Oh! I don't think we've ever really talked! I'm %s!", "Finally! You're the one who never says hi. I'm %s."),
-            Personality.SHY, List.of("Oh. Um. I'm %s. You probably didn't know that.", "...You know my name? No? It's %s. Sorry."),
-            Personality.COLD, List.of("We don't talk. Why are we talking? I'm %s, if you need that for something.", "%s. Now you know. What do you want?"),
-            Personality.GOSSIP, List.of("Well, well. I know all about you. I'm %s, in case nobody's warned you.", "%s. Remember it. Everyone does."),
-            Personality.POLITE, List.of("I don't believe we've been introduced. I'm %s. It's nice to meet you.", "Pleased to meet you. I'm %s."),
-            Personality.SPORTY, List.of("Hey, new face! Well, not new. I'm %s.", "I'm %s. You're the one who walks everywhere so slowly."));
+            Personality.CHEERFUL, List.of("Oh! I don't think we've ever really talked! I'm %s!", "Finally! You're the one who never says hi. I'm %s.",
+                    "Hi hi! I'm %s! Like the name? I picked it. Well, my mum did. But I'd have picked it."),
+            Personality.SHY, List.of("Oh. Um. I'm %s. You probably didn't know that.", "...You know my name? No? It's %s. Sorry.",
+                    "I-I'm %s. We've been in the same corridor all term. That's okay. Nobody notices."),
+            Personality.COLD, List.of("We don't talk. Why are we talking? I'm %s, if you need that for something.", "%s. Now you know. What do you want?",
+                    "%s. I sit by the window. Don't take it."),
+            Personality.GOSSIP, List.of("Well, well. I know all about you. I'm %s, in case nobody's warned you.", "%s. Remember it. Everyone does.",
+                    "Oh, you're finally talking to me. I'm %s. I already know your shoe size, so we're even."),
+            Personality.POLITE, List.of("I don't believe we've been introduced. I'm %s. It's nice to meet you.", "Pleased to meet you. I'm %s.",
+                    "Ah, forgive me, we've never spoken properly. %s. I hope you're settling in."),
+            Personality.SPORTY, List.of("Hey, new face! Well, not new. I'm %s.", "I'm %s. You're the one who walks everywhere so slowly.",
+                    "Yo! %s. You've seen me at the track. Everyone's seen me at the track."));
 
     private static final Map<Personality, List<String>> PESTERED = Map.of(
-            Personality.CHEERFUL, List.of("You again! Twice! This is a record.", "Hi again! Did you forget something?"),
-            Personality.SHY, List.of("...Did I do something wrong?", "S-sorry, was there something else?"),
-            Personality.COLD, List.of("We just did this.", "Still here?"),
-            Personality.GOSSIP, List.of("Back already? People will talk. I'll make sure of it.", "Twice in one hour. Should I be flattered?"),
-            Personality.POLITE, List.of("Was there something else I could help with?", "Hello again. Did you need something more?"),
-            Personality.SPORTY, List.of("Hey again. Didn't we just...?", "You're keeping me from practice, you know."));
+            Personality.CHEERFUL, List.of("You again! Twice! This is a record.", "Hi again! Did you forget something?", "Back so soon? You must really like me. Or you're lost."),
+            Personality.SHY, List.of("...Did I do something wrong?", "S-sorry, was there something else?", "Oh. You're... still here. Um."),
+            Personality.COLD, List.of("We just did this.", "Still here?", "You were here five minutes ago. I remember. Unfortunately."),
+            Personality.GOSSIP, List.of("Back already? People will talk. I'll make sure of it.", "Twice in one hour. Should I be flattered?", "Again? Okay, now this is the gossip."),
+            Personality.POLITE, List.of("Was there something else I could help with?", "Hello again. Did you need something more?", "Oh, hello again. Did I forget to answer something?"),
+            Personality.SPORTY, List.of("Hey again. Didn't we just...?", "You're keeping me from practice, you know.", "Round two? Okay, but I'm stretching while we talk."));
 
     private static final Map<Personality, String> FED_UP = Map.of(
             Personality.CHEERFUL, "Okay, even I need a minute. Go on. Shoo.",
@@ -51,13 +57,44 @@ final class People {
             Personality.POLITE, "I'm sorry, I really must get on.",
             Personality.SPORTY, "Dude. Space.");
 
-    private static final List<String> ACCUSED = List.of("I know what you told them about me.", "You said it was me. In front of everyone.", "I don't know why you're talking to me. After what you said.");
-    private static final List<String> GRIEF = List.of("I keep saving %s a seat. I know. I know.", "%s was my friend. I don't really want to talk.", "I had a message from %s the night before. I still haven't read it.", "We were meant to go somewhere on Sunday. Me and %s.");
-    private static final List<String> ASKED_YESTERDAY = List.of("Did you ever find out what you were asking about?", "You were asking me things yesterday. It's been bothering me.", "I thought about what you said yesterday.");
-    private static final List<String> TALKED_YESTERDAY = List.of("You again! Good. Yesterday was nice.", "Hey. Sleep any better?", "Oh, hi. I was hoping I'd see you.");
-    private static final List<String> LONG_TIME = List.of("It's been ages. I thought you were avoiding me.", "Oh. I'd started to think you'd left.", "Where've you been? Nobody tells me anything.");
-    private static final List<String> IN_CLASS = List.of("Shh. Not now. After class.", "(whispering) They're looking right at us.", "(whispering) Can it wait? I'm trying to copy this down.", "(without looking up) What?");
-    private static final List<String> AT_LUNCH = List.of("(through a mouthful) Hang on.", "Want some? No? More for me.", "This is the only ten minutes I get all day.");
+    private static final List<String> ACCUSED = List.of("I know what you told them about me.", "You said it was me. In front of everyone.",
+            "I don't know why you're talking to me. After what you said.", "My mum asked why nobody walks home with me any more. I told her to ask you.",
+            "Don't. Whatever it is, don't.");
+    private static final List<String> GRIEF = List.of("I keep saving %s a seat. I know. I know.", "%s was my friend. I don't really want to talk.",
+            "I had a message from %s the night before. I still haven't read it.", "We were meant to go somewhere on Sunday. Me and %s.",
+            "%s still owes me a juice. That's stupid. Why is that what I keep thinking about?");
+    private static final List<String> ASKED_YESTERDAY = List.of("Did you ever find out what you were asking about?", "You were asking me things yesterday. It's been bothering me.",
+            "I thought about what you said yesterday.", "About yesterday. Why did you want to know all that?");
+    private static final Map<Personality, List<String>> TALKED_YESTERDAY = Map.of(
+            Personality.CHEERFUL, List.of("You again! Good. Yesterday was nice.", "Oh, hi! Two days running! That's basically friends."),
+            Personality.SHY, List.of("Oh, hi. I was hoping I'd see you.", "...Hi. Again. That's, um. Nice."),
+            Personality.COLD, List.of("Two days in a row. Don't make it a habit.", "You. Again."),
+            Personality.GOSSIP, List.of("Hey. Sleep any better?", "Back for more? I've got more."),
+            Personality.POLITE, List.of("Good to see you again. Did you get home alright yesterday?", "Hello again. I hope yesterday wasn't a bother."),
+            Personality.SPORTY, List.of("Hey! Same time tomorrow? We'll make it a routine.", "Yo. You look less tired than yesterday. Slightly."));
+    private static final List<String> LONG_TIME = List.of("It's been ages. I thought you were avoiding me.", "Oh. I'd started to think you'd left.",
+            "Where've you been? Nobody tells me anything.", "Oh! A ghost. No, wait, it's just you. Where've you been?");
+    private static final List<String> IN_CLASS = List.of("Shh. Not now. After class.", "(whispering) They're looking right at us.",
+            "(whispering) Can it wait? I'm trying to copy this down.", "(without looking up) What?", "(whispering) If I get detention, you're doing my cleaning duty.",
+            "(writing on the corner of her notebook) LATER.");
+    private static final List<String> AT_LUNCH = List.of("(through a mouthful) Hang on.", "Want some? No? More for me.", "This is the only ten minutes I get all day.",
+            "(holding up a tamagoyaki) Trade you for a sausage. Final offer.", "Shh, I'm eating. Eating is sacred.");
+    /** Someone you did a favour for, remembering it. */
+    private static final Map<Personality, String> OWE_YOU = Map.of(
+            Personality.CHEERFUL, "My hero! I still owe you a crepe, you know. A big one.",
+            Personality.SHY, "...I never thanked you properly. For finding it. Thank you.",
+            Personality.COLD, "I haven't forgotten you helped me. Don't make me say it twice.",
+            Personality.GOSSIP, "I told everyone you found it for me. You're welcome.",
+            Personality.POLITE, "I still owe you a kindness. Please do let me know when I can return it.",
+            Personality.SPORTY, "My saviour! Seriously, I'd have been running laps for a week.");
+    /** The one you're going out with. */
+    private static final Map<Personality, List<String>> SWEETHEART = Map.of(
+            Personality.CHEERFUL, List.of("There you are! I told everyone you were mine. Was that okay? Too late!", "Hi! I thought about you in maths. Instead of maths."),
+            Personality.SHY, List.of("...Hi. People keep looking at us. I don't mind. I think.", "I-I saved you a seat. If you want it."),
+            Personality.COLD, List.of("You're late. ...I wasn't waiting. I just happened to be here.", "Walk me to the gate. Don't hold my hand. ...Fine, hold it."),
+            Personality.GOSSIP, List.of("Everyone's talking about us. Finally, news I actually like.", "Guess who's the talk of the whole year. Us. Obviously."),
+            Personality.POLITE, List.of("Hello, you. My mother wants to meet you. Don't panic.", "I hope you're eating properly. I'll check."),
+            Personality.SPORTY, List.of("There's my favourite slowcoach. Race you to the gate?", "Hey! Come watch practice. You can hold my water."));
 
     private People() {
     }
@@ -166,13 +203,15 @@ final class People {
         String friend = lost(s, who);
         if (friend != null) return String.format(pick(GRIEF), friend);
         if (first) return String.format(pick(FIRST_MEETING.get(who.personality())), who.firstName());
+        if (s.dating == who.id() && RANDOM.nextFloat() < REMEMBERS) return pick(SWEETHEART.get(who.personality()));
+        if (s.favoured.contains(who.id()) && RANDOM.nextInt(4) == 0) return OWE_YOU.get(who.personality());
         if (sitting) return pick(IN_CLASS);
         if (s.minute >= Schedule.LUNCH && s.minute < Schedule.PERIOD_START[4] && RANDOM.nextFloat() < REMEMBERS) return pick(AT_LUNCH);
         if (since >= FORGOTTEN_AFTER && RANDOM.nextFloat() < REMEMBERS) return pick(LONG_TIME);
         if (since == 1 && RANDOM.nextFloat() < REMEMBERS) {
             boolean asked = m.askedAround;
             m.askedAround = false;
-            return pick(asked ? ASKED_YESTERDAY : TALKED_YESTERDAY);
+            return pick(asked ? ASKED_YESTERDAY : TALKED_YESTERDAY.get(who.personality()));
         }
         return usual;
     }

@@ -72,7 +72,16 @@ final class Favours {
 
     static void ask(ServerPlayerEntity p, RunState s, Student who, Town town) {
         String[] lost = LOST[RANDOM.nextInt(LOST.length)];
-        Talk.say(p, who.firstName(), "Actually, yes. I've lost my " + lost[0] + ". I think it was in " + lost[2] + ". Could you have a look? I'd owe you one.",
+        String thingLost = lost[0], where = lost[2];
+        String asking = switch (who.personality()) {
+            case CHEERFUL -> "Actually, yes! I've lost my " + thingLost + " and I've looked everywhere. Well, not " + where + ". Could you? I'll love you forever. As a friend.";
+            case SHY -> "U-um... I lost my " + thingLost + ". I think in " + where + ". I didn't want to ask anyone. ...Could you look? Only if it's no trouble.";
+            case COLD -> "...Fine. My " + thingLost + ". Somewhere in " + where + ". If you find it, I won't forget it. Don't make it a thing.";
+            case GOSSIP -> "You're a lifesaver. My " + thingLost + " walked off in " + where + ". If someone took it, I want a name.";
+            case POLITE -> "That's very kind. I'm afraid I've mislaid my " + thingLost + ", in " + where + ", I think. I'd be so grateful.";
+            case SPORTY -> "Yes! My " + thingLost + ". Lost it in " + where + ". Coach'll have me running laps if I don't find it. Help?";
+        };
+        Talk.say(p, who.firstName(), asking,
                 Talk.option("I'll find it.", q -> {
                     asker = who.id();
                     thing = lost[0];
@@ -109,7 +118,14 @@ final class Favours {
         s.known.add(who.id());
         Clue held = s.mystery().clues.stream().filter(c -> c.witness() == who.id() && !s.found.contains(c.id()) && !s.burned.contains(c.id())).findFirst().orElse(null);
         s.markDirty();
-        String line = "You found it! Thank you. Here, for your trouble: ¥" + PAYS + ".";
+        String line = switch (who.personality()) {
+            case CHEERFUL -> "You found it! You absolute star! Here, ¥" + PAYS + ". No, take it. Take it!";
+            case SHY -> "You... you actually found it. Thank you. Please, take this. ¥" + PAYS + ". I'd feel bad.";
+            case COLD -> "...Where was it? Never mind. Here. ¥" + PAYS + ". We're even.";
+            case GOSSIP -> "Oh, you found it! Was anyone near it? Anyone suspicious? Here, ¥" + PAYS + " for your trouble.";
+            case POLITE -> "Thank you so much. Please, accept this for your trouble: ¥" + PAYS + ".";
+            case SPORTY -> "Yes! You're a legend. Here, ¥" + PAYS + ". Buy yourself a sports drink.";
+        };
         if (held != null) {
             s.found.add(held.id());
             Whispers.foundClue();

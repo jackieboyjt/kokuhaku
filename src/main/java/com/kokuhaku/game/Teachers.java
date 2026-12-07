@@ -218,6 +218,6 @@ public final class Teachers {
         }
         Student girl = Roster.get(unknown.get(RANDOM.nextInt(unknown.size())));
         RunManager.learned(p, girl);
-        Talk.say(p, name, "You could ask " + girl.firstName() + " yourself. But alright: here's what's on her file.", Talk.leave("Thank you."));
+        Talk.say(p, name, "You could ask " + girl.firstName() + " yourself. But alright, from her file: " + Dialogue.facts(girl, s.mystery()) + " I didn't tell you that.", Talk.leave("Thank you."));
     }
 }

@@ -20,8 +20,8 @@ public final class DevShots {
     /** Opens each game screen in turn and photographs it (KOKUHAKU_UI=1). */
     public static void uiTest(MinecraftClient client) {
         DevBot.tick(client);
-        if ("bag".equals(System.getenv("KOKUHAKU_STAGE")) && client.currentScreen instanceof com.kokuhaku.screen.BagScreen bag && ++bagTicks % 40 == 0 && bagTicks <= 80) {
-            if (bagTicks == 40) bag.devSuspects();
+        if (java.util.Set.of("bag", "talk").contains(String.valueOf(System.getenv("KOKUHAKU_STAGE"))) && client.currentScreen instanceof com.kokuhaku.screen.BagScreen bag && ++bagTicks % 40 == 0 && bagTicks <= 80) {
+            if (bagTicks == 40) bag.devName(com.kokuhaku.game.Roster.get(0).firstName());
             else take();
         }
         // Nothing in front of the view, for looking at the land.

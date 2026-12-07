@@ -14,7 +14,7 @@ import java.util.Random;
  * said that to, in front of everyone.
  */
 final class Confront {
-    static final String OPTION = "It's you. It's been you.";
+    static final String OPTION = "It was you.";
     private static final Random RANDOM = new Random();
     /** Time to read what she says before it counts anyway. */
     private static final int SAID_ANYWAY = 20 * 15;
@@ -42,9 +42,16 @@ final class Confront {
         return who.female() && s.guessesLeft > 0 && !s.devoted && !Living.active(s) && !s.accused.contains(who.id()) && !s.dead.contains(who.id());
     }
 
+    /** Twice over, because there's no taking it back: what it costs, then whether you mean it. */
     static void ask(ServerPlayerEntity p, RunState s, Student who) {
-        Talk.say(p, "You", "You could say it. Once it's said, it's said. In front of everyone.",
-                Talk.option("Say it.", q -> say(q, s, who)),
+        String name = who.firstName();
+        String stakes = s.guessesLeft <= 1
+                ? "If you say it and you're wrong, that's it. You won't get to say it to anyone else."
+                : "If you're wrong, " + name + " will never forgive you, and everyone will know you said it.";
+        Talk.say(p, "You", "The words are right there. " + stakes,
+                Talk.option("I'm sure.", q -> Talk.say(q, "You", name + " is looking at you, waiting. Once it's said, it's said.",
+                        Talk.option("\"It was you, " + name + ".\"", r -> say(r, s, who)),
+                        Talk.leave("\"...Never mind.\""))),
                 Talk.leave("Not yet."));
     }
 

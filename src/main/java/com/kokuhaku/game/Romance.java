@@ -165,12 +165,12 @@ final class Romance {
 
     private static String polite(Personality p) {
         return switch (p) {
-            case CHEERFUL -> "Aw, thanks! You're nice!";
-            case SHY -> "O-oh. Thank you.";
-            case COLD -> "Is that so.";
-            case GOSSIP -> "I'll be telling people you said that.";
-            case POLITE -> "Thank you. That's kind of you to say.";
-            case SPORTY -> "Thanks, I guess!";
+            case CHEERFUL -> pickOf("Aw, thanks! You're nice!", "Hehe. I know! But thanks!", "You're sweet. Want a gummy?");
+            case SHY -> pickOf("O-oh. Thank you.", "...Thank you. I'll, um. Remember that.", "Oh. Nobody's said that before. I think you mean someone else.");
+            case COLD -> pickOf("Is that so.", "Noted.", "Flattery's cheap. ...Thanks, though.");
+            case GOSSIP -> pickOf("I'll be telling people you said that.", "Careful. Say that in the corridor and it's a rumour by fifth period.", "Mm, sweet. What do you want?");
+            case POLITE -> pickOf("Thank you. That's kind of you to say.", "You're very generous. I'm not sure I deserve it.", "How kind. My mother would like you.");
+            case SPORTY -> pickOf("Thanks, I guess!", "Ha! Tell my coach that.", "Cheers! You're alright too.");
         };
     }
 
@@ -288,7 +288,7 @@ final class Romance {
             return;
         }
         if (s.hungOutOn[g] == s.day) {
-            Talk.say(p, name, "We just did! ...Tomorrow, maybe.", Talk.leave("Okay."));
+            Talk.say(p, name, pickOf("We just did! ...Tomorrow, maybe.", "Again? You'll get sick of me. Tomorrow.", "Today's used up. Ask me tomorrow."), Talk.leave("Okay."));
             return;
         }
         if (HANG_ASKED_ON[g] == s.day) {
@@ -311,10 +311,10 @@ final class Romance {
                     }
                     s.yen -= CREPES_YEN;
                     Body.eat(q, s, 220, 80);
-                    hungOut(q, s, who, 1, () -> Talk.say(q, name, "She gets strawberry and cream and makes you try it. You talk about nothing for an hour and a half.", Talk.leave("That was nice.")));
+                    hungOut(q, s, who, 1, () -> Talk.say(q, name, crepes(who.personality()), Talk.leave("That was nice.")));
                 }),
                 Talk.option("A walk along the sea.", q ->
-                        hungOut(q, s, who, 1, () -> Talk.say(q, name, "You walk to the end of the sea wall and back. She tells you about her family, a little.", Talk.leave("That was nice.")))),
+                        hungOut(q, s, who, 1, () -> Talk.say(q, name, seaWalk(who.personality()), Talk.leave("That was nice.")))),
                 Talk.leave("Actually, never mind."));
     }
 
@@ -385,6 +385,46 @@ final class Romance {
                 Talk.option("Walk along the sea.", q -> date(q, s, who, "The wind takes most of what you say to each other. It doesn't seem to matter.", 1)),
                 Talk.option("Sit on the school roof.", q -> date(q, s, who, "She puts her head on your shoulder and counts the lights coming on across town.", 1)),
                 Talk.leave("Not today."));
+    }
+
+    private static String pickOf(String... lines) {
+        return lines[RANDOM.nextInt(lines.length)];
+    }
+
+    /** An hour and a half over crepes, the way she'd spend it. */
+    private static String crepes(Personality p) {
+        return switch (p) {
+            case CHEERFUL -> pickOf("She gets strawberry and cream and makes you try it. You talk about nothing for an hour and a half.",
+                    "She orders the one with a whole slice of cheesecake inside and gets cream on her nose. She doesn't let you tell her.");
+            case SHY -> pickOf("She takes ages to choose, then gets plain sugar. By the end she's telling you about the novel she's writing. Then she stops, and goes red.",
+                    "She eats hers in tiny bites so it lasts. You notice she's matched her pace to yours.");
+            case COLD -> pickOf("Chocolate banana, no cream. She critiques yours. Somehow an hour and a half goes by.",
+                    "She says crepes are childish and finishes hers first. She doesn't say no to the last bite of yours.");
+            case GOSSIP -> pickOf("She knows the girl on the counter, and the girl's boyfriend, and why they broke up twice. You hear all of it.",
+                    "She gets the seasonal one so she can tell people she had it. Then she asks a lot of questions about you. A lot.");
+            case POLITE -> pickOf("She insists on a napkin under hers, and on paying for the drinks. She laughs once, properly, and looks surprised at herself.",
+                    "She eats hers with a little wooden fork. She tells you about her grandmother's garden. It's nicer than it sounds.");
+            case SPORTY -> pickOf("She has two. Then half of yours. She tells you her personal best and you have to say it back to her.",
+                    "She orders the biggest one on the board and calls it carb loading. You talk about nothing for an hour and a half.");
+        };
+    }
+
+    /** Along the sea wall, the way she'd walk it. */
+    private static String seaWalk(Personality p) {
+        return switch (p) {
+            case CHEERFUL -> pickOf("She walks along the top of the sea wall with her arms out. She tells you about her family, a little, and then changes the subject very fast.",
+                    "She collects three pieces of sea glass and gives you the green one.");
+            case SHY -> pickOf("She doesn't say much. At the end of the wall she says, \"This is nice,\" so quietly the waves nearly take it.",
+                    "She points out the boats by name. She's been coming here alone for years, you realise.");
+            case COLD -> pickOf("She walks fast and doesn't look at you. On the way back she slows down. Neither of you mentions it.",
+                    "She tells you about her family, a little. Then she tells you to forget it.");
+            case GOSSIP -> pickOf("She points at windows on the front and tells you who lives behind each one. Then, quieter, about her own family.",
+                    "For once she runs out of things to say. It's not awkward. She seems surprised by that.");
+            case POLITE -> pickOf("You walk to the end of the sea wall and back. She tells you about her family, a little, and what they expect of her.",
+                    "She stops to watch the gulls and forgets to be polite for a whole five minutes.");
+            case SPORTY -> pickOf("She makes it a race to the lighthouse. She wins. She tells you about her family on the way back, out of breath.",
+                    "She skims stones. Seven bounces. She makes you try until you get three.");
+        };
     }
 
     /** Two hours go by, and at the end of them she trusts you with something. */
