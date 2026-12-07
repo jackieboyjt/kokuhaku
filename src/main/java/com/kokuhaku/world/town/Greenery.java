@@ -102,8 +102,10 @@ final class Greenery {
      */
     private int weather() {
         int changed = 0;
-        BlockState[] rock = {Blocks.STONE.getDefaultState(), Blocks.ANDESITE.getDefaultState(), Blocks.STONE.getDefaultState(),
-                Blocks.COBBLESTONE.getDefaultState(), Blocks.MOSSY_COBBLESTONE.getDefaultState(), Blocks.TUFF.getDefaultState()};
+        // The same stones as the country's rock: the map's texture pack makes plain stone, cobble and andesite into
+        // the dark panels its buildings are clad in.
+        BlockState[] rock = {Blocks.TUFF.getDefaultState(), Blocks.DRIPSTONE_BLOCK.getDefaultState(), Blocks.TUFF.getDefaultState(),
+                Blocks.COBBLED_DEEPSLATE.getDefaultState(), Blocks.MOSS_BLOCK.getDefaultState(), Blocks.TUFF.getDefaultState()};
         for (int x = X0 + 1; x < X1; x++) {
             for (int z = Z0 + 1; z < Z1; z++) {
                 int y = top[at(x, z)];

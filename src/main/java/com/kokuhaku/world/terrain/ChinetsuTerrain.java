@@ -71,15 +71,20 @@ public final class ChinetsuTerrain extends ChunkGenerator {
     private static final int BOTTOM = -64, WORLD_HEIGHT = 384;
 
     private static final BlockState AIR = Blocks.AIR.getDefaultState(), BEDROCK = Blocks.BEDROCK.getDefaultState(),
-            STONE = Blocks.STONE.getDefaultState(), DEEPSLATE = Blocks.DEEPSLATE.getDefaultState(),
+            DEEPSLATE = Blocks.DEEPSLATE.getDefaultState(),
             DIRT = Blocks.DIRT.getDefaultState(), GRASS = Blocks.GRASS_BLOCK.getDefaultState(), WATER = Blocks.WATER.getDefaultState(),
             SAND = Blocks.SAND.getDefaultState(), SANDSTONE = Blocks.SANDSTONE.getDefaultState(), GRAVEL = Blocks.GRAVEL.getDefaultState(),
             CLAY = Blocks.CLAY.getDefaultState(), SNOW_BLOCK = Blocks.SNOW_BLOCK.getDefaultState(), MUD = Blocks.MUD.getDefaultState(),
             COARSE = Blocks.COARSE_DIRT.getDefaultState(), PODZOL = Blocks.PODZOL.getDefaultState(), MOSS = Blocks.MOSS_BLOCK.getDefaultState(),
             PATH = Blocks.DIRT_PATH.getDefaultState(), RICE = Blocks.SEAGRASS.getDefaultState();
-    /** Bands of rock, bottom to top, repeating: what a cliff face shows. */
-    private static final BlockState[] STRATA = {STONE, STONE, Blocks.ANDESITE.getDefaultState(), STONE, Blocks.TUFF.getDefaultState(),
-            STONE, Blocks.ANDESITE.getDefaultState(), STONE, STONE, Blocks.CALCITE.getDefaultState(), STONE, Blocks.TUFF.getDefaultState()};
+    /**
+     * Bands of rock, bottom to top, repeating: what a cliff face shows. Grey tuff for the most part, with darker
+     * and paler bands and the odd warm one. Never plain stone or andesite: the map's own texture pack makes those
+     * into the dark cladding panels its buildings are faced with, which on a mountain look like a patchwork of walls.
+     */
+    private static final BlockState[] STRATA = {Blocks.TUFF.getDefaultState(), Blocks.TUFF.getDefaultState(), DEEPSLATE, Blocks.TUFF.getDefaultState(),
+            Blocks.TUFF.getDefaultState(), Blocks.CALCITE.getDefaultState(), Blocks.TUFF.getDefaultState(), Blocks.TUFF.getDefaultState(),
+            Blocks.DRIPSTONE_BLOCK.getDefaultState(), Blocks.TUFF.getDefaultState(), DEEPSLATE, Blocks.TUFF.getDefaultState()};
 
     final long seed;
     private final LandShape land;
@@ -472,7 +477,7 @@ public final class ChinetsuTerrain extends ChunkGenerator {
                 int y = world.getTopY(Heightmap.Type.WORLD_SURFACE_WG, x, z);
                 BlockPos foot = new BlockPos(x, y, z);
                 if (!soil(world, x, y - 1, z) && !world.getBlockState(foot.down()).isOf(Blocks.GRAVEL)) continue;
-                world.setBlockState(foot, Blocks.MOSSY_STONE_BRICK_WALL.getDefaultState(), 2);
+                world.setBlockState(foot, Blocks.COBBLED_DEEPSLATE_WALL.getDefaultState(), 2);
                 world.setBlockState(foot.up(), Blocks.STONE_BRICK_WALL.getDefaultState(), 2);
                 world.setBlockState(foot.up(2), Blocks.LANTERN.getDefaultState(), 2);
             }
@@ -573,7 +578,7 @@ public final class ChinetsuTerrain extends ChunkGenerator {
                 int y = world.getTopY(Heightmap.Type.WORLD_SURFACE_WG, lx, lz);
                 BlockPos foot = new BlockPos(lx, y, lz);
                 if (y > SEA + 1 && (soil(world, lx, y - 1, lz) || world.getBlockState(foot.down()).isOf(Blocks.SAND))) {
-                    world.setBlockState(foot, Blocks.MOSSY_STONE_BRICK_WALL.getDefaultState(), 2);
+                    world.setBlockState(foot, Blocks.COBBLED_DEEPSLATE_WALL.getDefaultState(), 2);
                     world.setBlockState(foot.up(), Blocks.STONE_BRICK_WALL.getDefaultState(), 2);
                     world.setBlockState(foot.up(2), Blocks.LANTERN.getDefaultState(), 2);
                 }
@@ -627,13 +632,13 @@ public final class ChinetsuTerrain extends ChunkGenerator {
         if (y <= SEA + 1 || !soil(world, x, y - 1, z) || land.field(x, z) != null || land.trail(x, z) < 6) return;
         double r = 1.3 + random.nextDouble() * 1.7;
         int ri = (int) Math.ceil(r);
-        BlockState[] stone = {Blocks.STONE.getDefaultState(), Blocks.ANDESITE.getDefaultState(), Blocks.COBBLESTONE.getDefaultState()};
+        BlockState[] stone = {TUFF, TUFF, DEEP_COBBLE};
         for (int dx = -ri; dx <= ri; dx++) {
             for (int dy = -ri; dy <= ri; dy++) {
                 for (int dz = -ri; dz <= ri; dz++) {
                     double q = dx * dx / (r * r) + dy * dy / (r * r * 0.6) + dz * dz / (r * r);
                     if (q > 1 + random.nextDouble() * 0.15) continue;
-                    BlockState s = dz < 0 && dy >= 0 && random.nextInt(3) == 0 ? Blocks.MOSSY_COBBLESTONE.getDefaultState() : stone[random.nextInt(stone.length)];
+                    BlockState s = dz < 0 && dy >= 0 && random.nextInt(3) == 0 ? MOSS : stone[random.nextInt(stone.length)];
                     world.setBlockState(new BlockPos(x + dx, y + dy - 1, z + dz), s, 2);
                 }
             }

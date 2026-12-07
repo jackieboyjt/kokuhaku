@@ -192,7 +192,7 @@ final class SkiResort {
         }
         // Inside: a stove against the west wall under the chimney, benches, lanterns from the beams.
         set(world, new BlockPos(HUT_WEST + 1, FLOOR, midZ - 2), Blocks.SMOKER.getDefaultState().with(Properties.HORIZONTAL_FACING, Direction.EAST).with(Properties.LIT, true));
-        for (int y = FLOOR; y <= FLOOR + WALL + half + 1; y++) set(world, new BlockPos(HUT_WEST, y, midZ - 2), Blocks.COBBLESTONE.getDefaultState());
+        for (int y = FLOOR; y <= FLOOR + WALL + half + 1; y++) set(world, new BlockPos(HUT_WEST, y, midZ - 2), Blocks.COBBLED_DEEPSLATE.getDefaultState());
         set(world, new BlockPos(HUT_WEST, FLOOR + WALL + half + 2, midZ - 2), Blocks.CAMPFIRE.getDefaultState().with(Properties.LIT, true).with(Properties.SIGNAL_FIRE, true));
         for (int x : new int[]{HUT_WEST + 2, HUT_EAST - 3}) set(world, new BlockPos(x, FLOOR + WALL - 1, midZ), Blocks.LANTERN.getDefaultState().with(Properties.HANGING, true));
         for (int x = HUT_WEST + 2; x <= HUT_WEST + 4; x++) {
