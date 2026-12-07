@@ -7,6 +7,7 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.PillarBlock;
 import net.minecraft.block.SnowBlock;
+import net.minecraft.block.VineBlock;
 import net.minecraft.block.enums.BambooLeaves;
 import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKey;
@@ -114,9 +115,13 @@ public final class ChinetsuTerrain extends ChunkGenerator {
         for (int lx = 0; lx < 16; lx++) {
             for (int lz = 0; lz < 16; lz++) {
                 int x = x0 + lx, z = z0 + lz, g = (lx + 1) * 18 + (lz + 1), top = tops[g];
-                int slope = 0;
-                for (int[] n : new int[][]{{-1, 0}, {1, 0}, {0, -1}, {0, 1}}) slope = Math.max(slope, Math.abs(top - tops[g + n[0] * 18 + n[1]]));
-                column(chunk, x, z, lx, lz, top, slope, land.field(x, z));
+                int slope = 0, drop = 0;
+                for (int[] n : new int[][]{{-1, 0}, {1, 0}, {0, -1}, {0, 1}}) {
+                    int next = tops[g + n[0] * 18 + n[1]];
+                    slope = Math.max(slope, Math.abs(top - next));
+                    drop = Math.max(drop, top - next);
+                }
+                column(chunk, x, z, lx, lz, top, slope, drop, land.field(x, z));
             }
         }
         Heightmap.populateHeightmaps(chunk, EnumSet.of(Heightmap.Type.OCEAN_FLOOR_WG, Heightmap.Type.WORLD_SURFACE_WG));
@@ -130,7 +135,7 @@ public final class ChinetsuTerrain extends ChunkGenerator {
         section.setBlockState(lx, y & 15, lz, state, false);
     }
 
-    private void column(Chunk chunk, int x, int z, int lx, int lz, int top, int slope, LandShape.Field field) {
+    private void column(Chunk chunk, int x, int z, int lx, int lz, int top, int slope, int drop, LandShape.Field field) {
         int bottom = chunk.getBottomY();
         set(chunk, lx, bottom, lz, BEDROCK);
         for (int y = bottom + 1; y <= top; y++) set(chunk, lx, y, lz, rock(x, y, z));
@@ -174,6 +179,28 @@ public final class ChinetsuTerrain extends ChunkGenerator {
             if (slope < 3) set(chunk, lx, top + 1, lz, Blocks.SNOW.getDefaultState().with(SnowBlock.LAYERS, 1 + Math.floorMod(x * 31 + z * 17, 3)));
             return;
         }
+        double trail = land.trail(x, z);
+        if (trail < 1.9 && slope <= 2) {
+            // A path out of town: worn bare down the middle, and to loose earth and gravel along its sides.
+            int wear = Math.floorMod(x * 29 + z * 47, 10);
+            BlockState worn = trail < 1.0 || wear < 3 ? PATH : wear < 6 ? COARSE : wear < 7 ? GRAVEL : GRASS;
+            if (slope == 2 && worn == PATH) worn = COARSE;
+            for (int y = top - 3; y < top; y++) set(chunk, lx, y, lz, DIRT);
+            set(chunk, lx, top, lz, worn);
+            return;
+        }
+        if (slope >= 2 && top < 110 && land.townBank(x, z)) {
+            // The bank down from the town. Where it steps, the step is a wall of fitted stones, the way a hillside's
+            // terraced here, gone green in the joints; at its foot, and on the slopes between, it's grass.
+            if (drop >= 2) {
+                for (int y = top - drop + 1; y < top; y++) set(chunk, lx, y, lz, wallStone(x, y, z, y - (top - drop)));
+                set(chunk, lx, top, lz, Math.floorMod(x * 13 + z * 7 + top, 10) < 2 ? MOSS : GRASS);
+                return;
+            }
+            for (int y = top - 3; y < top; y++) set(chunk, lx, y, lz, DIRT);
+            set(chunk, lx, top, lz, slope >= 3 && patch > 0.2 ? MOSS : GRASS);
+            return;
+        }
         if (steep) return; // bare rock, in its bands
         BlockState surface;
         if (top > 125) surface = patch > 0.3 ? GRAVEL : patch < -0.3 ? COARSE : GRASS;
@@ -190,6 +217,25 @@ public final class ChinetsuTerrain extends ChunkGenerator {
         else surface = GRASS;
         for (int y = top - 3; y < top; y++) set(chunk, lx, y, lz, DIRT);
         set(chunk, lx, top, lz, surface);
+    }
+
+    /** The stones of a dry-stone wall: mostly rough and mossy, pale enough to show in the shade of the bank. */
+    private static final BlockState[] WALL = {COBBLE, MOSSY_COBBLE, Blocks.ANDESITE.getDefaultState(), COBBLE, MOSSY_COBBLE, Blocks.STONE_BRICKS.getDefaultState(),
+            MOSSY_COBBLE, COBBLE, Blocks.MOSSY_STONE_BRICKS.getDefaultState(), Blocks.ANDESITE.getDefaultState(), STONE, Blocks.POLISHED_ANDESITE.getDefaultState()};
+
+    /**
+     * One stone of a dry-stone wall: stones two wide, each course set over the joints of the one below, the colour
+     * changing stone to stone, and mossier near the foot where it stays damp.
+     */
+    public static BlockState wallStone(int x, int y, int z, int up) {
+        int shift = y & 1;
+        int h = Math.floorDiv(x + shift, 2) * 0x27d4eb2d ^ y * 0x165667b1 ^ Math.floorDiv(z + shift, 2) * 0x5bd1e995;
+        h ^= h >>> 15;
+        h *= 0x85ebca6b;
+        h ^= h >>> 13;
+        BlockState s = WALL[Math.floorMod(h, WALL.length)];
+        if (up <= 1 && Math.floorMod(h >>> 8, 3) == 0) s = MOSSY_COBBLE;
+        return s;
     }
 
     // ------------------------------------------------------------------ things on it
@@ -213,7 +259,7 @@ public final class ChinetsuTerrain extends ChunkGenerator {
             for (int n = 0; n < 34; n++) {
                 int x = pos.getStartX() + random.nextInt(16), z = pos.getStartZ() + random.nextInt(16);
                 int y = world.getTopY(Heightmap.Type.WORLD_SURFACE_WG, x, z);
-                if (y < 62 && land.seaward(x, z) < -0.15 && land.field(x, z) == null && soil(world, x, y - 1, z)) bambooStalk(world, random, x, y, z);
+                if (y < 62 && land.seaward(x, z) < -0.15 && land.field(x, z) == null && land.trail(x, z) > 3 && soil(world, x, y - 1, z)) bambooStalk(world, random, x, y, z);
             }
         }
 
@@ -229,6 +275,8 @@ public final class ChinetsuTerrain extends ChunkGenerator {
 
         riverside(world, random, pos);
         if (random.nextInt(4) == 0) fallenLog(world, random, pos, d);
+        if (d < 100) bank(world, random, pos);
+        trailhead(world, pos);
 
         // Grass and ferns and the odd flower underfoot.
         for (int n = 0; n < 48; n++) {
@@ -267,7 +315,7 @@ public final class ChinetsuTerrain extends ChunkGenerator {
 
     /** Which tree grows here, if one does. */
     private RegistryKey<ConfiguredFeature<?, ?>> tree(Random random, int x, int y, int z, double d) {
-        if (y >= land.snowLine(x, z) - 12 || land.field(x, z) != null) return null;
+        if (y >= land.snowLine(x, z) - 12 || land.field(x, z) != null || land.trail(x, z) < 3.5) return null;
         // Thin at the town's edge, filling in as the land climbs.
         double density = LandShape.smooth(10, 48, d) * land.woods(x, z, y);
         double coast = land.seaward(x, z), kind = land.kinds.sample(x / 200.0, z / 200.0), cherry = land.cherries.sample(x / 110.0, z / 110.0);
@@ -324,11 +372,81 @@ public final class ChinetsuTerrain extends ChunkGenerator {
         }
     }
 
+    /**
+     * The bank down from the town, grown over: ivy hanging down its stone walls, shrubs along the terraces and at the
+     * foot of the walls, and ferns where it's damp.
+     */
+    private void bank(StructureWorldAccess world, Random random, ChunkPos pos) {
+        BlockPos.Mutable at = new BlockPos.Mutable();
+        for (int n = 0; n < 40; n++) {
+            int x = pos.getStartX() + random.nextInt(16), z = pos.getStartZ() + random.nextInt(16);
+            // Not right up against the map, so nothing reaches into it.
+            if (TownMask.current().distance(x, z) < 2 || !land.townBank(x, z) || land.field(x, z) != null || land.trail(x, z) < 2.5) continue;
+            int y = world.getTopY(Heightmap.Type.WORLD_SURFACE_WG, x, z) - 1;
+            if (y <= SEA + 1 || !soil(world, x, y, z)) continue;
+            Direction down = null;
+            int fall = 0;
+            for (Direction dir : Direction.Type.HORIZONTAL) {
+                int below = world.getTopY(Heightmap.Type.WORLD_SURFACE_WG, x + dir.getOffsetX(), z + dir.getOffsetZ()) - 1;
+                if (y - below > fall) {
+                    fall = y - below;
+                    down = dir;
+                }
+            }
+            if (fall >= 3) {
+                // A wall: ivy down its face from the top, some of the way.
+                if (random.nextInt(3) == 0) continue;
+                int hang = 1 + random.nextInt(fall - 1);
+                for (int i = 1; i <= hang; i++) {
+                    at.set(x + down.getOffsetX(), y - i + 1, z + down.getOffsetZ());
+                    if (!world.getBlockState(at).isAir()) break;
+                    world.setBlockState(at, Blocks.VINE.getDefaultState().with(VineBlock.getFacingProperty(down.getOpposite()), true), 2);
+                }
+            } else if (random.nextInt(4) == 0 && world.getBlockState(at.set(x, y + 1, z)).isAir()) {
+                // A shrub: a few leaves on a stub of wood, kept from falling away.
+                boolean azalea = random.nextInt(3) == 0;
+                BlockState leaves = (azalea ? (random.nextBoolean() ? Blocks.FLOWERING_AZALEA_LEAVES : Blocks.AZALEA_LEAVES) : Blocks.OAK_LEAVES)
+                        .getDefaultState().with(net.minecraft.block.LeavesBlock.PERSISTENT, true);
+                world.setBlockState(at.set(x, y + 1, z), Blocks.OAK_LOG.getDefaultState(), 2);
+                for (int dx = -1; dx <= 1; dx++) {
+                    for (int dz = -1; dz <= 1; dz++) {
+                        for (int dy = 1; dy <= 2; dy++) {
+                            if (dy == 2 && (dx != 0 && dz != 0 || random.nextInt(3) == 0)) continue;
+                            if (dy == 1 && dx == 0 && dz == 0) continue;
+                            if (dx != 0 && dz != 0 && random.nextInt(2) == 0) continue;
+                            at.set(x + dx, y + dy, z + dz);
+                            if (world.getBlockState(at).isAir()) world.setBlockState(at, leaves, 2);
+                        }
+                    }
+                }
+            } else if (world.getBlockState(at.set(x, y + 1, z)).isAir()) {
+                world.setBlockState(at, (random.nextInt(3) == 0 ? Blocks.FERN : Blocks.GRASS).getDefaultState(), 2);
+            }
+        }
+    }
+
+    /** Where a path leaves the town, a stone lantern either side of it. */
+    private void trailhead(StructureWorldAccess world, ChunkPos pos) {
+        for (TownMask.Trail t : TownMask.current().trails()) {
+            for (int side : new int[]{-1, 1}) {
+                double[] p = t.at(5);
+                int x = (int) Math.floor(p[0] - t.dz() * side * 2.6), z = (int) Math.floor(p[1] + t.dx() * side * 2.6);
+                if (x >> 4 != pos.x || z >> 4 != pos.z || TownMask.current().distance(x, z) < 2) continue;
+                int y = world.getTopY(Heightmap.Type.WORLD_SURFACE_WG, x, z);
+                BlockPos foot = new BlockPos(x, y, z);
+                if (!soil(world, x, y - 1, z) && !world.getBlockState(foot.down()).isOf(Blocks.GRAVEL)) continue;
+                world.setBlockState(foot, Blocks.MOSSY_STONE_BRICK_WALL.getDefaultState(), 2);
+                world.setBlockState(foot.up(), Blocks.STONE_BRICK_WALL.getDefaultState(), 2);
+                world.setBlockState(foot.up(2), Blocks.LANTERN.getDefaultState(), 2);
+            }
+        }
+    }
+
     /** A tree that came down a while ago and has gone green with moss where it lies. */
     private void fallenLog(StructureWorldAccess world, Random random, ChunkPos pos, double d) {
         int x = pos.getStartX() + 2 + random.nextInt(12), z = pos.getStartZ() + 2 + random.nextInt(12);
         int y = world.getTopY(Heightmap.Type.WORLD_SURFACE_WG, x, z);
-        if (y <= SEA + 2 || land.woods(x, z, y) < 0.6 || LandShape.smooth(10, 48, d) < 0.8) return;
+        if (y <= SEA + 2 || land.woods(x, z, y) < 0.6 || LandShape.smooth(10, 48, d) < 0.8 || land.trail(x, z) < 9) return;
         boolean alongX = random.nextBoolean();
         int length = 3 + random.nextInt(4);
         BlockState log = (y > 52 ? Blocks.SPRUCE_LOG : random.nextBoolean() ? Blocks.OAK_LOG : Blocks.BIRCH_LOG).getDefaultState()
@@ -350,7 +468,7 @@ public final class ChinetsuTerrain extends ChunkGenerator {
     private void boulder(StructureWorldAccess world, Random random, ChunkPos pos) {
         int x = pos.getStartX() + 3 + random.nextInt(10), z = pos.getStartZ() + 3 + random.nextInt(10);
         int y = world.getTopY(Heightmap.Type.WORLD_SURFACE_WG, x, z);
-        if (y <= SEA + 1 || !soil(world, x, y - 1, z) || land.field(x, z) != null) return;
+        if (y <= SEA + 1 || !soil(world, x, y - 1, z) || land.field(x, z) != null || land.trail(x, z) < 6) return;
         double r = 1.3 + random.nextDouble() * 1.7;
         int ri = (int) Math.ceil(r);
         BlockState[] stone = {Blocks.STONE.getDefaultState(), Blocks.ANDESITE.getDefaultState(), Blocks.COBBLESTONE.getDefaultState()};
