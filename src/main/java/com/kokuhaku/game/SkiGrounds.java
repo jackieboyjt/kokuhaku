@@ -253,7 +253,8 @@ final class SkiGrounds extends Zones.Zone {
                 + "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[-0.47f,0.04f,0f],scale:[0.94f,0.92f,0.012f]}}"));
         String json = Text.Serializer.toJson(Text.literal(name).styled(st -> st.withColor(0x2C3A4A))).replace("\\", "\\\\").replace("'", "\\'");
         float scale = Math.min(0.55f, 0.85f / Math.max(1, name.length() * 0.2f));
-        props.add(display(world, EntityType.TEXT_DISPLAY, new Vec3d(-445.5, SkiResort.FLOOR + 1.36, -315.4), "{text:'" + json + "',background:0,see_through:0b,shadow:0b,brightness:{sky:12,block:12},"
+        // Turned to face into the booth and mirrored, so from outside it shows the right side out, and backwards.
+        props.add(display(world, EntityType.TEXT_DISPLAY, new Vec3d(-445.5, SkiResort.FLOOR + 1.36, -315.4), 180f, "{text:'" + json + "',background:0,see_through:0b,shadow:0b,brightness:{sky:12,block:12},"
                 + "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[" + (-scale) + "f," + scale + "f," + scale + "f]}}"));
         props.removeIf(e -> e == null);
         Zones.murmur(p, "The ticket booth's window has frosted over. There's something on it.");
@@ -268,6 +269,10 @@ final class SkiGrounds extends Zones.Zone {
     }
 
     private static Entity display(ServerWorld world, EntityType<?> type, Vec3d at, String nbt) {
+        return display(world, type, at, 0f, nbt);
+    }
+
+    private static Entity display(ServerWorld world, EntityType<?> type, Vec3d at, float yaw, String nbt) {
         Entity e = type.create(world);
         if (e == null) return null;
         try {
@@ -276,7 +281,7 @@ final class SkiGrounds extends Zones.Zone {
             Kokuhaku.LOG.warn("Ski ground: bad display {}", nbt);
             return null;
         }
-        e.refreshPositionAndAngles(at.x, at.y, at.z, 0f, 0f);
+        e.refreshPositionAndAngles(at.x, at.y, at.z, yaw, 0f);
         e.addCommandTag(TAG);
         world.spawnEntity(e);
         return e;
@@ -393,33 +398,32 @@ final class SkiGrounds extends Zones.Zone {
         RunManager.later(t + 290, () -> shot(p));
         RunManager.later(t + 300, () -> stand(p, -503.5, -268.5, 135f, 22f));
         RunManager.later(t + 320, () -> shot(p));
-        // The figure at the bottom of the lift: off to one side of the view first, then looked straight at.
+        // The figure at the bottom of the lift: off to one side of the view first, then looked straight at. Each
+        // stop waits a few seconds first, for the world round it to be drawn.
         t += 360;
-        RunManager.later(t, () -> stand(p, -450.5, -300.5, -122f, 4f));
-        RunManager.later(t + 10, () -> {
+        RunManager.later(t, () -> stand(p, -447.5, -306.5, -112f, 4f));
+        RunManager.later(t + 150, () -> {
             Kokuhaku.LOG.info("SKI SCENE queue");
             queue(Zones.devCtx(p, s, "ski ground"));
         });
-        RunManager.later(t + 40, () -> shot(p));
-        RunManager.later(t + 60, () -> shot(p));
-        RunManager.later(t + 70, () -> stand(p, -450.5, -300.5, -140f, 6f));
-        RunManager.later(t + 110, () -> shot(p));
-        // The bath: from outside the screen on the north side, then from the inn's back door.
-        t += 140;
-        RunManager.later(t, () -> stand(p, -510.5, -339.5, 0f, 12f));
-        RunManager.later(t + 10, () -> {
+        RunManager.later(t + 170, () -> shot(p));
+        RunManager.later(t + 200, () -> shot(p));
+        RunManager.later(t + 210, () -> stand(p, -447.5, -306.5, -135f, 5f));
+        RunManager.later(t + 213, () -> shot(p));
+        RunManager.later(t + 250, () -> shot(p));
+        // The bath: from the stepping stones at the inn's back door, across the water.
+        t += 270;
+        RunManager.later(t, () -> stand(p, -498.5, -318.5, 90f, 6f));
+        RunManager.later(t + 150, () -> {
             Kokuhaku.LOG.info("SKI SCENE bath");
             bath(Zones.devCtx(p, s, "ski ground"), true);
         });
-        RunManager.later(t + 30, () -> shot(p));
-        RunManager.later(t + 55, () -> shot(p));
-        RunManager.later(t + 85, () -> shot(p));
-        RunManager.later(t + 100, () -> stand(p, -495.5, -317.5, 80f, 10f));
-        RunManager.later(t + 110, () -> bath(Zones.devCtx(p, s, "ski ground"), false));
-        RunManager.later(t + 130, () -> shot(p));
+        RunManager.later(t + 165, () -> shot(p));
         RunManager.later(t + 190, () -> shot(p));
+        RunManager.later(t + 215, () -> shot(p));
+        RunManager.later(t + 250, () -> shot(p));
         // A chair swinging overhead.
-        t += 220;
+        t += 280;
         RunManager.later(t, () -> stand(p, -428.5, -330.5, -160f, -30f));
         RunManager.later(t + 10, () -> chair(Zones.devCtx(p, s, "ski ground")));
         RunManager.later(t + 50, () -> shot(p));
@@ -429,22 +433,8 @@ final class SkiGrounds extends Zones.Zone {
         RunManager.later(t + 10, () -> {
             Kokuhaku.LOG.info("SKI SCENE frost");
             frost(Zones.devCtx(p, s, "ski ground"));
-            // Which ways round a word on glass shows from outside, side by side to the west of the booth.
-            String[] tags = {"A", "B", "C", "D"};
-            float[][] ways = {{0f, -1f}, {180f, 1f}, {0f, 1f}, {180f, -1f}};
-            for (int k = 0; k < 4; k++) {
-                String json = Text.Serializer.toJson(Text.literal(tags[k] + " Kokuhaku")).replace("\\", "\\\\").replace("'", "\\'");
-                Entity e = display(world, EntityType.TEXT_DISPLAY, new Vec3d(-449.5 - k * 1.6, SkiResort.FLOOR + 1.5, -313.5), "{text:'" + json + "',see_through:0b,"
-                        + "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[" + (ways[k][1] * 0.5f) + "f,0.5f,0.5f]}}");
-                if (e != null) {
-                    e.setYaw(ways[k][0]);
-                    marks.add(new Mark(e, ticks + 2000));
-                }
-            }
         });
         RunManager.later(t + 40, () -> shot(p));
-        RunManager.later(t + 42, () -> stand(p, -449.5, -309.5, 160f, 8f));
-        RunManager.later(t + 48, () -> shot(p));
         RunManager.later(t + 50, () -> stand(p, -445.5, -313.3, 180f, 12f));
         RunManager.later(t + 70, () -> shot(p));
         RunManager.later(t + 80, () -> stand(p, -445.5, -314.4, 180f, 14f));
