@@ -47,7 +47,7 @@ final class Places {
         c.way(ToriiPath.WAY, Hamlets.HAMAURA, INARI, true, false, ToriiPath.ROUTE);
         c.way(ToriiPath.TWIN, "", "", false, false, ToriiPath.TWIN_ROUTE);
         // From the west end of Tanohara's lane, across the fields to the old hospital. Nobody's put up a sign for it.
-        c.way("byouin", Hamlets.TANOHARA, "", false, false, p(-981, 2), p(-992, 12), p(-1004, 30), p(-1016, 54), p(-1025, 80), p(-1030, 100), p(-1033, 112));
+        c.way("byouin", Hamlets.TANOHARA, "", false, false, p(-981, 2), p(-992, 12), p(-1004, 30), p(-1016, 54), p(-1025, 80), p(-1030, 100), p(-1033, 111), p(-1042, 112));
         String dump = System.getenv("KOKUHAKU_PLACES_MAP");
         if (dump != null) map(c, dump);
     }
