@@ -25,7 +25,8 @@ final class People {
         boolean askedAround;
     }
 
-    private static final Map<Integer, Memory> memories = new HashMap<>();
+    /** What each of them remembers of each of you: in a party, meeting one of you isn't meeting the others. */
+    private static final Map<java.util.UUID, Map<Integer, Memory>> memories = new HashMap<>();
 
     private static final Map<Personality, List<String>> FIRST_MEETING = Map.of(
             Personality.CHEERFUL, List.of("Oh! I don't think we've ever really talked! I'm %s!", "Finally! You're the one who never says hi. I'm %s.",
@@ -186,8 +187,8 @@ final class People {
     }
 
     /** What they say when you walk up to them: what they remember, or else whatever they'd have said anyway. */
-    static String greet(RunState s, Student who, boolean isHer, boolean sitting, String usual) {
-        Memory m = memories.computeIfAbsent(who.id(), k -> new Memory());
+    static String greet(RunState s, java.util.UUID you, Student who, boolean isHer, boolean sitting, String usual) {
+        Memory m = memories.computeIfAbsent(you, k -> new HashMap<>()).computeIfAbsent(who.id(), k -> new Memory());
         boolean first = m.talks == 0, today = m.lastDay == s.day, recent = today && s.minute - m.lastMinute < PESTERING_WITHIN;
         int since = s.day - m.lastDay;
         m.pestered = recent ? m.pestered + 1 : 0;
@@ -217,7 +218,7 @@ final class People {
     }
 
     /** You went fishing for what they know. They'll remember that tomorrow. */
-    static void askedAround(int id) {
-        memories.computeIfAbsent(id, k -> new Memory()).askedAround = true;
+    static void askedAround(java.util.UUID you, int id) {
+        memories.computeIfAbsent(you, k -> new HashMap<>()).computeIfAbsent(id, k -> new Memory()).askedAround = true;
     }
 }

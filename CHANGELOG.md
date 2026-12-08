@@ -23,6 +23,7 @@ Versions before 1.3.0 weren't tagged at the time; their entries were written up 
 - What a girl told you while she sheltered at yours or sat on your sofa went in your bag even when it was only someone's club or street. Like everything else you overhear, only the odd things go in now.
 - In a party, if someone left the game (or was taken) while a girl was at their door, she stayed stood on the step for the rest of the run, and nobody could walk to school with her. She goes home now.
 - A girl who came in out of plain rain, with no storm, still talked about the thunder going over and hugged her knees at it. She only does that in a storm now.
+- In a party, people remembered all of you as one. Once one of you had met a girl she never introduced herself to the others, and if one of you kept bothering her she was fed up with whichever of you came next. Everyone remembers each of you for yourself now.
 
 ## 1.6.1 — 7 December 2026
 

@@ -3076,7 +3076,7 @@ public final class RunManager {
             s.markDirty();
             prefix = Clothes.remark(who.personality(), o) + " ";
         }
-        sendDialogue(player, who, prefix + People.greet(s, who, isHer, student.isSittingDown(), usual) + Dialogue.mood(who, s.fondness[who.id()]) + Rumours.line(s));
+        sendDialogue(player, who, prefix + People.greet(s, player.getUuid(), who, isHer, student.isSittingDown(), usual) + Dialogue.mood(who, s.fondness[who.id()]) + Rumours.line(s));
     }
 
     public static void choose(ServerPlayerEntity player, int studentId, int option) {
@@ -3146,7 +3146,7 @@ public final class RunManager {
         } else if (option == Dialogue.STRANGE) {
             line = askedAboutStrange(s, who);
             tellClueFound(player, s, who);
-            People.askedAround(studentId);
+            People.askedAround(player.getUuid(), studentId);
         } else {
             return;
         }
@@ -4711,10 +4711,10 @@ public final class RunManager {
                 later(400, () -> Kokuhaku.LOG.info("HUMAN chatting {}", near.stream().filter(StudentEntity::isChatting).count()));
                 later(80, () -> {
                     Student who = Roster.get(near.get(1).getSkin());
-                    Kokuhaku.LOG.info("HUMAN first {}", People.greet(s, who, false, false, "USUAL"));
-                    for (int i = 0; i < 4; i++) Kokuhaku.LOG.info("HUMAN again {}", People.greet(s, who, false, false, "USUAL"));
+                    Kokuhaku.LOG.info("HUMAN first {}", People.greet(s, p.getUuid(), who, false, false, "USUAL"));
+                    for (int i = 0; i < 4; i++) Kokuhaku.LOG.info("HUMAN again {}", People.greet(s, p.getUuid(), who, false, false, "USUAL"));
                     s.minute += 400;
-                    Kokuhaku.LOG.info("HUMAN later {}", People.greet(s, who, false, true, "USUAL"));
+                    Kokuhaku.LOG.info("HUMAN later {}", People.greet(s, p.getUuid(), who, false, true, "USUAL"));
                     s.minute -= 400;
                     int home = 0;
                     for (int i = 0; i < Roster.TOTAL; i++) if (People.stayingHome(s, i)) home++;
