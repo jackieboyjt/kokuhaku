@@ -214,7 +214,8 @@ public final class Journey {
     /** The words on the black: where you're going, and anything else you notice in the dark. */
     public static void render(DrawContext context, TextRenderer text, int width, int height) {
         long e = elapsed();
-        long until = lifted != 0 ? lifted : Math.max(liftAt(), e + WORDS_OUT_MS + 1);
+        // Gone before the light starts back, however long the platform takes to be ready.
+        long until = liftAt();
         float black = blackness();
         // Lights going past the window, now and then, through your eyelids.
         if (black > 0.5f && speed() > 0.2f) {

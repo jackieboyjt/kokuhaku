@@ -20,7 +20,7 @@ public class TicketScreen extends Screen {
     public record Stop(String name, String kana, String romaji, int fare, int minutes) {
     }
 
-    private static final int PANEL_WIDTH = 320, ROW = 17, KANA_COLUMN = 70;
+    private static final int PANEL_WIDTH = 350, ROW = 17, KANA_COLUMN = 70;
     private static final long DEV_SHOT_MS = 1400, DEV_PICK_MS = 1900;
 
     private final int from, yen, minute, depart, pick;
@@ -106,12 +106,12 @@ public class TicketScreen extends Screen {
         Ui.backdrop(context, this);
         int x = left(), y = top(), bottom = y + 58 + rows.size() * ROW + 8 + ROW + 18;
         Ui.panel(context, x, y, x + PANEL_WIDTH, bottom, 1f);
-        Ui.heading(context, textRenderer, KokuhakuClient.menuText("Tickets").append(Text.literal("  きっぷ")), width / 2, y + 8, 1.2f, 1f);
+        Ui.heading(context, textRenderer, Text.empty().append(KokuhakuClient.menuText("Tickets  ")).append(Text.literal("きっぷ")), width / 2, y + 8, 1.2f, 1f);
         Stop here = stops.get(from);
-        Text at = KokuhakuClient.menuText("From " + here.name() + "   ").append(Text.literal(here.kana()));
+        Text at = Text.empty().append(KokuhakuClient.menuText("From " + here.name() + "   ")).append(Text.literal(here.kana()));
         context.drawCenteredTextWithShadow(textRenderer, at, width / 2, y + 30, Ui.SOFT);
         String next = depart < 0 ? "No more trains tonight" : depart == minute ? "Train now boarding" : "Next train " + Schedule.clock(depart);
-        Text line = KokuhakuClient.menuText(next + "      ").append(KokuhakuClient.menuText("You have " + Schedule.yen(yen)).styled(s -> s.withColor(0xD8B860)));
+        Text line = Text.empty().append(KokuhakuClient.menuText(next + "      ")).append(KokuhakuClient.menuText("You have " + Schedule.yen(yen)).styled(s -> s.withColor(0xD8B860)));
         context.drawCenteredTextWithShadow(textRenderer, line, width / 2, y + 42, depart < 0 ? Ui.ACCENT : Ui.MUTED);
         super.render(context, mouseX, mouseY, delta);
         for (int r = 0; r < rows.size(); r++) {

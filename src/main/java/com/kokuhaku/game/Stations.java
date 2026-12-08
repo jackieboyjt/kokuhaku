@@ -10,8 +10,6 @@ import net.minecraft.block.Blocks;
 import net.minecraft.block.entity.HangingSignBlockEntity;
 import net.minecraft.block.entity.SignBlockEntity;
 import net.minecraft.block.entity.SignText;
-import net.minecraft.block.enums.BlockHalf;
-import net.minecraft.block.enums.WallMountLocation;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -91,7 +89,7 @@ public final class Stations {
             new Stop("Hamaura", "はまうら", "Hamaura", new Frame(-436, 100, Direction.SOUTH, Direction.EAST), true),
             new Stop(Railway.FESTIVAL_NAME, "まつりひろば", "Matsuri-Hiroba", new Frame(-444, -64, Direction.SOUTH, Direction.WEST), false),
             new Stop("Koun-ji Temple", "こううんじ", "Koun-ji", new Frame(-436, -119, Direction.SOUTH, Direction.EAST), true),
-            new Stop("Mt. Chinetsu Ski Resort", "ちねつやま", "Chinetsu-Yama", new Frame(-444, -226, Direction.SOUTH, Direction.WEST), false)));
+            new Stop("Mt. Chinetsu Skiing", "ちねつやま", "Chinetsu-Yama", new Frame(-444, -226, Direction.SOUTH, Direction.WEST), false)));
 
     /** The ticket machine's blocks, and whose they are. */
     private static final Map<BlockPos, Integer> machines = new HashMap<>();
@@ -271,14 +269,13 @@ public final class Stations {
         if (world.getBlockEntity(hanging) instanceof HangingSignBlockEntity) sign(world, hanging, "", stop.kana, stop.romaji);
         // The ticket machine, by the way down.
         BlockPos machine = f.at(LENGTH - 2, inner, y);
-        set(world, machine, Blocks.QUARTZ_BLOCK.getDefaultState());
-        set(world, machine.up(), Blocks.DROPPER.getDefaultState().with(Properties.FACING, toTrack));
-        BlockPos button = machine.offset(toTrack);
-        set(world, button, Blocks.POLISHED_BLACKSTONE_BUTTON.getDefaultState().with(Properties.WALL_MOUNT_LOCATION, WallMountLocation.WALL).with(Properties.HORIZONTAL_FACING, toTrack));
-        BlockPos label = machine.up().offset(toTrack);
+        // A plain grey body with its screen and buttons at the top: the map's ovens, turned to face you.
+        set(world, machine, Blocks.FURNACE.getDefaultState().with(Properties.HORIZONTAL_FACING, f.away));
+        set(world, machine.up(), Blocks.FURNACE.getDefaultState().with(Properties.HORIZONTAL_FACING, toTrack));
+        BlockPos label = machine.offset(toTrack);
         set(world, label, Blocks.BIRCH_WALL_SIGN.getDefaultState().with(Properties.HORIZONTAL_FACING, toTrack));
         sign(world, label, "きっぷ", "Tickets", "");
-        for (BlockPos at : List.of(machine, machine.up(), button, label)) machines.put(at.toImmutable(), index);
+        for (BlockPos at : List.of(machine, machine.up(), label)) machines.put(at.toImmutable(), index);
     }
 
     // ------------------------------------------------------------------ tickets
@@ -421,7 +418,7 @@ public final class Stations {
         for (Stop stop : STOPS) {
             float along = stop.frame.along.asRotation(), back = stop.frame.along.getOpposite().asRotation();
             float lean = stop.frame.away.rotateYClockwise() == stop.frame.along ? -18f : 18f;
-            RunManager.later(t, () -> devLook(p, stop, -1, 2, along + lean, 6f));
+            RunManager.later(t, () -> devLook(p, stop, 0, 2, along + lean, 6f));
             RunManager.later(t + 60, () -> devShot(p));
             RunManager.later(t + 70, () -> devLook(p, stop, LENGTH, 1, back - lean, 6f));
             RunManager.later(t + 130, () -> devShot(p));
