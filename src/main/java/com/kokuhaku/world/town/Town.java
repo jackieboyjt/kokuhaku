@@ -526,10 +526,12 @@ public final class Town {
 
     private void vending(String place, int dx, int dz) {
         BlockPos p = graph.pos(place(place));
-        vendingMachines.add(new BlockPos(p.getX() + dx, p.getY(), p.getZ() + dz));
-        set(p.getX() + dx, p.getY(), p.getZ() + dz, ModBlocks.VENDING_MACHINE.getDefaultState());
-        // Its top half, so it can be clicked where you're looking.
-        set(p.getX() + dx, p.getY() + 1, p.getZ() + dz, ModBlocks.VENDING_MACHINE_TOP.getDefaultState());
+        BlockPos at = new BlockPos(p.getX() + dx, p.getY(), p.getZ() + dz);
+        vendingMachines.add(at);
+        if (world == null) return;
+        // Facing the spot it's beside, unless there's a wall to put its back to; both halves, so the top clicks too.
+        Direction toward = Math.abs(dx) >= Math.abs(dz) ? (dx > 0 ? Direction.WEST : Direction.EAST) : (dz > 0 ? Direction.NORTH : Direction.SOUTH);
+        com.kokuhaku.block.MachineBlocks.place(world, at, com.kokuhaku.block.MachineBlocks.drinkFor(at.getX(), at.getZ()), com.kokuhaku.block.MachineBlocks.faceOut(world, at, toward));
     }
 
     /** A board at eye height beside a spot. */

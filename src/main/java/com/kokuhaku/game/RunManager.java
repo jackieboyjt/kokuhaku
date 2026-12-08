@@ -4692,6 +4692,7 @@ public final class RunManager {
                 loseGuess(p, s);
             });
             case "vista" -> later(60, () -> devVista(p, 0));
+            case "machines" -> later(60, () -> { com.kokuhaku.block.MachineBlocks.devShowroom(p.getServerWorld()); devVista(p, 0); });
             case "zones" -> later(60, () -> Zones.dev(p, s));
             case "pregen" -> later(60, () -> devPregen(p, -84, -44));
             case "anim" -> later(60, () -> {

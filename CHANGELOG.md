@@ -6,6 +6,9 @@ Versions before 1.3.0 weren't tagged at the time; their entries were written up 
 ## 1.7.1 — unreleased
 
 ### New
+- **Proper vending machines.** The drinks machines round town are real machines now, two blocks tall and built in detail: a lit window with three shelves of sample cans and bottles, each with its price, a blue つめた～い or red あたたか～い label and a button with its little lamp; a lit brand header and poster; the coin and note slots, the red counter, the e-money pad, the change lever, the change cup and the take-out flap at the bottom. They come in four liveries, white, red, blue and green, and stay lit all night. They stand in pairs against shop walls, now and then with a cigarette machine, and often with the can and bottle bins beside them. Right-click either half to buy a drink, as before.
+- **The station ticket machine.** Every platform has a proper ticket machine: a sloping lit touch screen of fares, the note, coin and IC card slots, the ticket and change outlet, and a lit きっぷうりば sign on top.
+- **Street props.** Red 〒 post boxes with their two slots and collection times, green public phones on their stands beside some of them, a row of gachapon capsule machines, and a galvanised bike rack.
 
 ### Changed
 

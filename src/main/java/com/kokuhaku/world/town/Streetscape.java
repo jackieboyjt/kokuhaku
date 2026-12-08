@@ -505,8 +505,8 @@ final class Streetscape {
     }
 
     /**
-     * A snack machine and a drinks machine side by side with their backs to a shop wall, here and there round the
-     * town. They work like the town's own machines.
+     * Two drinks machines side by side with their backs to a shop wall (now and then one of them sells cigarettes),
+     * and the can and bottle bins beside them, here and there round the town. They work like the town's own machines.
      */
     private int vendingMachines() {
         List<BlockPos> placed = new ArrayList<>();
@@ -523,13 +523,28 @@ final class Streetscape {
                 boolean near = false;
                 for (BlockPos p : placed) near |= Math.abs(p.getX() - x) + Math.abs(p.getZ() - z) < 40;
                 if (near) continue;
-                put(x, STREET, z, Blocks.BARREL.getDefaultState().with(Properties.FACING, out));
-                put(x2, STREET, z2, Blocks.DROPPER.getDefaultState().with(Properties.FACING, out));
+                // Two machines in different liveries, and the bins for the empties beside them if there's room.
+                Block first = com.kokuhaku.block.MachineBlocks.drinkFor(x, z), second = com.kokuhaku.block.MachineBlocks.drinkFor(x2, z2);
+                if (second == first) second = com.kokuhaku.block.MachineBlocks.DRINKS.get((com.kokuhaku.block.MachineBlocks.DRINKS.indexOf(first) + 1) % com.kokuhaku.block.MachineBlocks.DRINKS.size());
+                machine(x, z, first, out);
+                machine(x2, z2, hash(x, z, 22) % 7 == 0 ? com.kokuhaku.block.MachineBlocks.CIGARETTE : second, out);
+                int x3 = x2 + side.getOffsetX(), z3 = z2 + side.getOffsetZ();
+                if (free(x3, z3, BESIDE_THE_WAY) && wall(x3 - out.getOffsetX(), z3 - out.getOffsetZ())) {
+                    put(x3, STREET, z3, com.kokuhaku.block.MachineBlocks.facing(com.kokuhaku.block.MachineBlocks.RECYCLE_BIN, out));
+                    count++;
+                }
                 placed.add(new BlockPos(x, STREET, z));
                 count += 2;
             }
         }
         return count;
+    }
+
+    /** One of the modelled machines, both halves, its back to the wall. */
+    private void machine(int x, int z, Block block, Direction out) {
+        BlockState base = com.kokuhaku.block.MachineBlocks.facing(block, out);
+        put(x, STREET, z, base);
+        put(x, STREET + 1, z, com.kokuhaku.block.MachineBlocks.top(out, base.getLuminance() > 0));
     }
 
     /**
@@ -687,9 +702,16 @@ final class Streetscape {
                     boolean near = false;
                     for (BlockPos b : boxes) near |= Math.abs(b.getX() - x) + Math.abs(b.getZ() - z) < 35;
                     if (near) continue;
-                    put(x, STREET, z, Blocks.RED_NETHER_BRICK_WALL.getDefaultState());
+                    put(x, STREET, z, com.kokuhaku.block.MachineBlocks.facing(com.kokuhaku.block.MachineBlocks.POST_BOX, out));
                     boxes.add(new BlockPos(x, STREET, z));
                     count++;
+                    // Every so often a green public phone beside it, against the same wall.
+                    Direction along = out.rotateYClockwise();
+                    int px = x + along.getOffsetX() * 2, pz = z + along.getOffsetZ() * 2;
+                    if (hash(x, z, 93) % 3 == 0 && free(px, pz, BESIDE_THE_WAY) && wall(px - out.getOffsetX(), pz - out.getOffsetZ())) {
+                        put(px, STREET, pz, com.kokuhaku.block.MachineBlocks.facing(com.kokuhaku.block.MachineBlocks.PUBLIC_PHONE, out));
+                        count++;
+                    }
                 } else if (roll < 4) {
                     Direction along = out.rotateYClockwise();
                     String[] look = NOBORI[hash(x, z, 92) % NOBORI.length];

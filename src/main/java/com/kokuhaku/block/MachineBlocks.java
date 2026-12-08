@@ -115,6 +115,20 @@ public final class MachineBlocks {
         if (block instanceof MachineBlock m && m.tall()) world.setBlockState(pos.up(), top(facing, base.getLuminance() > 0), flags);
     }
 
+    /**
+     * Which way a machine at pos should face: away from a wall behind it, onto open ground, if there's a way that
+     * does that; otherwise the fallback.
+     */
+    public static Direction faceOut(BlockView world, BlockPos pos, Direction fallback) {
+        if (world == null) return fallback;
+        for (Direction d : new Direction[]{fallback, fallback.rotateYClockwise(), fallback.rotateYCounterclockwise(), fallback.getOpposite()}) {
+            BlockPos back = pos.offset(d.getOpposite()), front = pos.offset(d);
+            if (world.getBlockState(back).isOpaqueFullCube(world, back) && world.getBlockState(back.up()).isOpaqueFullCube(world, back.up())
+                    && world.getBlockState(front).getCollisionShape(world, front).isEmpty() && world.getBlockState(front.up()).getCollisionShape(world, front.up()).isEmpty()) return d;
+        }
+        return fallback;
+    }
+
     /** Whether right-clicking here buys a drink: either half of one of the drinks machines. */
     public static boolean sellsDrinks(BlockView world, BlockPos pos) {
         BlockState s = world.getBlockState(pos);
@@ -128,6 +142,34 @@ public final class MachineBlocks {
         BlockState s = world.getBlockState(pos);
         if (s.isOf(MACHINE_TOP)) s = world.getBlockState(pos.down());
         return s.isOf(CIGARETTE);
+    }
+
+    /** Where the developer showroom is built: in the air, clear of everything. */
+    public static final BlockPos SHOWROOM = new BlockPos(-560, 170, 320);
+
+    /**
+     * Developer testing only (KOKUHAKU_STAGE=machines): every machine in a row against a wall, on a floor in the
+     * air, facing south, so they can be photographed by day and at night. Pairs of drink machines and a bin at the
+     * left, as they'd stand in town.
+     */
+    public static void devShowroom(net.minecraft.server.world.ServerWorld world) {
+        int x0 = SHOWROOM.getX(), y = SHOWROOM.getY(), z0 = SHOWROOM.getZ();
+        for (int x = x0 - 2; x <= x0 + 27; x++) {
+            for (int z = z0 - 1; z <= z0 + 9; z++) {
+                world.setBlockState(new BlockPos(x, y - 1, z), (x + z) % 2 == 0 ? Blocks.SMOOTH_STONE.getDefaultState() : Blocks.LIGHT_GRAY_CONCRETE.getDefaultState());
+                for (int h = 0; h < 4; h++) world.setBlockState(new BlockPos(x, y + h, z), z == z0 - 1 ? Blocks.WHITE_CONCRETE.getDefaultState() : Blocks.AIR.getDefaultState());
+            }
+        }
+        Block[] row = {DRINK_WHITE, DRINK_RED, RECYCLE_BIN, DRINK_BLUE, DRINK_GREEN, CIGARETTE, TICKET, GACHAPON, GACHAPON, POST_BOX, PUBLIC_PHONE, BIKE_RACK, BIKE_RACK};
+        int[] at = {0, 1, 2, 4, 5, 7, 9, 11, 12, 14, 16, 18, 19};
+        for (int i = 0; i < row.length; i++) {
+            BlockPos pos = new BlockPos(x0 + at[i], y, z0);
+            place(world, pos, row[i], Direction.SOUTH);
+            if (i == 8) world.setBlockState(pos, world.getBlockState(pos).with(Gachapon.ALT, true), Block.NOTIFY_LISTENERS);
+        }
+        // The old machine, which has no facing of its own, for comparison.
+        world.setBlockState(new BlockPos(x0 + 26, y, z0 + 3), ModBlocks.VENDING_MACHINE.getDefaultState());
+        world.setBlockState(new BlockPos(x0 + 26, y + 1, z0 + 3), ModBlocks.VENDING_MACHINE_TOP.getDefaultState());
     }
 
     /** The gachapon stand, with a second set of prizes. */

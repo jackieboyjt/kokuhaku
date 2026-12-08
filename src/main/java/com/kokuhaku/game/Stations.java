@@ -269,13 +269,9 @@ public final class Stations {
         if (world.getBlockEntity(hanging) instanceof HangingSignBlockEntity) sign(world, hanging, "", stop.kana, stop.romaji);
         // The ticket machine, by the way down.
         BlockPos machine = f.at(LENGTH - 2, inner, y);
-        // A plain grey body with its screen and buttons at the top: the map's ovens, turned to face you.
-        set(world, machine, Blocks.FURNACE.getDefaultState().with(Properties.HORIZONTAL_FACING, f.away));
-        set(world, machine.up(), Blocks.FURNACE.getDefaultState().with(Properties.HORIZONTAL_FACING, toTrack));
-        BlockPos label = machine.offset(toTrack);
-        set(world, label, Blocks.BIRCH_WALL_SIGN.getDefaultState().with(Properties.HORIZONTAL_FACING, toTrack));
-        sign(world, label, "きっぷ", "Tickets", "");
-        for (BlockPos at : List.of(machine, machine.up(), label)) machines.put(at.toImmutable(), index);
+        // Its lit sign says what it is; the screen, slots and outlet face the platform.
+        com.kokuhaku.block.MachineBlocks.place(world, machine, com.kokuhaku.block.MachineBlocks.TICKET, toTrack);
+        for (BlockPos at : List.of(machine, machine.up())) machines.put(at.toImmutable(), index);
     }
 
     // ------------------------------------------------------------------ tickets

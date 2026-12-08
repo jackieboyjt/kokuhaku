@@ -4,5 +4,17 @@
   "entity.kokuhaku.student": "Student",
   "item.kokuhaku.bat": "Baseball Bat","item.kokuhaku.room_key": "Room Key",
   "block.kokuhaku.futon": "Futon",
-  "block.kokuhaku.photos": "Photographs"
+  "block.kokuhaku.photos": "Photographs",
+  "block.kokuhaku.drink_machine_white": "Drinks Machine (White)",
+  "block.kokuhaku.drink_machine_red": "Drinks Machine (Red)",
+  "block.kokuhaku.drink_machine_blue": "Drinks Machine (Blue)",
+  "block.kokuhaku.drink_machine_green": "Drinks Machine (Green)",
+  "block.kokuhaku.cigarette_machine": "Cigarette Machine",
+  "block.kokuhaku.ticket_machine": "Ticket Machine",
+  "block.kokuhaku.gachapon": "Gachapon",
+  "block.kokuhaku.post_box": "Post Box",
+  "block.kokuhaku.recycle_bin": "Can and Bottle Bins",
+  "block.kokuhaku.public_phone": "Public Phone",
+  "block.kokuhaku.bike_rack": "Bike Rack",
+  "block.kokuhaku.machine_top": "Machine"
 }
