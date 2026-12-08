@@ -612,7 +612,10 @@ final class Keepsakes {
     /** A long way behind you in the rain, under a black umbrella. She keeps the same distance. */
     private static void umbrella(ServerPlayerEntity p, RunState s) {
         Vec3d at = behind(p, 18, 26);
-        if (at == null) return;
+        if (at == null) {
+            Kokuhaku.LOG.info("Keepsakes: nowhere behind you for the umbrella");
+            return;
+        }
         StudentEntity e = appear(p, s, at, Keep.UMBRELLA, 20 * 50);
         if (e != null) e.setDoing(StudentEntity.UNDER_UMBRELLA);
         Shadow.saw(s, "She followed you in the rain under a black umbrella. She never got any closer. She didn't need to.");
@@ -714,6 +717,19 @@ final class Keepsakes {
     // ------------------------------------------------------------------ developer testing
 
     /** Developer testing only: KOKUHAKU_STAGE=keep_<name> sets up one of these (keep_fixation: the stares). */
+    /** Out in the open, some way from the school doors. */
+    private static void devOutside(ServerPlayerEntity p, double from) {
+        Town town = RunManager.town();
+        BlockPos foyer = town.graph.pos(town.place("foyer"));
+        for (BlockPos at : BlockPos.iterateOutwards(foyer, 40, 3, 40)) {
+            Vec3d v = Vec3d.ofBottomCenter(at);
+            if (v.distanceTo(Vec3d.ofBottomCenter(foyer)) > from && RunManager.standable(p.getServerWorld(), at) && p.getServerWorld().isSkyVisible(at.up())) {
+                p.teleport(p.getServerWorld(), v.x, v.y, v.z, 0f, 0f);
+                return;
+            }
+        }
+    }
+
     static boolean dev(ServerPlayerEntity p, RunState s, String stage) {
         if (stage == null || !stage.startsWith("keep_")) return false;
         String what = stage.substring(5).toUpperCase();
@@ -775,7 +791,8 @@ final class Keepsakes {
             case UMBRELLA -> {
                 Rain.devStorm();
                 s.minute = 16 * 60;
-                RunManager.later(40, () -> {
+                RunManager.later(20, () -> devOutside(p, 30));
+                RunManager.later(60, () -> {
                     umbrella(p, s);
                     if (figure != null) {
                         Vec3d f = figure.getPos();
@@ -788,17 +805,7 @@ final class Keepsakes {
             case GATE -> {
                 s.minute = Schedule.EVENING + 40;
                 p.getServerWorld().setTimeOfDay(Schedule.worldTime(s.day, s.minute));
-                Town town = RunManager.town();
-                BlockPos foyer = town.graph.pos(town.place("foyer"));
-                RunManager.later(20, () -> {
-                    for (BlockPos at : BlockPos.iterateOutwards(foyer, 40, 3, 40)) {
-                        Vec3d v = Vec3d.ofBottomCenter(at);
-                        if (v.distanceTo(Vec3d.ofBottomCenter(foyer)) > 22 && RunManager.standable(p.getServerWorld(), at) && p.getServerWorld().isSkyVisible(at.up())) {
-                            p.teleport(p.getServerWorld(), v.x, v.y, v.z, 0f, 0f);
-                            break;
-                        }
-                    }
-                });
+                RunManager.later(20, () -> devOutside(p, 22));
                 RunManager.later(50, () -> {
                     gate(p, s);
                     if (figure != null) {
@@ -815,18 +822,21 @@ final class Keepsakes {
                     if (shrineAt != null) {
                         RunManager.later(60, () -> {
                             Talk.choose(p, 0);
-                            Vec3d v = shrineAt.add(shrineAt.subtract(Vec3d.ofBottomCenter(shrine.get(0))).normalize().multiply(1.5));
-                            BlockPos c = BlockPos.ofFloored(shrineAt);
-                            p.teleport(p.getServerWorld(), v.x, v.y, v.z, 0f, 15f);
+                            // Stand back far enough to see it all, and not yet close enough to be asked about it.
+                            BlockPos c = shrine.get(5).down();
+                            Vec3d out = shrineAt.subtract(Vec3d.ofBottomCenter(c)).normalize();
+                            Vec3d v = shrineAt.add(out.multiply(3.2));
                             Vec3d f = Vec3d.ofCenter(c.up());
                             float yaw = (float) (Math.toDegrees(Math.atan2(f.z - v.z, f.x - v.x)) - 90);
-                            p.networkHandler.requestTeleport(v.x, v.y, v.z, yaw, 20f);
+                            p.teleport(p.getServerWorld(), v.x, v.y, v.z, yaw, 22f);
+                            p.networkHandler.requestTeleport(v.x, v.y, v.z, yaw, 22f);
+                            RunManager.later(90, () -> p.networkHandler.requestTeleport(shrineAt.x, shrineAt.y, shrineAt.z, yaw, 30f));
                         });
                     }
                 });
                 shot.accept(70);
-                shot.accept(140);
-                shot.accept(220);
+                shot.accept(150);
+                shot.accept(260);
             }
             case CALLS, WHO_WAS_SHE, MINE -> {
                 if (k == Keep.WHO_WAS_SHE) Whispers.talkedTo(s, Roster.active(1).get(0));
