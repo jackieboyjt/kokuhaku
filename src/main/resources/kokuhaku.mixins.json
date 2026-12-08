@@ -15,6 +15,7 @@
     "ChatHudMixin",
     "CreateSodiumMixin",
     "DisconnectedScreenAccessor",
+    "DistanceHazeMixin",
     "GameRendererMixin",
     "GlBlendStateAccessor",
     "InGameHudMixin",

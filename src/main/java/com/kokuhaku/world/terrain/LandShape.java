@@ -160,6 +160,9 @@ public final class LandShape {
             double s = fbm(stacks, x / 60.0, z / 60.0, 3);
             if (s > 0.3) h = Math.max(h, h + (SEA + 6 + 9 * cliffy + fine - h) * smooth(0.3, 0.42, s));
         }
+        // Out at the edge of it all: islands in the bay, and the ring of mountains round the land.
+        h = Horizon.islands(this, x, z, d, h, coast);
+        h = Horizon.raise(this, x, z, d, h, coast);
         double ski = skiClear(x, z);
         if (ski > 0) h = MathHelper.lerp(ski, h, GRADE + 0.4 * fine);
         return h;

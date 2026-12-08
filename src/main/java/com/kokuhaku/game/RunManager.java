@@ -1175,6 +1175,7 @@ public final class RunManager {
         Paths.tick();
         ForestScares.tick(s, living(server));
         Zones.tick(s, living(server));
+        WorldEdge.tick(living(server));
         LunchScene.tick(server, s, living(server), town);
         SchoolLife.tick(server, s, living(server), town);
         TrainRide.tick(s, living(server), town);
