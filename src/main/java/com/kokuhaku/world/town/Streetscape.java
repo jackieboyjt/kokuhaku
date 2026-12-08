@@ -523,9 +523,15 @@ final class Streetscape {
                 };
                 // The odd ones are diagonals: an angled mirror looks between its facing and the next way anticlockwise,
                 // so south-east is south angled, and so on round.
-                StreetBlocks.placeCurveMirror(set, best, facing, octant % 2 == 1);
+                if ((corners + stops) % 3 == 2) {
+                    // Every third gets a 止まれ instead, facing back up the road at whoever's coming to the junction.
+                    StreetBlocks.placeSign(set, best, StreetBlocks.Sign.STOP, facing.getOpposite());
+                    stops++;
+                } else {
+                    StreetBlocks.placeCurveMirror(set, best, facing, octant % 2 == 1);
+                    corners++;
+                }
                 placed.add(best);
-                corners++;
             }
         }
         // Speed limits: on the pavement at the kerb, facing along the street, one to a stretch of town.
@@ -550,10 +556,12 @@ final class Streetscape {
         // The bus stop: the nearest free bit of pavement at the kerb by where the bus waits.
         BlockPos stop = null;
         Direction stopFacing = null;
-        for (int r = 0; r <= 12 && stop == null; r++) {
+        for (int r = 0; r <= 16 && stop == null; r++) {
             for (int x = BUS_X - r; x <= BUS_X + r && stop == null; x++) {
                 for (int z = BUS_Z - r; z <= BUS_Z + r && stop == null; z++) {
-                    if (!inside(x, z) || !free(x, z, BESIDE_THE_WAY) || !air(x, STREET + 2, z)) continue;
+                    // Only a thin pole: it can stand a little nearer where people walk than most things.
+                    if (!inside(x, z) || !standable(x, z) || keepClear[at(x, z)] || taken[at(x, z)] || way[at(x, z)] < 0.6) continue;
+                    if (!air(x, STREET, z) || !air(x, STREET + 1, z) || !air(x, STREET + 2, z)) continue;
                     for (Direction out : Direction.Type.HORIZONTAL) {
                         if (kindAt(x + out.getOffsetX(), z + out.getOffsetZ()) == KERB) {
                             stop = new BlockPos(x, STREET, z);
@@ -579,6 +587,7 @@ final class Streetscape {
                     int end = ok ? z : z - 1;
                     if (run >= 4) {
                         StreetBlocks.placeGuardrail(set, new BlockPos(x, STREET, end - run + 1), new BlockPos(x, STREET, end));
+                        if (rails == 0) com.kokuhaku.Kokuhaku.LOG.info("First guardrail at {} {}", x, end);
                         rails += run;
                     }
                     run = 0;

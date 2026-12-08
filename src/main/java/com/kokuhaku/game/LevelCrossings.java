@@ -125,11 +125,13 @@ final class LevelCrossings {
                 boolean room = true;
                 for (int az = z + facing.getOffsetZ(); facing == Direction.NORTH ? az >= c.middle : az <= c.middle; az += facing.getOffsetZ()) {
                     BlockPos at = new BlockPos(x, GROUND + 1, az);
-                    if (!world.isAir(at)) room = false;
+                    if (!world.isAir(at) && !world.getBlockState(at).isOf(StreetBlocks.CROSSING_GATE_ARM)) room = false;
                     arm.add(at);
                 }
                 if (!room || arm.isEmpty()) continue;
                 put(foot, StreetBlocks.CROSSING_GATE.getDefaultState().with(StreetBlocks.FACING, facing));
+                // Up to start with, whatever it was when the world was saved.
+                for (BlockPos at : arm) if (!world.isAir(at)) put(at, Blocks.AIR.getDefaultState());
                 c.gates.add(foot);
                 c.arms.add(arm);
                 return true;
@@ -166,7 +168,8 @@ final class LevelCrossings {
     private static boolean clear(BlockPos foot, int height) {
         BlockPos below = foot.down();
         if (world.getBlockState(below).getCollisionShape(world, below).isEmpty()) return false;
-        for (int i = 0; i < height; i++) if (!world.isAir(foot.up(i))) return false;
+        // A crossing built before, in a world loaded again, is rebuilt where it stands.
+        for (int i = 0; i < height; i++) if (!world.isAir(foot.up(i)) && !StreetBlocks.isLevelCrossing(world.getBlockState(foot.up(i)))) return false;
         return true;
     }
 

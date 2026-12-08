@@ -139,8 +139,18 @@ public final class Crossings {
     private static boolean room(int x, int z) {
         BlockPos ground = new BlockPos(x, POLE - 1, z);
         if (Town.isRoad(world, x, z, 0) || world.getBlockState(ground).getCollisionShape(world, ground).isEmpty()) return false;
-        for (int y = POLE; y <= ARM + 2; y++) if (!world.isAir(new BlockPos(x, y, z))) return false;
+        for (int y = POLE; y <= ARM + 2; y++) if (!free(new BlockPos(x, y, z))) return false;
         return true;
+    }
+
+    /**
+     * Nothing there, or a post from before: the world keeps what was built when it's loaded again, and an older
+     * town has posts of stacked blocks, which come down to make way.
+     */
+    private static boolean free(BlockPos at) {
+        BlockState s = world.getBlockState(at);
+        return s.isAir() || StreetBlocks.isSignal(s) || s.isOf(net.minecraft.block.Blocks.POLISHED_BLACKSTONE_WALL) || s.isOf(net.minecraft.block.Blocks.LIGHT)
+                || s.isOf(net.minecraft.block.Blocks.LIME_CONCRETE) || s.isOf(net.minecraft.block.Blocks.ORANGE_CONCRETE) || s.isOf(net.minecraft.block.Blocks.RED_CONCRETE) || s.isOf(net.minecraft.block.Blocks.BLACK_CONCRETE);
     }
 
     /**
@@ -164,10 +174,12 @@ public final class Crossings {
         int reach = 0;
         for (int i = 1; i <= ARM_REACH; i++) {
             BlockPos at = top.offset(over, i);
-            if (!world.isAir(at) || !world.isAir(at.up())) break;
+            if (!free(at) || !free(at.up())) break;
             reach = i;
         }
         put(top, StreetBlocks.SIGNAL_POLE_TOP.getDefaultState().with(StreetBlocks.FACING, over));
+        // Whatever's left of an old post above the new one.
+        for (int y = ARM + 1; y <= ARM + 2; y++) if (!world.isAir(new BlockPos(x, y, z))) put(new BlockPos(x, y, z), net.minecraft.block.Blocks.AIR.getDefaultState());
         if (reach == 0) return false;
         for (int i = 1; i < reach; i++) put(top.offset(over, i), StreetBlocks.SIGNAL_ARM.getDefaultState().with(StreetBlocks.AXIS, over.getAxis()));
         BlockPos head = top.offset(over, reach);

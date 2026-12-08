@@ -242,6 +242,16 @@ public final class StreetBlocks {
         set.set(foot, BOLLARD.getDefaultState());
     }
 
+    /** A piece of a crossing's signal post: the post, its arm, the heads, the sign on it. */
+    public static boolean isSignal(BlockState s) {
+        return s.isOf(SIGNAL_POLE) || s.isOf(SIGNAL_POLE_TOP) || s.isOf(SIGNAL_ARM) || s.isOf(SIGNAL_BUTTON) || s.isOf(CAR_SIGNAL) || s.isOf(PED_SIGNAL) || s.isOf(SIGN_CROSSING);
+    }
+
+    /** A piece of a level crossing: a post, its lamps, a gate or a length of its arm. */
+    public static boolean isLevelCrossing(BlockState s) {
+        return s.isOf(CROSSING_POLE) || s.isOf(CROSSING_SIGNAL) || s.isOf(CROSSING_GATE) || s.isOf(CROSSING_GATE_ARM);
+    }
+
     /** True for anything here that stands at the kerb and wants room round it. */
     public static boolean isStreetFurniture(BlockState state) {
         return state.getBlock() instanceof Furniture || state.getBlock() instanceof Facing || state.getBlock() instanceof AxisFurniture;
