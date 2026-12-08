@@ -93,11 +93,13 @@ final class Hamlets {
         c.hamlets.add(new Tanohara(c));
         c.hamlets.add(new Hamaura(c));
         c.hamlets.add(new Kounji(c));
+        c.hamlets.add(new Yamamiya(c));
     }
 
     /** The names on the signposts: kana, then how it reads. */
     static final String TOWN = "ちねつ|Chinetsu", TANOHARA = "たのはら|Tanohara", HAMAURA = "はまうら|Hamaura", KOUNJI = "こううんじ|Koun-ji",
-            SKI = "スキーじょう|Ski ground", STATION = "えき|Station", SEA_SIGN = "うみ|The sea";
+            SKI = "スキーじょう|Ski ground", STATION = "えき|Station", SEA_SIGN = "うみ|The sea",
+            YAMAMIYA = "やまのみや|Hill shrine";
 
     /** The paths between the hamlets, the town's paths out, the ski ground and the railway. */
     static void ways(Country c) {
@@ -106,6 +108,8 @@ final class Hamlets {
         Kounji k = (Kounji) c.hamlets.get(2);
         // West: from the end of the path out of town, down off the hill to Tanohara's lane.
         c.way("tanohara-down", TOWN, TANOHARA, true, false, c.trailPoint(-1, 0, 128), c.trailPoint(-1, 0, 130), p(-934, -58), p(-929, -34), p(-924, -12), p(-921, 1), p(-930, 1));
+        // Up from the west end of Tanohara's lane, a long flight of steps through the woods to the shrine on the shoulder of the hill.
+        c.way("yamamiya", TANOHARA, YAMAMIYA, true, false, p(-981, 0), p(-986, -6), p(-991, -15), p(-996, -24), p(-1001, -31), p(-1004, -37), p(-1004, -40));
         // East: the end of the path out of town up to the temple's back gate.
         c.way("kounji-back", TOWN, KOUNJI, true, false, c.trailPoint(1, 0, 126), c.trailPoint(1, 0, 130), p(-282, -106), p(-283, -112), p(-283, -115));
         // The country lane down the east side of town: from the ski ground's lodge, past the turn for the temple and the
@@ -136,8 +140,8 @@ final class Hamlets {
 
         Tanohara(Country c) {
             super("Tanohara", c, -984, -22, -918, 24);
-            north1 = yard(-980, -19, -952, -5, 0, 3);
-            north2 = yard(-950, -18, -921, -5, 0, 3);
+            north1 = yard(-980, -19, -952, -5, 0, 7);
+            north2 = yard(-950, -18, -921, -5, 0, 7);
             south = yard(-982, -1, -919, 21, 0, 3);
         }
 
@@ -288,6 +292,37 @@ final class Hamlets {
     }
 
     // ================================================================== Koun-ji
+
+    /**
+     * The village's own shrine, up on the shoulder of the hill behind Tanohara: a red torii at the top of the steps, a
+     * little hall under a tiled roof, two stone lanterns, and old cedars round the clearing.
+     */
+    static final class Yamamiya extends Hamlet {
+        final int g;
+
+        Yamamiya(Country c) {
+            super("Yamamiya", c, -1010, -52, -997, -38);
+            g = yard(-1009, -51, -998, -39, 0, 3);
+        }
+
+        @Override
+        void build(Country.Plot p) {
+            for (int x = -1009; x <= -998; x++) {
+                for (int z = -51; z <= -39; z++) {
+                    boolean walk = Math.abs(x + 1004) <= 1 && z >= -46;
+                    p.set(x, g, z, walk ? Blocks.POLISHED_DEEPSLATE.getDefaultState() : Blocks.GRAVEL.getDefaultState());
+                    for (int y = g + 1; y <= g + 8; y++) p.set(x, y, z, B.AIR);
+                }
+            }
+            torii(p, -1004, g + 1, -40, false, 1);
+            house(p, -1006, -50, -1002, -47, g, Direction.SOUTH, Roof.TILE, Wall.TEMPLE, false, 41);
+            toro(p, -1007, g + 1, -43);
+            toro(p, -1001, g + 1, -43);
+            tree(p, -998, g + 1, -51, Tree.CEDAR, 42);
+            tree(p, -998, g + 1, -41, Tree.CEDAR, 43);
+            tree(p, -1009, g + 1, -40, Tree.MAPLE, 44);
+        }
+    }
 
     static final class Kounji extends Hamlet {
         final int precinct, graves;

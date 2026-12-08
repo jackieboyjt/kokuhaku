@@ -41,6 +41,26 @@ village with a pagoda roof:
 | Tanohara (田ノ原), farming | about -950 0, the foot of the hill west of town, the paddies south of it | thatched minka, a red-tin minka, a tiled house, a kura, a shed with a kei truck, a well, vegetable plots, washing lines, persimmon, pine and cherry trees, rice-drying racks, a bus stop with a vending machine, Jizo and a hokora, stone lanterns |
 | Hamaura (浜浦), fishing | about -395 150, on the cove south-east of town | seven close-set houses (three of them two storeys, black boards or white plaster, tile or tin roofs) on two sides of a cross lane, a tobacco shop with its machines, a net store and a boat shed, the co-op shed with fish boxes and the kei truck, a stone jetty with three boats tied up, tetrapods and a harbour light, boats drawn up on the sand, squid-and-net racks, a well, a torii on the rock in the cove |
 | Koun-ji (光雲寺), temple | about -281 -130, on the hill east of town above the paddies | a long flight of steps with lanterns, a roofed gate with lanterns and the temple's name board, a plastered wall with a tiled cap round a gravel precinct, the main hall on a stone platform, a bell tower with a bronze bell, a water basin, stone lanterns, cedars, pine and maple, a terrace of graves with sotoba and flowers |
+| Yamamiya (山宮), hill shrine | about -1004 -45, on the shoulder of the hill behind Tanohara | a long flight of steps up from the end of Tanohara's lane, a red torii, a small hall under a tiled roof, a pair of stone lanterns, cedars and a maple |
+
+## The paths
+
+The town's four paths out each lead somewhere now, and a few country paths join things up:
+
+| Path | From | To |
+|---|---|---|
+| West | the end of the path out of town | down off the hill to Tanohara's lane |
+| Yamamiya | the west end of Tanohara's lane | up the steps to the hill shrine |
+| East | the end of the path out of town | up the hill to Koun-ji's back gate |
+| East lane | the ski ground's lodge | down the east side of town, across the east path, to Hamaura |
+| Temple path | the east lane | across the paddies to the foot of Koun-ji's steps |
+| Shore path | Hamaura | west along the shore to where the south path out of town comes down to the sea |
+| Station | Hamaura | to the town's edge by the halt at the railway's south-east corner |
+| North (with the mountains) | the end of the north path out of town | round the foot of the mountains to the ski ground |
+
+The paths are graded into the land, with stone-brick steps where they're steep, a plank bridge with a rail over each
+river, stone lanterns (and here and there a Jizo) along the way, and a signpost at each end with the names in kana and
+how they read.
 
 ## Rules kept to
 
