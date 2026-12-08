@@ -14,6 +14,10 @@ Versions before 1.3.0 weren't tagged at the time; their entries were written up 
 - **Telephone poles and wires.** The poles along the streets are concrete now, with the yellow-and-black band, step bolts, a crossarm with insulators and a transformer on some, and the wires between them sag in a smooth curve.
 - **Street corners.** Orange curve mirrors look across the corners where streets meet, with 止まれ stop signs on some, speed limit signs along the kerbs, a bus stop where the bus waits, and white guardrail along stretches of the main road.
 
+- The hamlets are lived in now. In Tanohara the farmers work bent over in the paddies and the vegetable rows, an old woman sits out on her veranda, a dog keeps the yard and herons stalk the fields; in Hamaura the fishermen mend nets on the jetty and take the boat out at dawn and in the afternoon, with gulls following it home; at Koun-ji the priest rakes the gravel and rings the bell at six, and someone tends a grave; up at Yamamiya the keeper sweeps under the cedars. They keep to the clock, go indoors at dusk and come out again in the morning.
+- Cats doze on roofs and verandas, and crows gather on the ridges at dusk, calling, before they fly off to roost.
+- You can talk to the country people. They don't have much to say, but some of them have noticed someone walking the lanes at night.
+
 ### Changed
 
 ### Fixed
