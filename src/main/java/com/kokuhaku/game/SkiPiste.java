@@ -311,6 +311,11 @@ final class SkiPiste {
 
     private static BlockPos rest = null;
 
+    /** Where the rest house stands, once it's built. */
+    static BlockPos rest() {
+        return rest;
+    }
+
     /**
      * The rest house on the outside of the fourth turn: a timber hut on a stone footing a step above the snow, its
      * windows lit, a red tin roof under snow, a deck out to the run with a bench and skis stood up in the snow, and

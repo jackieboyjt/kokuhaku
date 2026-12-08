@@ -199,6 +199,13 @@ final class SkiSlope {
         SkiLift.build(world, mountains() ? SkiResort.LIFT_BOTTOM : OLD_LIFT_BOTTOM, mountains() ? SkiResort.LIFT_TOP : OLD_LIFT_TOP, down);
         // A gate at the top of every turn, so you weave through them.
         SkiPiste.dress(world, down, CARVE_WAVE / 2);
+        // The snow on the yard last, once everything it lies against is standing; and none left lying on nothing.
+        SkiResort.yard(world);
+        SkiResort.settle(world, SkiResort.PAD_WEST - 10, SkiResort.PAD_NORTH - 10, SkiResort.PAD_EAST + 10, SkiResort.PAD_SOUTH + 10, FLOOR, FLOOR + 30);
+        Vec3d deck = SkiLift.topDeck();
+        if (deck != null) SkiResort.settle(world, (int) deck.x - 14, (int) deck.z - 14, (int) deck.x + 14, (int) deck.z + 14, (int) deck.y - 4, (int) deck.y + 14);
+        BlockPos rest = SkiPiste.rest();
+        if (rest != null) SkiResort.settle(world, rest.getX() - 10, rest.getZ() - 10, rest.getX() + 10, rest.getZ() + 10, rest.getY() - 2, rest.getY() + 12);
         Kokuhaku.LOG.info("Mt. Chinetsu: lodge, lift and run ready in {} ms ({})", System.currentTimeMillis() - started, mountains() ? "the real mountain" : "the old slope");
     }
 

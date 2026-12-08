@@ -227,17 +227,16 @@ final class SkiResort {
     static void toro(ServerWorld world, int x, int y, int z) {
         set(world, x, y, z, Blocks.POLISHED_DEEPSLATE.getDefaultState());
         set(world, x, y + 1, z, Blocks.DEEPSLATE_BRICK_WALL.getDefaultState().with(Properties.UP, true));
-        set(world, x, y + 2, z, Blocks.LANTERN.getDefaultState());
+        // Hung from its cap, so the light sits on the post and the cap on the light, with no gap between.
+        set(world, x, y + 2, z, Blocks.LANTERN.getDefaultState().with(Properties.HANGING, true));
         set(world, x, y + 3, z, half(Blocks.DEEPSLATE_TILE_SLAB, false));
-        set(world, x, y + 4, z, snow(2));
     }
 
     /** A lamp on a post, for roads and car parks. */
     static void lampPost(ServerWorld world, int x, int y, int z, int height) {
         for (int i = 0; i < height; i++) set(world, x, y + i, z, Blocks.DARK_OAK_FENCE.getDefaultState());
-        set(world, x, y + height, z, Blocks.LANTERN.getDefaultState());
+        set(world, x, y + height, z, Blocks.LANTERN.getDefaultState().with(Properties.HANGING, true));
         set(world, x, y + height + 1, z, half(Blocks.DEEPSLATE_TILE_SLAB, false));
-        set(world, x, y + height + 2, z, snow(1));
     }
 
     /**
@@ -439,7 +438,7 @@ final class SkiResort {
         for (int x = x0; x <= x1; x++) for (int z : new int[]{z0, z1}) dust(world, x, y + 1, z);
         for (int z = z0 + 1; z < z1; z++) for (int x : new int[]{x0, x1}) dust(world, x, y + 1, z);
         if (!tips) return;
-        for (int[] c : new int[][]{{x0 - 1, z0 - 1}, {x1 + 1, z0 - 1}, {x0 - 1, z1 + 1}, {x1 + 1, z1 + 1}}) set(world, c[0], y, c[1], half(Blocks.DEEPSLATE_TILE_SLAB, true));
+        for (int[] c : new int[][]{{x0 - 1, z0 - 1}, {x1 + 1, z0 - 1}, {x0 - 1, z1 + 1}, {x1 + 1, z1 + 1}}) set(world, c[0], y, c[1], half(Blocks.DEEPSLATE_TILE_SLAB, false));
     }
 
     /** A dusting of snow on a roof, missing here and there where it's slid off. */
@@ -822,5 +821,217 @@ final class SkiResort {
             }
         }
         Kokuhaku.LOG.info("Ski base: {} snowy conifers round the yard", planted);
+    }
+
+    // ------------------------------------------------------------------ the snow on the yard, once everything stands on it
+
+    /**
+     * The ways people go across the yard, trodden down: from the car park and the bus up the road, to the inn's door,
+     * the ticket window, the queue for the lift and the kamakura. Each is its points, x z.
+     */
+    private static final double[][][] TRODDEN = {
+            {{-479.5, -318.5}, {-472, -318.5}, {-465, -318}, {-458, -317.5}, {-452, -316.5}, {-447, -314}, {-445.5, -313.6}},
+            {{-445.5, -313.6}, {-441.5, -314.5}, {-438, -316}, {-435.5, -317.6}},
+            {{-462.5, -301}, {-461.5, -306}, {-459, -311}, {-455, -315.5}, {-452, -316.5}},
+            {{-467, -297}, {-464.5, -299}, {-462.5, -301}},
+            {{-473.5, -303}, {-469, -304.5}, {-464.5, -307}, {-461.5, -307}},
+            {{-474, -297}, {-472, -302}, {-471, -309}, {-470.5, -314}, {-470, -318.5}},
+            {{-452, -316.5}, {-450, -311}, {-449.5, -307.5}}};
+    /** Where skis have come in off the run: to the racks by the inn, to the queue for the lift, and round past the booth. */
+    private static final double[][][] TRACKS = {
+            {{-456.5, -333.5}, {-460, -330.5}, {-465, -328}, {-470.5, -326.4}, {-476.2, -325.6}},
+            {{-455.5, -333}, {-451, -330.6}, {-445, -327}, {-440, -322.5}, {-436.5, -319}},
+            {{-458, -332.5}, {-462.5, -327}, {-463.5, -322}, {-461.5, -319}}};
+    /** Heaps of snow shovelled off the paths and ploughed off the car park: x, z, the two radii, and how high in eighths. */
+    private static final double[][] HEAPS = {
+            {-498.5, -300.5, 3.2, 2.2, 15}, {-498.5, -277.5, 3, 2.4, 13}, {-494, -301, 2, 1.6, 9}, {-466.5, -277.5, 1.8, 2.2, 11},
+            {-466, -326.5, 2.6, 1.6, 11}, {-458.5, -321.5, 1.6, 1.3, 8}, {-427.5, -313, 2.2, 2.8, 13}, {-440.5, -319.5, 1.4, 1.4, 7},
+            {-505, -343, 3, 2, 12}, {-418.5, -300, 2.4, 3, 12}, {-487, -334, 2.4, 1.6, 10}};
+
+    private static double toSegment(double x, double z, double[] a, double[] b) {
+        double vx = b[0] - a[0], vz = b[1] - a[1], len = vx * vx + vz * vz;
+        double t = len < 1e-9 ? 0 : Math.max(0, Math.min(1, ((x - a[0]) * vx + (z - a[1]) * vz) / len));
+        return Math.hypot(x - (a[0] + vx * t), z - (a[1] + vz * t));
+    }
+
+    private static double toLines(double x, double z, double[][][] lines) {
+        double best = Double.MAX_VALUE;
+        for (double[][] line : lines) for (int i = 0; i + 1 < line.length; i++) best = Math.min(best, toSegment(x, z, line[i], line[i + 1]));
+        return best;
+    }
+
+    /** Gentle lumps and hollows, a few blocks across: 0 to 1. */
+    private static double lumps(double x, double z, int cell, int salt) {
+        double fx = x / cell, fz = z / cell;
+        int ix = (int) Math.floor(fx), iz = (int) Math.floor(fz);
+        double tx = fx - ix, tz = fz - iz;
+        tx = tx * tx * (3 - 2 * tx);
+        tz = tz * tz * (3 - 2 * tz);
+        double a = hash(ix + salt, iz) % 1000 / 1000.0, b = hash(ix + 1 + salt, iz) % 1000 / 1000.0;
+        double c = hash(ix + salt, iz + 1) % 1000 / 1000.0, d = hash(ix + 1 + salt, iz + 1) % 1000 / 1000.0;
+        return (a + (b - a) * tx) * (1 - tz) + (c + (d - c) * tx) * tz;
+    }
+
+    /** How high something stands in the yard here for snow to drift up against: a wall, a post, a fence, a heap. */
+    private static int stands(ServerWorld world, int x, int z) {
+        int high = 0;
+        for (int y = FLOOR; y <= FLOOR + 2; y++) {
+            BlockPos at = new BlockPos(x, y, z);
+            BlockState s = world.getBlockState(at);
+            if (s.isAir() || s.isOf(Blocks.SNOW) || s.isOf(Blocks.LIGHT) || s.isIn(BlockTags.ALL_SIGNS) || s.isIn(BlockTags.BANNERS) || s.isIn(BlockTags.WOOL_CARPETS)) break;
+            if (s.isFullCube(world, at) || s.isIn(BlockTags.FENCES) || s.isIn(BlockTags.WALLS) || s.getBlock() instanceof net.minecraft.block.PaneBlock || s.getBlock() instanceof StairsBlock || s.getBlock() instanceof SlabBlock) high++;
+            else break;
+        }
+        return high;
+    }
+
+    /** Ploughed and kept clear: the roads and the car park. */
+    private static boolean ploughed(int x, int z) {
+        return x >= ROAD_WEST && x <= ROAD_EAST && z >= PARK_NORTH - 4 || x >= PARK_WEST && x <= PARK_EAST && z >= PARK_NORTH && z <= PARK_SOUTH
+                || x <= PARK_WEST && z >= WEST_GATE.getZ() - 1 && z <= WEST_GATE.getZ() + 1;
+    }
+
+    /**
+     * The snow on the yard, the way it lies after a week of it: a little uneven all over, banked up against every wall
+     * and fence and drifted deeper on their lee side, trodden down to grit and slush along the ways people go, pressed
+     * into two grooves where skis have come in off the run, and heaped up where it's been shovelled off the paths and
+     * ploughed off the car park. Only open ground under the sky: never under the eaves, on a step, a deck or a path
+     * that's been laid.
+     */
+    static void yard(ServerWorld world) {
+        int x0 = PAD_WEST, x1 = PAD_EAST, z0 = PAD_NORTH, z1 = PAD_SOUTH;
+        int[][] high = new int[x1 - x0 + 9][z1 - z0 + 9];
+        for (int x = x0 - 4; x <= x1 + 4; x++) for (int z = z0 - 4; z <= z1 + 4; z++) high[x - x0 + 4][z - z0 + 4] = stands(world, x, z);
+        int laid = 0;
+        for (int x = x0; x <= x1; x++) {
+            for (int z = z0; z <= z1; z++) {
+                if (ploughed(x, z)) continue;
+                BlockPos ground = new BlockPos(x, GROUND, z), floor = ground.up();
+                BlockState soil = world.getBlockState(ground), lying = world.getBlockState(floor);
+                if (!soil.isOf(Blocks.GRASS_BLOCK) && !soil.isOf(Blocks.DIRT) && !soil.isOf(Blocks.PACKED_MUD) && !soil.isOf(Blocks.GRAVEL)) continue;
+                if (!lying.isAir() && !lying.isOf(Blocks.SNOW)) continue;
+                boolean open = true;
+                for (int y = FLOOR + 1; y <= FLOOR + 16 && open; y++) {
+                    BlockState above = world.getBlockState(new BlockPos(x, y, z));
+                    open = above.isAir() || above.isOf(Blocks.LIGHT) || above.isOf(Blocks.SNOW);
+                }
+                double cx = x + 0.5, cz = z + 0.5;
+                double depth = 0;
+                if (open) {
+                    depth = 2 + lumps(cx, cz, 7, 3) * 1.6 + lumps(cx, cz, 3, 11) * 0.9;
+                    // Banked against whatever stands, deepest just past it on the side away from the wind off the mountain.
+                    double bank = 0;
+                    for (int dx = -3; dx <= 3; dx++) {
+                        for (int dz = -3; dz <= 3; dz++) {
+                            int h = high[x + dx - x0 + 4][z + dz - z0 + 4];
+                            if (h == 0) continue;
+                            double r = Math.hypot(dx, dz);
+                            double lee = dx < 0 || dz < 0 ? 1.0 : 0.0;
+                            double reach = 2.2 + Math.min(h, 3) * 0.35 + lee;
+                            if (r >= reach) continue;
+                            bank = Math.max(bank, (reach - r) / reach * (2.5 + Math.min(h, 3) * 1.2 + lee * 1.5));
+                        }
+                    }
+                    depth += bank;
+                    for (double[] heap : HEAPS) {
+                        double u = (cx - heap[0]) / heap[2], v = (cz - heap[1]) / heap[3], r = u * u + v * v;
+                        if (r < 1) depth = Math.max(depth, 2 + (heap[4] - 2) * Math.pow(1 - r, 0.6) + lumps(cx, cz, 2, 29) * 1.2);
+                    }
+                    if (toLines(cx, cz, TRACKS) < 0.75) depth = Math.min(depth, 2);
+                }
+                double path = toLines(cx, cz, TRODDEN);
+                BlockState bed = soil.isOf(Blocks.GRASS_BLOCK) ? soil : Blocks.GRASS_BLOCK.getDefaultState();
+                if (path < 0.8) {
+                    // Trodden right down: grit put down for the ice, slush, and snow packed hard.
+                    int r = hash(x * 5, z * 3) % 10;
+                    bed = r < 4 ? Blocks.GRAVEL.getDefaultState() : r < 6 ? Blocks.PACKED_MUD.getDefaultState() : Blocks.SNOW_BLOCK.getDefaultState();
+                    depth = 0;
+                } else if (path < 1.7) {
+                    depth = Math.min(depth, 1);
+                } else if (path < 2.5) {
+                    depth = Math.min(depth, 2 + lumps(cx, cz, 2, 7));
+                }
+                // Under the eaves: bare, and a little damp.
+                if (!open && path >= 0.8) bed = hash(x, z * 7) % 3 == 0 ? Blocks.GRAVEL.getDefaultState() : Blocks.COARSE_DIRT.getDefaultState();
+                int layers = Math.max(0, Math.min(15, (int) Math.round(depth)));
+                if (bed.isOf(Blocks.GRASS_BLOCK)) bed = bed.with(Properties.SNOWY, layers > 0);
+                world.setBlockState(ground, bed, FLAGS);
+                BlockPos second = floor.up();
+                if (world.getBlockState(second).isOf(Blocks.SNOW)) world.setBlockState(second, Blocks.AIR.getDefaultState(), FLAGS);
+                if (layers == 0) world.setBlockState(floor, Blocks.AIR.getDefaultState(), FLAGS);
+                else if (layers < 8) world.setBlockState(floor, snow(layers), FLAGS);
+                else {
+                    world.setBlockState(floor, Blocks.SNOW_BLOCK.getDefaultState(), FLAGS);
+                    if (layers > 8 && world.isAir(second)) world.setBlockState(second, snow(layers - 8), FLAGS);
+                }
+                laid++;
+            }
+        }
+        int marks = skiTracks(world);
+        Kokuhaku.LOG.info("Ski base: snow laid over {} blocks of the yard, {} ski marks in it", laid, marks);
+    }
+
+    /** Where the top of the snow is here, to the eighth. */
+    private static double snowAt(ServerWorld world, double x, double z) {
+        int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
+        for (int y = FLOOR + 2; y >= GROUND; y--) {
+            BlockState s = world.getBlockState(new BlockPos(bx, y, bz));
+            if (s.isOf(Blocks.SNOW)) return y + s.get(SnowBlock.LAYERS) / 8.0;
+            if (!s.isAir() && !s.isOf(Blocks.LIGHT)) return y + 1;
+        }
+        return FLOOR;
+    }
+
+    /** Two grooves pressed into the snow by a pair of skis, and the pole marks either side. */
+    private static int skiTracks(ServerWorld world) {
+        int n = 0;
+        for (int t = 0; t < TRACKS.length; t++) {
+            double[][] line = TRACKS[t];
+            int k = 0;
+            for (int i = 0; i + 1 < line.length; i++) {
+                double[] a = line[i], b = line[i + 1];
+                double len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+                double hx = (b[0] - a[0]) / len, hz = (b[1] - a[1]) / len, sx = -hz, sz = hx;
+                Quaternionf turn = new Quaternionf().rotateY((float) Math.atan2(hx, hz));
+                for (double u = 0; u < len; u += 0.7, k++) {
+                    double step = Math.min(0.7, len - u);
+                    double mx = a[0] + hx * (u + step / 2), mz = a[1] + hz * (u + step / 2);
+                    for (int s : new int[]{-1, 1}) {
+                        double px = mx + sx * 0.13 * s, pz = mz + sz * 0.13 * s;
+                        double y = Math.max(snowAt(world, px - hx * step / 2, pz - hz * step / 2), snowAt(world, px + hx * step / 2, pz + hz * step / 2));
+                        box(world, "track:" + t + ":" + k + ":" + s, new Vec3d(px, y + 0.004, pz), "minecraft:light_gray_concrete_powder", turn, new Vector3f(0.07f, 0.008f, (float) step + 0.03f), new Vector3f());
+                        n++;
+                    }
+                    if (k % 3 == 1) {
+                        int s = k % 2 == 0 ? 1 : -1;
+                        double px = mx + sx * 0.62 * s, pz = mz + sz * 0.62 * s;
+                        box(world, "track:" + t + ":" + k + ":pole", new Vec3d(px, snowAt(world, px, pz) + 0.004, pz), "minecraft:light_gray_concrete_powder", turn, new Vector3f(0.09f, 0.008f, 0.09f), new Vector3f());
+                        n++;
+                    }
+                }
+            }
+        }
+        return n;
+    }
+
+    /**
+     * Snow only lies on a flat full top: any left on a slab, a lantern, a post or the air once the building's done
+     * goes.
+     */
+    static void settle(ServerWorld world, int x0, int z0, int x1, int z1, int y0, int y1) {
+        int gone = 0;
+        for (int x = x0; x <= x1; x++) {
+            for (int z = z0; z <= z1; z++) {
+                for (int y = y0; y <= y1; y++) {
+                    BlockPos at = new BlockPos(x, y, z);
+                    if (!world.getBlockState(at).isOf(Blocks.SNOW)) continue;
+                    BlockPos down = at.down();
+                    if (world.getBlockState(down).isSideSolidFullSquare(world, down, Direction.UP)) continue;
+                    if (++gone <= 12) Kokuhaku.LOG.info("Ski: loose snow at {} on {}", at.toShortString(), world.getBlockState(down));
+                    world.setBlockState(at, Blocks.AIR.getDefaultState(), FLAGS);
+                }
+            }
+        }
+        if (gone > 0) Kokuhaku.LOG.info("Ski: {} bits of loose snow taken off between {},{} and {},{}", gone, x0, z0, x1, z1);
     }
 }
