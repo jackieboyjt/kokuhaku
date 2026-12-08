@@ -88,15 +88,17 @@ public final class Phone {
             "is anyone still at school", "why did everyone go home", "it's so cold in here", "can someone come and get me", "i can hear you all talking");
     private static final List<String> ANY_DAY = List.of(
             "You look tired. Are you eating?", "I like the way you hold your bag.", "You never look up on the stairs. You should. I'm usually there.",
-            "Good night. I'll know if you're not asleep.", "I've saved this number under your whole name. It looks so nice.");
+            "Good night. I'll know if you're not asleep.", "I've saved this number under your whole name. It looks so nice.",
+            "You yawned in maths. It was the best part of my day.");
     private static final List<String> LATE_DAYS = List.of(
-            "There are fewer people for you to worry about now.", "I've tidied everything up. You'll see.", "Do you still have my note? Don't lie. I can see the corner of it.");
+            "There are fewer people for you to worry about now.", "I've tidied everything up. You'll see.", "Do you still have my note? Don't lie. I can see the corner of it.",
+            "Why do you keep looking behind you? I'm not behind you.", "who was she");
     private static final List<String> AT_HOME = List.of(
             "Your light's on.", "That's a nice shirt. Is it new?", "You should close your curtains properly. Other people might look in.");
     private static final List<String> HER_ROOM = List.of(
             "I'm only downstairs. I just like sending these.", "Who are you looking at?", "Dinner's at seven. I made it the way you like.");
     private static final List<String> CAPTIONS = List.of(
-            "You didn't see me.", "I was so close.", "You walk so nicely when you think no one's there.", "Turn around next time.", "I'm keeping this one.");
+            "You didn't see me.", "I was so close.", "You walk so nicely when you think no one's there.", "Turn around next time.", "I'm keeping this one.", "You looked back. Not quite far enough.");
     /** A girlfriend's goodnight: the first week, and after. */
     private static final List<String> GOODNIGHT = List.of(
             "Goodnight. Lock your door, okay? I worry.", "Goodnight. Today was nice.", "Get home safe? Text me back. Goodnight.");

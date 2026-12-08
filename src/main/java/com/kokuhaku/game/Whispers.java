@@ -27,10 +27,14 @@ final class Whispers {
     private static String hurtBy = null;
 
     private static final List<List<String>> ANY_DAY = List.of(
-            List.of("You look so peaceful when you sleep. Please keep doing that.", "I had a dream about you. We were very old.", "You're the first thing I think about. I wanted you to know."),
-            List.of("I've started keeping your hair. Only what falls. I'd never hurt you.", "Three weeks ago you said 'excuse me' to me. I've been happy ever since.", "Have you noticed the days go faster when you're with me?"),
-            List.of("I don't sleep any more. I don't need to. You do that for both of us.", "There's nobody left who looks at you the way I do. I checked.", "I've counted the steps from your bed to your door. Eleven."),
-            List.of("Not long now, my love.", "I've got everything ready.", "You've been so brave. You can stop now."));
+            List.of("You look so peaceful when you sleep. Please keep doing that.", "I had a dream about you. We were very old.", "You're the first thing I think about. I wanted you to know.",
+                    "I walked behind you all the way home. You never noticed. I liked that.", "I found your hair tie on the stairs. I'm keeping it safe for you."),
+            List.of("I've started keeping your hair. Only what falls. I'd never hurt you.", "Three weeks ago you said 'excuse me' to me. I've been happy ever since.", "Have you noticed the days go faster when you're with me?",
+                    "I know what you had for lunch. I had the same. Then I had what you left.", "I don't like the way she laughs at your jokes. Your jokes are for me."),
+            List.of("I don't sleep any more. I don't need to. You do that for both of us.", "There's nobody left who looks at you the way I do. I checked.", "I've counted the steps from your bed to your door. Eleven.",
+                    "I've moved your things a little closer together. It's tidier. You'll get used to it.", "Every girl you talk to, I write her name down. The list is getting shorter."),
+            List.of("Not long now, my love.", "I've got everything ready.", "You've been so brave. You can stop now.",
+                    "Leave your door unlocked tonight. It'll save time.", "You'll never leave me. I've made sure."));
 
     private Whispers() {
     }

@@ -13,11 +13,9 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvents;
-import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.RaycastContext;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -58,7 +56,7 @@ final class Keepsakes {
     /** Clear of Scenarios' own numbers in RunState.scenarios. SHRINE_UP: the shrine's been built and should be there. */
     private static final int OFFSET = 100, SHRINE_UP = 199;
     private static final float CHANCE = 0.5f;
-    private static final int MORNING = Schedule.HOMEROOM - 12, IN_CLASS = Schedule.PERIOD_START[2] + 12, AFTER = Schedule.AFTER_SCHOOL + 25,
+    private static final int MORNING = Schedule.HOMEROOM - 14, IN_CLASS = Schedule.PERIOD_START[2] + 12, AFTER = Schedule.AFTER_SCHOOL + 25,
             HOME_EVENING = Schedule.EVENING + 60, NIGHT_TEXT = Schedule.EVENING + 130, CALLS_AT = Schedule.WAKE + 3, WEEKEND = 10 * 60 + 20;
     /** How near the school (blocks from the entrance) counts as there, for the locker. */
     private static final double AT_SCHOOL = 70;
@@ -130,19 +128,20 @@ final class Keepsakes {
             if (!open(s, k)) continue;
             boolean fits = switch (k) {
                 case PEN -> school && m == IN_CLASS;
-                case LETTER, CHOCOLATES, NOTICED, PAGES -> school && m == MORNING && atSchool(p);
-                case CHARM, HANDWRITING, COUNTING -> m == HOME_EVENING && RunManager.isHomeNow(p, s);
+                case LETTER, CHOCOLATES, NOTICED, PAGES -> school && m >= MORNING && m < Schedule.HOMEROOM && m % 3 == 0 && atSchool(p);
+                case CHARM, HANDWRITING, COUNTING -> m >= HOME_EVENING && m < RunManager.curfewOf(s) - 20 && m % 10 == 0 && RunManager.isHomeNow(p, s);
                 case WHO_WAS_SHE -> m == NIGHT_TEXT && Whispers.lastGirl() != null && !Romance.datingHer(s);
                 case WARNED -> (school ? m == AFTER && atSchool(p) : m == WEEKEND) && warnable(s) >= 0;
                 case SHRINE -> (school ? m == AFTER && atSchool(p) : m == WEEKEND);
-                case CALLS -> m == CALLS_AT && !Romance.datingHer(s);
+                case CALLS -> m >= CALLS_AT && m < Schedule.HOMEROOM && m % 5 == 0 && !Romance.datingHer(s);
                 case MINE -> m == NIGHT_TEXT && !Romance.datingHer(s);
                 // These wait for you: they're set going below, or by where you are.
                 default -> false;
             };
             if (fits) could.add(k);
         }
-        if (could.isEmpty() || RANDOM.nextFloat() > CHANCE && !DEV) return;
+        if (could.isEmpty() || RANDOM.nextFloat() > CHANCE) return;
+        Kokuhaku.LOG.info("Keepsakes could on day {} at {}: {}", s.day, m, could);
         play(could.get(RANDOM.nextInt(could.size())), p, s, living);
     }
 
@@ -463,16 +462,17 @@ final class Keepsakes {
         if (!playing || living.isEmpty() || quiet(s)) return;
         ServerPlayerEntity p = living.get(0);
         if (shrineAt != null && !shrineSeen && p.getPos().squaredDistanceTo(shrineAt) < 3.5 * 3.5 && free(p)) visitShrine(p, s);
+        boolean came = ticks % 40 == 0 && cameHome(p);
         if (ticks % 40 != 0 || lastDay == s.day || !free(p) || Stalker.closeness(p) != 0 || Chase.active(p) || RunManager.hushed(p)) return;
         int m = s.minute, curfew = RunManager.curfewOf(s);
         boolean home = RunManager.isHomeNow(p, s);
         ServerWorld world = p.getServerWorld();
         boolean raining = world.isRaining() && world.isSkyVisible(p.getBlockPos().up());
-        if (open(s, Keep.PILLOW) && home && m >= Schedule.AFTER_SCHOOL && m < curfew - 30 && cameHome(p)) {
+        if (open(s, Keep.PILLOW) && home && m >= Schedule.AFTER_SCHOOL && m < curfew - 30 && came) {
             play(Keep.PILLOW, p, s, living);
             return;
         }
-        if (RANDOM.nextInt(DEV ? 1 : 45) != 0) return;
+        if (RANDOM.nextInt(45) != 0) return;
         if (open(s, Keep.WINDOW) && home && m >= Schedule.EVENING + 15 && m < curfew - 20) window(p, s);
         else if (open(s, Keep.UMBRELLA) && !home && raining && m >= 7 * 60 && m < curfew - 20) umbrella(p, s);
         else if (open(s, Keep.GATE) && !home && m >= Schedule.EVENING + 10 && m < curfew - 15 && atSchool(p)) gate(p, s);
@@ -480,7 +480,7 @@ final class Keepsakes {
 
     private static boolean wasHome = true;
 
-    /** True on the first look in after being out. */
+    /** True on the first look in after being out: in your own room, not just the house. */
     private static boolean cameHome(ServerPlayerEntity p) {
         Town.Home room = Radio.homeOf(p);
         boolean in = room != null && room.contains(p.getPos());
@@ -489,9 +489,24 @@ final class Keepsakes {
         return came;
     }
 
+    /** Whether there's a clear line from your eyes to there. Glass, of any kind, doesn't get in the way: you can see through a window. */
     private static boolean sees(ServerPlayerEntity p, Vec3d at) {
-        var ray = new RaycastContext(p.getEyePos(), at, RaycastContext.ShapeType.VISUAL, RaycastContext.FluidHandling.NONE, p);
-        return p.getWorld().raycast(ray).getType() == HitResult.Type.MISS;
+        ServerWorld world = p.getServerWorld();
+        Vec3d from = p.getEyePos();
+        double length = from.distanceTo(at);
+        BlockPos last = null;
+        for (double t = 0.3; t < length - 0.2; t += 0.2) {
+            Vec3d point = from.lerp(at, t / length);
+            BlockPos pos = BlockPos.ofFloored(point);
+            if (pos.equals(last)) continue;
+            last = pos;
+            BlockState state = world.getBlockState(pos);
+            if (state.isAir() || state.getBlock() instanceof net.minecraft.block.AbstractGlassBlock || state.getBlock() instanceof net.minecraft.block.PaneBlock) continue;
+            if (state.isOpaqueFullCube(world, pos)) return false;
+            var shape = state.getCollisionShape(world, pos);
+            for (var box : shape.getBoundingBoxes()) if (box.offset(pos).expand(0.05).contains(point)) return false;
+        }
+        return true;
     }
 
     private static boolean lookingAt(ServerPlayerEntity p, Vec3d at, double dot) {
@@ -665,8 +680,6 @@ final class Keepsakes {
 
     // ------------------------------------------------------------------ developer testing
 
-    private static final boolean DEV = System.getenv("KOKUHAKU_STAGE") != null && System.getenv("KOKUHAKU_STAGE").startsWith("keep");
-
     /** Developer testing only: KOKUHAKU_STAGE=keep_<name> sets up one of these (keep_fixation: the stares). */
     static boolean dev(ServerPlayerEntity p, RunState s, String stage) {
         if (stage == null || !stage.startsWith("keep_")) return false;
@@ -675,7 +688,9 @@ final class Keepsakes {
         Consumer<Integer> shot = t -> RunManager.later(t, () -> RunManager.devShot(p));
         if (what.equals("FIXATION")) {
             s.day = 12;
-            RunManager.later(40, () -> {
+            s.minute = 16 * 60;
+            p.teleport(p.getServerWorld(), -653.5, 22, -120.5, 0f, 8f);
+            RunManager.later(160, () -> {
                 List<StudentEntity> girls = new ArrayList<>(p.getServerWorld().getEntitiesByClass(StudentEntity.class, p.getBoundingBox().expand(400),
                         e -> e.getSkin() < Roster.GIRLS && Roster.get(e.getSkin()).female() && e.getPeek() == 0 && !e.isSittingDown()));
                 girls = girls.subList(0, Math.min(5, girls.size()));
@@ -687,7 +702,7 @@ final class Keepsakes {
                 }
                 Fixation.devAll(s, p, girls);
             });
-            for (int t = 100; t <= 220; t += 30) shot.accept(t);
+            for (int t = 220; t <= 400; t += 45) shot.accept(t);
             return true;
         }
         Keep k;
