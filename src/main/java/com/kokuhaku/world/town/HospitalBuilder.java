@@ -284,8 +284,9 @@ final class HospitalBuilder {
         for (int[] c : new int[][]{{WEST + 1, NORTH + 1}, {WEST + 1, SOUTH - 1}, {-602, NORTH + 1}, {-602, SOUTH - 1}}) {
             set(c[0], y, c[1], Blocks.POTTED_FERN.getDefaultState());
         }
-        set(WEST + 2, y, MIDDLE - 9, ModBlocks.VENDING_MACHINE.getDefaultState());
-        set(WEST + 2, y + 1, MIDDLE - 9, ModBlocks.VENDING_MACHINE_TOP.getDefaultState());
+        // A drinks machine against the west wall, facing the seats.
+        set(WEST + 2, y, MIDDLE - 9, com.kokuhaku.block.MachineBlocks.facing(com.kokuhaku.block.MachineBlocks.DRINK_WHITE, Direction.EAST));
+        set(WEST + 2, y + 1, MIDDLE - 9, com.kokuhaku.block.MachineBlocks.top(Direction.EAST, true));
         sign(-607, 25, MIDDLE - 6, Direction.WEST, "Reception");
         sign(-607, 25, MIDDLE + 6, Direction.WEST, "Wards", "101 - 106", "Stairs at end");
         // The way through to the corridor stays open; the rest of that wall has notice boards.
