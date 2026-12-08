@@ -445,9 +445,11 @@ final class FestivalGrounds {
             return;
         }
         Frame f = new Frame(c, Direction.SOUTH);
-        BlockState stone = Blocks.POLISHED_ANDESITE.getDefaultState(), wood = Blocks.DARK_OAK_PLANKS.getDefaultState(), red = Blocks.RED_CONCRETE.getDefaultState();
-        for (int d = 1; d < INSIDE; d++) for (int w = 0; w < INSIDE; w++) put(world, f.at(d, w, 0), stone);
-        for (int w = 0; w < INSIDE; w++) put(world, f.at(0, w, 0), Blocks.POLISHED_ANDESITE_STAIRS.getDefaultState().with(StairsBlock.FACING, f.back()));
+        // A plinth of fitted fieldstones with a dressed-stone step up to it. Never the map's own stone or andesite: its
+        // texture pack turns those into the dark cladding panels its buildings are faced with.
+        BlockState stone = Blocks.CRACKED_STONE_BRICKS.getDefaultState(), wood = Blocks.DARK_OAK_PLANKS.getDefaultState(), red = Blocks.RED_CONCRETE.getDefaultState();
+        for (int d = 1; d < INSIDE; d++) for (int w = 0; w < INSIDE; w++) put(world, f.at(d, w, 0), d == 1 ? Blocks.STONE_BRICKS.getDefaultState() : stone);
+        for (int w = 0; w < INSIDE; w++) put(world, f.at(0, w, 0), Blocks.STONE_BRICK_STAIRS.getDefaultState().with(StairsBlock.FACING, f.back()));
         // The hall: red posts at the front, dark wood behind, a roof over all of it.
         for (int up = 1; up <= 2; up++) {
             put(world, f.at(1, 0, up), red);
@@ -472,13 +474,13 @@ final class FestivalGrounds {
         lantern(world, f.at(0, 3, 2), false);
     }
 
-    /** The approach: paving down the middle column, stone lanterns along it, and three gates. */
+    /** The approach: flagstones down the middle column, stone lanterns along it, and three gates. */
     private static void path(ServerWorld world) {
         for (int row = FIRST_STALL_ROW; row <= GATE_ROW; row++) {
             BlockPos c = square(COL_C, row);
             if (!free(world, c)) continue;
             for (int dz = 0; dz < INSIDE; dz++) {
-                for (int dx = 1; dx <= 2; dx++) put(world, c.add(dx, -1, dz), (dz + dx + row) % 3 == 0 ? Blocks.ANDESITE.getDefaultState() : Blocks.POLISHED_ANDESITE.getDefaultState());
+                for (int dx = 1; dx <= 2; dx++) put(world, c.add(dx, -1, dz), (dz + dx + row) % 3 == 0 ? Blocks.CRACKED_STONE_BRICKS.getDefaultState() : Blocks.STONE_BRICKS.getDefaultState());
             }
             if (row == FIRST_STALL_ROW || row == 5 || row == GATE_ROW) {
                 torii(world, c.add(0, 0, 1));
