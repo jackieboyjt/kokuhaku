@@ -472,7 +472,9 @@ final class Overnight {
 
     private static void fears(Guest g, RunState s) {
         Student who = g.who;
-        String line = g.wet
+        // The storm lines are about thunder: only with thunder going over. In plain rain she talks about the rest.
+        boolean storm = Rain.storm(s);
+        String line = storm
                 ? voice(who, "Thunder goes over, and she grabs your arm, then pretends she didn't. \"I'm not scared of storms. I'm scared of the power going off. Which is different.\"",
                 "When the thunder goes, she hugs her knees. \"Sorry. I've never liked it. At home I hide under the covers. Isn't that stupid?\"",
                 "She watches the window. \"I hate this weather. You can't hear anyone coming.\"",
@@ -488,7 +490,7 @@ final class Overnight {
         int lost = -1;
         for (int d : s.dead) if (d != who.id()) lost = d;
         if (lost >= 0) line += " She's quiet for a bit. \"I keep thinking about " + Roster.get(lost).firstName() + ".\"";
-        if (Knock.isHer(s, who) && Knock.shows(s)) line += g.wet ? " \"I don't mind storms, really,\" she says. \"Everybody stays in. Everybody's where they should be.\"" : " \"I'd never let anything happen to you,\" she says, as if that settles it.";
+        if (Knock.isHer(s, who) && Knock.shows(s)) line += storm ? " \"I don't mind storms, really,\" she says. \"Everybody stays in. Everybody's where they should be.\"" : " \"I'd never let anything happen to you,\" she says, as if that settles it.";
         say(g, line,
                 Talk.option("You're safe here.", q -> {
                     if (who.personality() == Personality.SHY || who.personality() == Personality.POLITE) Knock.like(s, who, 1);
