@@ -59,6 +59,7 @@ final class SkiSlope {
 
     static void clear() {
         way = null;
+        SkiGrounds.clear();
         asked.clear();
         askedOn = 0;
         runs.clear();
@@ -200,6 +201,10 @@ final class SkiSlope {
 
     /** Stopped at the hut with money in your pocket, you get asked once a day. */
     static void tick(RunState s, List<ServerPlayerEntity> living, Town town) {
+        if (!living.isEmpty() && mountains()) {
+            SkiResort.steam(living.get(0).getServerWorld(), living);
+            SkiGrounds.tick(living.get(0).getServerWorld(), living);
+        }
         if (Living.active(s) || s.devoted) return;
         if (askedOn != s.day) {
             askedOn = s.day;
@@ -314,7 +319,6 @@ final class SkiSlope {
         }
         s.yen -= COST;
         s.markDirty();
-        Shadow.saw(s, "You went up the mountain alone. She was already at the top.");
         List<Vec3d> way = way(p.getServerWorld());
         double length = 0;
         for (int i = 1; i < way.size(); i++) length += way.get(i).distanceTo(way.get(i - 1));
@@ -327,6 +331,7 @@ final class SkiSlope {
         // Up on the chair first, if the lift's there to take you.
         List<Vec3d> lift = SkiLift.line();
         int ride = 0;
+        boolean[] watched = {false};
         if (lift.size() >= 2) {
             double up = 0;
             for (int i = 1; i < lift.size(); i++) up += lift.get(i).distanceTo(lift.get(i - 1));
@@ -337,7 +342,10 @@ final class SkiSlope {
                 if (still(p, run)) p.teleport(p.getServerWorld(), on.x, on.y - 2, on.z, p.getYaw(), 0f);
             });
             RunManager.later(FADE * 2, () -> {
-                if (still(p, run)) RunManager.sendWalk(p, lift, rideTicks, LIFT_SCENE);
+                if (!still(p, run)) return;
+                RunManager.sendWalk(p, lift, rideTicks, LIFT_SCENE);
+                // Now and then, someone waiting at the top.
+                watched[0] = SkiGrounds.ride(p, s, rideTicks);
             });
             follow(p, run, lift, FADE * 2, ride, false);
             RunManager.later(FADE * 2 + ride, () -> {
@@ -359,7 +367,7 @@ final class SkiSlope {
         follow(p, run, way, start + FADE * 2, ticks, true);
         final int base = start;
         RunManager.later(base + FADE * 2 + ticks / 2, () -> {
-            if (still(p, run)) RunManager.tell(p, "", "There's someone at the top of the mountain, where you were. They weren't there before.");
+            if (still(p, run) && watched[0]) RunManager.tell(p, "", "Behind you, at the top of the mountain, where you set off from: someone. Standing quite still.");
         });
         RunManager.later(base + FADE * 2 + ticks + 2, () -> {
             if (!still(p, run)) return;
