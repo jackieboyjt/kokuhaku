@@ -163,7 +163,8 @@ public final class Teachers {
     }
 
     private static String greeting(RunState s) {
-        if (s.dead.size() >= 3) return "Not now. There's another assembly. Have you got something to say?";
+        // An assembly only on a day there's school to have one.
+        if (s.dead.size() >= 3 && Schedule.isSchoolDay(s.day) && s.day <= Schedule.DAYS) return "Not now. There's another assembly. Have you got something to say?";
         if (!s.dead.isEmpty()) return "You should be careful, walking home. All of you. What is it?";
         return "Yes? Make it quick, I've got marking.";
     }
