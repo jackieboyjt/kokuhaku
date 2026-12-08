@@ -1,0 +1,11 @@
+{
+ "parent": "kokuhaku:block/street/car_signal",
+ "textures": {
+  "metal": "kokuhaku:block/street/metal",
+  "dark": "kokuhaku:block/street/metal_dark",
+  "green": "kokuhaku:block/street/signal_green_off",
+  "yellow": "kokuhaku:block/street/signal_yellow_off",
+  "red": "kokuhaku:block/street/signal_red_off",
+  "particle": "kokuhaku:block/street/metal"
+ }
+}

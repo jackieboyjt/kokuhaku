@@ -1,18 +1,18 @@
 package com.kokuhaku.game;
 
 import com.kokuhaku.Kokuhaku;
+import com.kokuhaku.block.StreetBlocks;
 import com.kokuhaku.entity.StudentEntity;
 import com.kokuhaku.world.town.Town;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.LightBlock;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 
 import java.util.ArrayList;
@@ -43,13 +43,15 @@ public final class Crossings {
     private static final double ON_THEM = 0.3;
     /** However long someone dawdles out there, the cars get their turn back in the end. */
     private static final int CLEAR_AT_MOST = 400;
-    private static final int POLE = 22, HEAD = 25, GLOW = 11;
+    /** The foot of a post, the height of its arm, how far the arm reaches out, and how fast the walking figure flashes. */
+    private static final int POLE = 22, ARM = 26, ARM_REACH = 3, FLASH_TICKS = 8;
 
     private static final class Crossing {
         final int x1, z1, x2, z2;
         /** True if people cross along z, so the road it's on runs along x. */
         final boolean alongZ;
-        final List<BlockPos> heads = new ArrayList<>();
+        /** The tops of the posts, the cars' heads and the walkers' heads. */
+        final List<BlockPos> heads = new ArrayList<>(), carHeads = new ArrayList<>(), walkHeads = new ArrayList<>();
         Phase phase = Phase.CARS;
         int timer, waiting;
         /** Changed for nobody, late on. Keeps chirping through its turn. */
@@ -95,6 +97,7 @@ public final class Crossings {
 
     public static void clear() {
         crossings.clear();
+        LevelCrossings.clear();
         phantomDay.clear();
         ticks = 0;
         world = null;
@@ -107,7 +110,7 @@ public final class Crossings {
         // Day numbers restart every run, so last run's phantom days would block this run's.
         phantomDay.clear();
         ticks = 0;
-        int posts = 0;
+        int posts = 0, arms = 0;
         for (int[] c : Town.crossings()) {
             Crossing crossing = new Crossing(c);
             crossings.add(crossing);
@@ -119,38 +122,80 @@ public final class Crossings {
                     int x = (int) Math.floor(crossing.alongZ ? m.x + side : m.x + end * reach);
                     int z = (int) Math.floor(crossing.alongZ ? m.z + end * reach : m.z + side);
                     if (!room(x, z)) continue;
-                    post(crossing, x, z);
+                    // The way over the road from this end: the walkers' head and the arm both point that way.
+                    Direction over = crossing.alongZ ? (end < 0 ? Direction.SOUTH : Direction.NORTH) : (end < 0 ? Direction.EAST : Direction.WEST);
+                    if (post(crossing, x, z, over)) arms++;
                     posts++;
                     break;
                 }
             }
             show(crossing);
         }
-        Kokuhaku.LOG.info("Traffic lights: {} crossings, {} posts", crossings.size(), posts);
+        LevelCrossings.build(w);
+        Kokuhaku.LOG.info("Traffic lights: {} crossings, {} posts, {} with arms over the road", crossings.size(), posts, arms);
     }
 
     /** Pavement underneath, nothing in the way above, and not on the road. */
     private static boolean room(int x, int z) {
         BlockPos ground = new BlockPos(x, POLE - 1, z);
         if (Town.isRoad(world, x, z, 0) || world.getBlockState(ground).getCollisionShape(world, ground).isEmpty()) return false;
-        for (int y = POLE; y <= HEAD + 3; y++) if (!world.isAir(new BlockPos(x, y, z))) return false;
+        for (int y = POLE; y <= ARM + 2; y++) if (!world.isAir(new BlockPos(x, y, z))) return false;
         return true;
     }
 
-    private static void post(Crossing crossing, int x, int z) {
-        for (int y = POLE; y < HEAD; y++) world.setBlockState(new BlockPos(x, y, z), Blocks.POLISHED_BLACKSTONE_WALL.getDefaultState(), Block.NOTIFY_LISTENERS);
-        crossing.heads.add(new BlockPos(x, HEAD, z));
+    /**
+     * The post: plain at the foot, the push-button box at waist height, the walkers' head over it, then up to the arm,
+     * which reaches out over the road with the cars' head on its end, lamps both ways along the road. Japanese signals
+     * hang over the lane rather than standing at the kerb. False if there was no room for the arm.
+     */
+    private static boolean post(Crossing crossing, int x, int z, Direction over) {
+        BlockState pole = StreetBlocks.SIGNAL_POLE.getDefaultState();
+        put(new BlockPos(x, POLE, z), pole);
+        put(new BlockPos(x, POLE + 1, z), StreetBlocks.SIGNAL_BUTTON.getDefaultState().with(StreetBlocks.FACING, over));
+        BlockPos walk = new BlockPos(x, POLE + 2, z);
+        put(walk, StreetBlocks.PED_SIGNAL.getDefaultState().with(StreetBlocks.FACING, over));
+        crossing.walkHeads.add(walk);
+        for (int y = POLE + 3; y < ARM; y++) put(new BlockPos(x, y, z), pole);
+        BlockPos top = new BlockPos(x, ARM, z);
+        crossing.heads.add(top);
+        // As far out as there's room for, up to three blocks.
+        int reach = 0;
+        for (int i = 1; i <= ARM_REACH; i++) {
+            BlockPos at = top.offset(over, i);
+            if (!world.isAir(at) || !world.isAir(at.up())) break;
+            reach = i;
+        }
+        put(top, StreetBlocks.SIGNAL_POLE_TOP.getDefaultState().with(StreetBlocks.FACING, over));
+        if (reach == 0) return false;
+        for (int i = 1; i < reach; i++) put(top.offset(over, i), StreetBlocks.SIGNAL_ARM.getDefaultState().with(StreetBlocks.AXIS, over.getAxis()));
+        BlockPos head = top.offset(over, reach);
+        put(head, StreetBlocks.CAR_SIGNAL.getDefaultState().with(StreetBlocks.FACING, over.rotateYClockwise()).with(StreetBlocks.DOUBLE, true));
+        crossing.carHeads.add(head);
+        return true;
     }
 
-    /** Red at the top, amber, green at the bottom; whichever's on glows. */
+    private static void put(BlockPos at, BlockState state) {
+        world.setBlockState(at, state, Block.NOTIFY_LISTENERS | Block.FORCE_STATE);
+    }
+
+    /** Cars: green, yellow, then red while people cross. People: red, blue-green while it's theirs, flashing as it ends. */
     private static void show(Crossing c) {
         if (world == null) return;
-        boolean red = c.phase == Phase.WALK || c.phase == Phase.CLEAR, amber = c.phase == Phase.AMBER, green = c.phase == Phase.CARS;
-        for (BlockPos head : c.heads) {
-            set(head, green ? Blocks.LIME_CONCRETE.getDefaultState() : Blocks.BLACK_CONCRETE.getDefaultState());
-            set(head.up(), amber ? Blocks.ORANGE_CONCRETE.getDefaultState() : Blocks.BLACK_CONCRETE.getDefaultState());
-            set(head.up(2), red ? Blocks.RED_CONCRETE.getDefaultState() : Blocks.BLACK_CONCRETE.getDefaultState());
-            set(head.up(3), Blocks.LIGHT.getDefaultState().with(LightBlock.LEVEL_15, GLOW));
+        StreetBlocks.Light car = switch (c.phase) {
+            case CARS -> StreetBlocks.Light.GREEN;
+            case AMBER -> StreetBlocks.Light.YELLOW;
+            default -> StreetBlocks.Light.RED;
+        };
+        StreetBlocks.Walk walk = c.phase == Phase.WALK ? StreetBlocks.Walk.GO : StreetBlocks.Walk.STOP;
+        // The last of the walkers' turn: the figure flashes, the way it does before it goes red.
+        if (c.phase == Phase.CLEAR && c.timer < CLEAR_TICKS) walk = (c.timer / FLASH_TICKS) % 2 == 0 ? StreetBlocks.Walk.GO : StreetBlocks.Walk.OFF;
+        for (BlockPos head : c.carHeads) {
+            BlockState s = world.getBlockState(head);
+            if (s.isOf(StreetBlocks.CAR_SIGNAL)) set(head, s.with(StreetBlocks.LIGHT, car));
+        }
+        for (BlockPos head : c.walkHeads) {
+            BlockState s = world.getBlockState(head);
+            if (s.isOf(StreetBlocks.PED_SIGNAL)) set(head, s.with(StreetBlocks.WALK, walk));
         }
     }
 
@@ -160,6 +205,7 @@ public final class Crossings {
 
     static void tick(List<ServerPlayerEntity> players) {
         if (world == null) return;
+        LevelCrossings.tick(players);
         RunState s = RunManager.state(world.getServer());
         int day = s.day;
         // Late on, the crossings go quiet.
@@ -187,7 +233,7 @@ public final class Crossings {
                 }
             }
             if (c.waiting > 0) c.waiting--;
-            if (c.phase != before) show(c);
+            if (c.phase != before || c.phase == Phase.CLEAR && c.timer <= CLEAR_TICKS && c.timer % FLASH_TICKS == 0) show(c);
             // The green man chirps while it's your turn.
             if (c.phase == Phase.WALK && c.timer % 12 == 0 && (!late || c.phantom) && near(players, c.middle(), 28)) {
                 float pitch = (c.timer / 12) % 2 == 0 ? 1.78f : 1.33f;

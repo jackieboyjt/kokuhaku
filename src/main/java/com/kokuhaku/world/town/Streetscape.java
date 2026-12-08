@@ -1,5 +1,6 @@
 package com.kokuhaku.world.town;
 
+import com.kokuhaku.block.StreetBlocks;
 import com.kokuhaku.world.terrain.TownMask;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -49,6 +50,8 @@ final class Streetscape {
     private static final int POLE_GAP = 14, POLE_ROOM = 9, LONGEST_SPAN = 32;
     /** A pole's height above the street, and where its arms and wires are. */
     private static final int POLE_TOP = STREET + 8, ARMS = STREET + 7, CABLE = STREET + 5;
+    /** Where a wire sits in the crossarm's block: on top of the insulators. */
+    private static final double ON_TOP = 14.5 / 16;
     /** Clearance from the middle of a walkway for anything you could walk into, in blocks. */
     private static final double BESIDE_THE_WAY = 0.9;
     private static final int FLAGS = Block.NOTIFY_LISTENERS | Block.FORCE_STATE;
@@ -327,7 +330,7 @@ final class Streetscape {
             for (int dz = -2; dz <= 2; dz++) {
                 for (int y = STREET; y <= STREET + 4; y++) {
                     BlockState s = state(x + dx, y, z + dz);
-                    if (s.isOf(Blocks.JACK_O_LANTERN) || s.isOf(Blocks.BARRIER) || s.isOf(Blocks.POLISHED_BLACKSTONE_WALL)) return false;
+                    if (s.isOf(Blocks.JACK_O_LANTERN) || s.isOf(Blocks.BARRIER) || s.isOf(Blocks.POLISHED_BLACKSTONE_WALL) || StreetBlocks.isStreetFurniture(s)) return false;
                 }
             }
         }
@@ -347,11 +350,32 @@ final class Streetscape {
         return Math.sqrt(dx * dx + dz * dz);
     }
 
-    /** Where each of the three wires runs between two poles: which side of the kerb, and how high at step i. */
+    /** Where each of the three wires runs between two poles: how high its line is at step t along the span, in blocks. */
+    private static double wireHeight(int wire, double t, int gap) {
+        double f = t / gap, curve = 4 * f * (1 - f);
+        double sag = gap >= 22 ? 2.2 : gap >= 15 ? 1.5 : 0.8;
+        return wire == 2 ? CABLE + ON_TOP - curve * Math.max(0.6, sag - 0.8) : ARMS + ON_TOP - sag * curve;
+    }
+
+    /** The block a wire's step i goes in. */
     private static int wireY(int wire, int i, int gap) {
-        double t = i / (double) gap, curve = 4 * t * (1 - t);
-        int sag = gap >= 22 ? 3 : gap >= 15 ? 2 : 1;
-        return wire == 2 ? CABLE - (int) Math.round(curve * Math.max(1, sag - 1)) : ARMS - (int) Math.round(sag * curve);
+        return (int) Math.floor(wireHeight(wire, i, gap));
+    }
+
+    /**
+     * Lays the length of wire at step i of a line running from (x, z) the way (sx, sz) goes, its height along the
+     * line given by height: each block's piece slopes from where the line comes in to where it goes out.
+     */
+    private void layWire(int x, int z, int sx, int sz, int i, java.util.function.DoubleUnaryOperator height) {
+        Direction.Axis axis = sx != 0 ? Direction.Axis.X : Direction.Axis.Z;
+        int sign = sx != 0 ? sx : sz;
+        // The edge nearer low x or low z, and the other.
+        double low = height.applyAsDouble(sign > 0 ? i - 0.5 : i + 0.5), high = height.applyAsDouble(sign > 0 ? i + 0.5 : i - 0.5);
+        // Along z the model starts at its north end; along x, turned a quarter, it starts at its east end.
+        int[] row = new int[1];
+        BlockState wire = axis == Direction.Axis.Z ? StreetBlocks.Wire.sloped(axis, low, high, row) : StreetBlocks.Wire.sloped(axis, high, low, row);
+        BlockPos at = new BlockPos(x + sx * i, row[0], z + sz * i);
+        if (world.getBlockState(at).isAir()) world.setBlockState(at, wire, FLAGS);
     }
 
     private static int wireSide(int wire) {
@@ -377,12 +401,21 @@ final class Streetscape {
         return clear;
     }
 
+    /**
+     * A concrete pole: the yellow-and-black band low down where cars pass, step bolts from above head height, a
+     * transformer on every few, the crossarm with its insulators across the kerb, and the cap.
+     */
     private void pole(Pole p, int n) {
         Direction out = p.out();
-        for (int y = STREET; y <= POLE_TOP; y++) put(p.x(), y, p.z(), Blocks.DIORITE_WALL.getDefaultState());
-        BlockState arm = Blocks.CHAIN.getDefaultState().with(Properties.AXIS, out.getAxis());
-        put(p.x() + out.getOffsetX(), ARMS, p.z() + out.getOffsetZ(), arm);
-        put(p.x() - out.getOffsetX(), ARMS, p.z() - out.getOffsetZ(), arm);
+        boolean transformer = hash(p.x(), p.z(), 23) % 3 == 0;
+        for (int y = STREET; y <= POLE_TOP; y++) {
+            BlockState s;
+            if (y == ARMS) s = StreetBlocks.UTILITY_POLE_ARM.getDefaultState().with(StreetBlocks.AXIS, out.getAxis());
+            else if (y == POLE_TOP) s = StreetBlocks.UTILITY_POLE.getDefaultState().with(StreetBlocks.PART, StreetBlocks.Part.TOP);
+            else if (transformer && y == ARMS - 2) s = StreetBlocks.POLE_TRANSFORMER.getDefaultState().with(StreetBlocks.FACING, out);
+            else s = StreetBlocks.UTILITY_POLE.getDefaultState().with(StreetBlocks.PART, y == STREET ? StreetBlocks.Part.BASE : y == STREET + 1 ? StreetBlocks.Part.BAND : StreetBlocks.Part.BOLTS);
+            put(p.x(), y, p.z(), s);
+        }
         // A line off to the house or shop behind, from every other pole.
         if (hash(p.x(), p.z(), 11) % 2 == 0) serviceLine(p);
     }
@@ -401,12 +434,10 @@ final class Streetscape {
             if (!air(x, ARMS, z) || !air(x, ARMS - 1, z)) return;
         }
         if (reach < 3) return;
-        BlockState wire = Blocks.CHAIN.getDefaultState().with(Properties.AXIS, out.getAxis());
-        for (int i = 2; i < reach; i++) {
-            int y = solid(p.x() + ox * reach, ARMS - 1, p.z() + oz * reach) && i > reach / 2 ? ARMS - 1 : ARMS;
-            if (!solid(p.x() + ox * reach, ARMS - 1, p.z() + oz * reach)) y = i > reach / 2 ? ARMS - 2 : ARMS - 1;
-            world.setBlockState(new BlockPos(p.x() + ox * i, y, p.z() + oz * i), wire, FLAGS);
-        }
+        // From the end of the crossarm down to the wall, a little lower if the wall's lower.
+        double fall = solid(p.x() + ox * reach, ARMS - 1, p.z() + oz * reach) ? 0.9 : 1.6;
+        int span = reach;
+        for (int i = 2; i < reach; i++) layWire(p.x(), p.z(), ox, oz, i, t -> ARMS + ON_TOP - fall * Math.max(0, t - 1.375) / (span - 1.375));
     }
 
     /** The wires between two poles that have room, each hanging lower towards the middle. */
@@ -415,12 +446,11 @@ final class Streetscape {
         int ox = out.getOffsetX(), oz = out.getOffsetZ();
         int gap = Math.abs(a.x() - b.x()) + Math.abs(a.z() - b.z());
         int sx = Integer.signum(b.x() - a.x()), sz = Integer.signum(b.z() - a.z());
-        BlockState wire = Blocks.CHAIN.getDefaultState().with(Properties.AXIS, sx != 0 ? Direction.Axis.X : Direction.Axis.Z);
         for (int k = 0; k < 3; k++) {
             if ((clear & 1 << k) == 0) continue;
-            for (int i = 1; i < gap; i++) {
-                world.setBlockState(new BlockPos(a.x() + sx * i + ox * wireSide(k), wireY(k, i, gap), a.z() + sz * i + oz * wireSide(k)), wire, FLAGS);
-            }
+            int wire = k;
+            // From insulator to insulator: the blocks the insulators stand over get half a length each.
+            for (int i = 0; i <= gap; i++) layWire(a.x() + ox * wireSide(k), a.z() + oz * wireSide(k), sx, sz, i, t -> wireHeight(wire, Math.max(0, Math.min(gap, t)), gap));
         }
     }
 
@@ -462,7 +492,7 @@ final class Streetscape {
                 if (!inside(ox, oz) || keepClear[at(ox, oz)] && Math.abs(dx) <= 1 && Math.abs(dz) <= 1) return false;
                 for (int y = STREET; y <= STREET + 7; y++) {
                     BlockState s = state(ox, y, oz);
-                    if (s.isOf(Blocks.JACK_O_LANTERN) || s.isOf(Blocks.BARRIER) || s.isOf(Blocks.DIORITE_WALL) || s.isOf(Blocks.POLISHED_BLACKSTONE_WALL)) return false;
+                    if (s.isOf(Blocks.JACK_O_LANTERN) || s.isOf(Blocks.BARRIER) || s.isOf(Blocks.DIORITE_WALL) || StreetBlocks.isStreetFurniture(s) || s.isOf(Blocks.POLISHED_BLACKSTONE_WALL)) return false;
                     if (Math.abs(dx) <= 2 && Math.abs(dz) <= 2 && y >= STREET + 3 && !s.isAir()) return false;
                 }
             }

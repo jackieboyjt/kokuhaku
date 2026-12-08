@@ -41,6 +41,7 @@ public class Kokuhaku implements ModInitializer {
     @Override
     public void onInitialize() {
         ModBlocks.init();
+        com.kokuhaku.block.StreetBlocks.init();
         ModItems.init();
         ModSounds.init();
         net.minecraft.registry.Registry.register(net.minecraft.registry.Registries.CHUNK_GENERATOR, new net.minecraft.util.Identifier(MOD_ID, "chinetsu"), com.kokuhaku.world.terrain.ChinetsuTerrain.CODEC);

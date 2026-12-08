@@ -1,0 +1,19 @@
+{
+ "variants": {
+  "facing=north": {
+   "model": "kokuhaku:block/street/pole_transformer"
+  },
+  "facing=east": {
+   "model": "kokuhaku:block/street/pole_transformer",
+   "y": 90
+  },
+  "facing=south": {
+   "model": "kokuhaku:block/street/pole_transformer",
+   "y": 180
+  },
+  "facing=west": {
+   "model": "kokuhaku:block/street/pole_transformer",
+   "y": 270
+  }
+ }
+}

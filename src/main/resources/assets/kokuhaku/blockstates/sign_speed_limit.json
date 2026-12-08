@@ -1,0 +1,19 @@
+{
+ "variants": {
+  "facing=north": {
+   "model": "kokuhaku:block/street/sign_speed_limit"
+  },
+  "facing=east": {
+   "model": "kokuhaku:block/street/sign_speed_limit",
+   "y": 90
+  },
+  "facing=south": {
+   "model": "kokuhaku:block/street/sign_speed_limit",
+   "y": 180
+  },
+  "facing=west": {
+   "model": "kokuhaku:block/street/sign_speed_limit",
+   "y": 270
+  }
+ }
+}

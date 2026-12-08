@@ -1,0 +1,11 @@
+{
+ "parent": "kokuhaku:block/street/crossing_signal",
+ "textures": {
+  "metal": "kokuhaku:block/street/metal",
+  "dark": "kokuhaku:block/street/metal_dark",
+  "buck": "kokuhaku:block/street/crossbuck",
+  "left": "kokuhaku:block/street/crossing_lamp_off",
+  "right": "kokuhaku:block/street/crossing_lamp_off",
+  "particle": "kokuhaku:block/street/metal"
+ }
+}

@@ -1,0 +1,11 @@
+{
+ "variants": {
+  "axis=x": {
+   "model": "kokuhaku:block/street/signal_arm",
+   "y": 90
+  },
+  "axis=z": {
+   "model": "kokuhaku:block/street/signal_arm"
+  }
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "variants": {
+  "facing=north": {
+   "model": "kokuhaku:block/street/sign_crossing"
+  },
+  "facing=east": {
+   "model": "kokuhaku:block/street/sign_crossing",
+   "y": 90
+  },
+  "facing=south": {
+   "model": "kokuhaku:block/street/sign_crossing",
+   "y": 180
+  },
+  "facing=west": {
+   "model": "kokuhaku:block/street/sign_crossing",
+   "y": 270
+  }
+ }
+}

@@ -1,0 +1,58 @@
+{
+ "textures": {
+  "metal": "kokuhaku:block/street/metal",
+  "particle": "kokuhaku:block/street/metal"
+ },
+ "elements": [
+  {
+   "from": [
+    7,
+    10,
+    0
+   ],
+   "to": [
+    9,
+    12,
+    16
+   ],
+   "faces": {
+    "west": {
+     "uv": [
+      0,
+      0,
+      16,
+      2
+     ],
+     "texture": "#metal"
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      16,
+      2
+     ],
+     "texture": "#metal"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      2,
+      16
+     ],
+     "texture": "#metal"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      2,
+      16
+     ],
+     "texture": "#metal"
+    }
+   }
+  }
+ ]
+}

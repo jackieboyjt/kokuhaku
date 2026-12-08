@@ -1,0 +1,34 @@
+{
+ "variants": {
+  "facing=north,angled=false": {
+   "model": "kokuhaku:block/street/curve_mirror"
+  },
+  "facing=east,angled=false": {
+   "model": "kokuhaku:block/street/curve_mirror",
+   "y": 90
+  },
+  "facing=south,angled=false": {
+   "model": "kokuhaku:block/street/curve_mirror",
+   "y": 180
+  },
+  "facing=west,angled=false": {
+   "model": "kokuhaku:block/street/curve_mirror",
+   "y": 270
+  },
+  "facing=north,angled=true": {
+   "model": "kokuhaku:block/street/curve_mirror_angled"
+  },
+  "facing=east,angled=true": {
+   "model": "kokuhaku:block/street/curve_mirror_angled",
+   "y": 90
+  },
+  "facing=south,angled=true": {
+   "model": "kokuhaku:block/street/curve_mirror_angled",
+   "y": 180
+  },
+  "facing=west,angled=true": {
+   "model": "kokuhaku:block/street/curve_mirror_angled",
+   "y": 270
+  }
+ }
+}

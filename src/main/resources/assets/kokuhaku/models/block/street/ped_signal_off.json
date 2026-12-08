@@ -1,0 +1,10 @@
+{
+ "parent": "kokuhaku:block/street/ped_signal",
+ "textures": {
+  "metal": "kokuhaku:block/street/metal",
+  "dark": "kokuhaku:block/street/metal_dark",
+  "stop": "kokuhaku:block/street/ped_stop_off",
+  "walk": "kokuhaku:block/street/ped_walk_off",
+  "particle": "kokuhaku:block/street/metal"
+ }
+}

@@ -1,0 +1,49 @@
+{
+ "variants": {
+  "facing=north,walk=off": {
+   "model": "kokuhaku:block/street/ped_signal_off"
+  },
+  "facing=east,walk=off": {
+   "model": "kokuhaku:block/street/ped_signal_off",
+   "y": 90
+  },
+  "facing=south,walk=off": {
+   "model": "kokuhaku:block/street/ped_signal_off",
+   "y": 180
+  },
+  "facing=west,walk=off": {
+   "model": "kokuhaku:block/street/ped_signal_off",
+   "y": 270
+  },
+  "facing=north,walk=stop": {
+   "model": "kokuhaku:block/street/ped_signal_stop"
+  },
+  "facing=east,walk=stop": {
+   "model": "kokuhaku:block/street/ped_signal_stop",
+   "y": 90
+  },
+  "facing=south,walk=stop": {
+   "model": "kokuhaku:block/street/ped_signal_stop",
+   "y": 180
+  },
+  "facing=west,walk=stop": {
+   "model": "kokuhaku:block/street/ped_signal_stop",
+   "y": 270
+  },
+  "facing=north,walk=go": {
+   "model": "kokuhaku:block/street/ped_signal_go"
+  },
+  "facing=east,walk=go": {
+   "model": "kokuhaku:block/street/ped_signal_go",
+   "y": 90
+  },
+  "facing=south,walk=go": {
+   "model": "kokuhaku:block/street/ped_signal_go",
+   "y": 180
+  },
+  "facing=west,walk=go": {
+   "model": "kokuhaku:block/street/ped_signal_go",
+   "y": 270
+  }
+ }
+}

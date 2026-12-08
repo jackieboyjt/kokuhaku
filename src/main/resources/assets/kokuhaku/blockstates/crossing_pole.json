@@ -1,0 +1,10 @@
+{
+ "variants": {
+  "striped=true": {
+   "model": "kokuhaku:block/street/crossing_pole_striped"
+  },
+  "striped=false": {
+   "model": "kokuhaku:block/street/crossing_pole_plain"
+  }
+ }
+}

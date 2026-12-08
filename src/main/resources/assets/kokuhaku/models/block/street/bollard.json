@@ -1,0 +1,127 @@
+{
+ "textures": {
+  "tape": "kokuhaku:block/street/bollard",
+  "white": "kokuhaku:block/street/white_paint",
+  "particle": "kokuhaku:block/street/bollard"
+ },
+ "elements": [
+  {
+   "from": [
+    6.5,
+    0,
+    6.5
+   ],
+   "to": [
+    9.5,
+    12,
+    9.5
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      3.0,
+      12
+     ],
+     "texture": "#tape"
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      3.0,
+      12
+     ],
+     "texture": "#tape"
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      3.0,
+      12
+     ],
+     "texture": "#tape"
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      3.0,
+      12
+     ],
+     "texture": "#tape"
+    }
+   }
+  },
+  {
+   "from": [
+    6,
+    12,
+    6
+   ],
+   "to": [
+    10,
+    13,
+    10
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      4,
+      1
+     ],
+     "texture": "#white"
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      4,
+      1
+     ],
+     "texture": "#white"
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      4,
+      1
+     ],
+     "texture": "#white"
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      4,
+      1
+     ],
+     "texture": "#white"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      4,
+      4
+     ],
+     "texture": "#white"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      4,
+      4
+     ],
+     "texture": "#white"
+    }
+   }
+  }
+ ]
+}

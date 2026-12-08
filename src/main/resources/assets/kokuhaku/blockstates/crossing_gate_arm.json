@@ -1,0 +1,19 @@
+{
+ "variants": {
+  "facing=north": {
+   "model": "kokuhaku:block/street/crossing_gate_arm"
+  },
+  "facing=east": {
+   "model": "kokuhaku:block/street/crossing_gate_arm",
+   "y": 90
+  },
+  "facing=south": {
+   "model": "kokuhaku:block/street/crossing_gate_arm",
+   "y": 180
+  },
+  "facing=west": {
+   "model": "kokuhaku:block/street/crossing_gate_arm",
+   "y": 270
+  }
+ }
+}

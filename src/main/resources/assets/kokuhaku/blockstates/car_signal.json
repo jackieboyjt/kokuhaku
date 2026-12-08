@@ -1,0 +1,124 @@
+{
+ "variants": {
+  "facing=north,light=off,double=false": {
+   "model": "kokuhaku:block/street/car_signal_off"
+  },
+  "facing=east,light=off,double=false": {
+   "model": "kokuhaku:block/street/car_signal_off",
+   "y": 90
+  },
+  "facing=south,light=off,double=false": {
+   "model": "kokuhaku:block/street/car_signal_off",
+   "y": 180
+  },
+  "facing=west,light=off,double=false": {
+   "model": "kokuhaku:block/street/car_signal_off",
+   "y": 270
+  },
+  "facing=north,light=off,double=true": {
+   "model": "kokuhaku:block/street/car_signal_double_off"
+  },
+  "facing=east,light=off,double=true": {
+   "model": "kokuhaku:block/street/car_signal_double_off",
+   "y": 90
+  },
+  "facing=south,light=off,double=true": {
+   "model": "kokuhaku:block/street/car_signal_double_off",
+   "y": 180
+  },
+  "facing=west,light=off,double=true": {
+   "model": "kokuhaku:block/street/car_signal_double_off",
+   "y": 270
+  },
+  "facing=north,light=green,double=false": {
+   "model": "kokuhaku:block/street/car_signal_green"
+  },
+  "facing=east,light=green,double=false": {
+   "model": "kokuhaku:block/street/car_signal_green",
+   "y": 90
+  },
+  "facing=south,light=green,double=false": {
+   "model": "kokuhaku:block/street/car_signal_green",
+   "y": 180
+  },
+  "facing=west,light=green,double=false": {
+   "model": "kokuhaku:block/street/car_signal_green",
+   "y": 270
+  },
+  "facing=north,light=green,double=true": {
+   "model": "kokuhaku:block/street/car_signal_double_green"
+  },
+  "facing=east,light=green,double=true": {
+   "model": "kokuhaku:block/street/car_signal_double_green",
+   "y": 90
+  },
+  "facing=south,light=green,double=true": {
+   "model": "kokuhaku:block/street/car_signal_double_green",
+   "y": 180
+  },
+  "facing=west,light=green,double=true": {
+   "model": "kokuhaku:block/street/car_signal_double_green",
+   "y": 270
+  },
+  "facing=north,light=yellow,double=false": {
+   "model": "kokuhaku:block/street/car_signal_yellow"
+  },
+  "facing=east,light=yellow,double=false": {
+   "model": "kokuhaku:block/street/car_signal_yellow",
+   "y": 90
+  },
+  "facing=south,light=yellow,double=false": {
+   "model": "kokuhaku:block/street/car_signal_yellow",
+   "y": 180
+  },
+  "facing=west,light=yellow,double=false": {
+   "model": "kokuhaku:block/street/car_signal_yellow",
+   "y": 270
+  },
+  "facing=north,light=yellow,double=true": {
+   "model": "kokuhaku:block/street/car_signal_double_yellow"
+  },
+  "facing=east,light=yellow,double=true": {
+   "model": "kokuhaku:block/street/car_signal_double_yellow",
+   "y": 90
+  },
+  "facing=south,light=yellow,double=true": {
+   "model": "kokuhaku:block/street/car_signal_double_yellow",
+   "y": 180
+  },
+  "facing=west,light=yellow,double=true": {
+   "model": "kokuhaku:block/street/car_signal_double_yellow",
+   "y": 270
+  },
+  "facing=north,light=red,double=false": {
+   "model": "kokuhaku:block/street/car_signal_red"
+  },
+  "facing=east,light=red,double=false": {
+   "model": "kokuhaku:block/street/car_signal_red",
+   "y": 90
+  },
+  "facing=south,light=red,double=false": {
+   "model": "kokuhaku:block/street/car_signal_red",
+   "y": 180
+  },
+  "facing=west,light=red,double=false": {
+   "model": "kokuhaku:block/street/car_signal_red",
+   "y": 270
+  },
+  "facing=north,light=red,double=true": {
+   "model": "kokuhaku:block/street/car_signal_double_red"
+  },
+  "facing=east,light=red,double=true": {
+   "model": "kokuhaku:block/street/car_signal_double_red",
+   "y": 90
+  },
+  "facing=south,light=red,double=true": {
+   "model": "kokuhaku:block/street/car_signal_double_red",
+   "y": 180
+  },
+  "facing=west,light=red,double=true": {
+   "model": "kokuhaku:block/street/car_signal_double_red",
+   "y": 270
+  }
+ }
+}

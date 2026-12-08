@@ -1,0 +1,16 @@
+{
+ "variants": {
+  "part=base": {
+   "model": "kokuhaku:block/street/utility_pole_base"
+  },
+  "part=band": {
+   "model": "kokuhaku:block/street/utility_pole_band"
+  },
+  "part=bolts": {
+   "model": "kokuhaku:block/street/utility_pole_bolts"
+  },
+  "part=top": {
+   "model": "kokuhaku:block/street/utility_pole_top"
+  }
+ }
+}

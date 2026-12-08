@@ -1,0 +1,396 @@
+{
+ "variants": {
+  "axis=x,level=0,tilt=0": {
+   "model": "kokuhaku:block/street/wire/power_wire_0_0",
+   "y": 90
+  },
+  "axis=z,level=0,tilt=0": {
+   "model": "kokuhaku:block/street/wire/power_wire_0_0"
+  },
+  "axis=x,level=0,tilt=1": {
+   "model": "kokuhaku:block/street/wire/power_wire_0_1",
+   "y": 90
+  },
+  "axis=z,level=0,tilt=1": {
+   "model": "kokuhaku:block/street/wire/power_wire_0_1"
+  },
+  "axis=x,level=0,tilt=2": {
+   "model": "kokuhaku:block/street/wire/power_wire_0_2",
+   "y": 90
+  },
+  "axis=z,level=0,tilt=2": {
+   "model": "kokuhaku:block/street/wire/power_wire_0_2"
+  },
+  "axis=x,level=0,tilt=3": {
+   "model": "kokuhaku:block/street/wire/power_wire_0_3",
+   "y": 90
+  },
+  "axis=z,level=0,tilt=3": {
+   "model": "kokuhaku:block/street/wire/power_wire_0_3"
+  },
+  "axis=x,level=0,tilt=4": {
+   "model": "kokuhaku:block/street/wire/power_wire_0_4",
+   "y": 90
+  },
+  "axis=z,level=0,tilt=4": {
+   "model": "kokuhaku:block/street/wire/power_wire_0_4"
+  },
+  "axis=x,level=0,tilt=5": {
+   "model": "kokuhaku:block/street/wire/power_wire_0_5",
+   "y": 90
+  },
+  "axis=z,level=0,tilt=5": {
+   "model": "kokuhaku:block/street/wire/power_wire_0_5"
+  },
+  "axis=x,level=0,tilt=6": {
+   "model": "kokuhaku:block/street/wire/power_wire_0_6",
+   "y": 90
+  },
+  "axis=z,level=0,tilt=6": {
+   "model": "kokuhaku:block/street/wire/power_wire_0_6"
+  },
+  "axis=x,level=1,tilt=0": {
+   "model": "kokuhaku:block/street/wire/power_wire_1_0",
+   "y": 90
+  },
+  "axis=z,level=1,tilt=0": {
+   "model": "kokuhaku:block/street/wire/power_wire_1_0"
+  },
+  "axis=x,level=1,tilt=1": {
+   "model": "kokuhaku:block/street/wire/power_wire_1_1",
+   "y": 90
+  },
+  "axis=z,level=1,tilt=1": {
+   "model": "kokuhaku:block/street/wire/power_wire_1_1"
+  },
+  "axis=x,level=1,tilt=2": {
+   "model": "kokuhaku:block/street/wire/power_wire_1_2",
+   "y": 90
+  },
+  "axis=z,level=1,tilt=2": {
+   "model": "kokuhaku:block/street/wire/power_wire_1_2"
+  },
+  "axis=x,level=1,tilt=3": {
+   "model": "kokuhaku:block/street/wire/power_wire_1_3",
+   "y": 90
+  },
+  "axis=z,level=1,tilt=3": {
+   "model": "kokuhaku:block/street/wire/power_wire_1_3"
+  },
+  "axis=x,level=1,tilt=4": {
+   "model": "kokuhaku:block/street/wire/power_wire_1_4",
+   "y": 90
+  },
+  "axis=z,level=1,tilt=4": {
+   "model": "kokuhaku:block/street/wire/power_wire_1_4"
+  },
+  "axis=x,level=1,tilt=5": {
+   "model": "kokuhaku:block/street/wire/power_wire_1_5",
+   "y": 90
+  },
+  "axis=z,level=1,tilt=5": {
+   "model": "kokuhaku:block/street/wire/power_wire_1_5"
+  },
+  "axis=x,level=1,tilt=6": {
+   "model": "kokuhaku:block/street/wire/power_wire_1_6",
+   "y": 90
+  },
+  "axis=z,level=1,tilt=6": {
+   "model": "kokuhaku:block/street/wire/power_wire_1_6"
+  },
+  "axis=x,level=2,tilt=0": {
+   "model": "kokuhaku:block/street/wire/power_wire_2_0",
+   "y": 90
+  },
+  "axis=z,level=2,tilt=0": {
+   "model": "kokuhaku:block/street/wire/power_wire_2_0"
+  },
+  "axis=x,level=2,tilt=1": {
+   "model": "kokuhaku:block/street/wire/power_wire_2_1",
+   "y": 90
+  },
+  "axis=z,level=2,tilt=1": {
+   "model": "kokuhaku:block/street/wire/power_wire_2_1"
+  },
+  "axis=x,level=2,tilt=2": {
+   "model": "kokuhaku:block/street/wire/power_wire_2_2",
+   "y": 90
+  },
+  "axis=z,level=2,tilt=2": {
+   "model": "kokuhaku:block/street/wire/power_wire_2_2"
+  },
+  "axis=x,level=2,tilt=3": {
+   "model": "kokuhaku:block/street/wire/power_wire_2_3",
+   "y": 90
+  },
+  "axis=z,level=2,tilt=3": {
+   "model": "kokuhaku:block/street/wire/power_wire_2_3"
+  },
+  "axis=x,level=2,tilt=4": {
+   "model": "kokuhaku:block/street/wire/power_wire_2_4",
+   "y": 90
+  },
+  "axis=z,level=2,tilt=4": {
+   "model": "kokuhaku:block/street/wire/power_wire_2_4"
+  },
+  "axis=x,level=2,tilt=5": {
+   "model": "kokuhaku:block/street/wire/power_wire_2_5",
+   "y": 90
+  },
+  "axis=z,level=2,tilt=5": {
+   "model": "kokuhaku:block/street/wire/power_wire_2_5"
+  },
+  "axis=x,level=2,tilt=6": {
+   "model": "kokuhaku:block/street/wire/power_wire_2_6",
+   "y": 90
+  },
+  "axis=z,level=2,tilt=6": {
+   "model": "kokuhaku:block/street/wire/power_wire_2_6"
+  },
+  "axis=x,level=3,tilt=0": {
+   "model": "kokuhaku:block/street/wire/power_wire_3_0",
+   "y": 90
+  },
+  "axis=z,level=3,tilt=0": {
+   "model": "kokuhaku:block/street/wire/power_wire_3_0"
+  },
+  "axis=x,level=3,tilt=1": {
+   "model": "kokuhaku:block/street/wire/power_wire_3_1",
+   "y": 90
+  },
+  "axis=z,level=3,tilt=1": {
+   "model": "kokuhaku:block/street/wire/power_wire_3_1"
+  },
+  "axis=x,level=3,tilt=2": {
+   "model": "kokuhaku:block/street/wire/power_wire_3_2",
+   "y": 90
+  },
+  "axis=z,level=3,tilt=2": {
+   "model": "kokuhaku:block/street/wire/power_wire_3_2"
+  },
+  "axis=x,level=3,tilt=3": {
+   "model": "kokuhaku:block/street/wire/power_wire_3_3",
+   "y": 90
+  },
+  "axis=z,level=3,tilt=3": {
+   "model": "kokuhaku:block/street/wire/power_wire_3_3"
+  },
+  "axis=x,level=3,tilt=4": {
+   "model": "kokuhaku:block/street/wire/power_wire_3_4",
+   "y": 90
+  },
+  "axis=z,level=3,tilt=4": {
+   "model": "kokuhaku:block/street/wire/power_wire_3_4"
+  },
+  "axis=x,level=3,tilt=5": {
+   "model": "kokuhaku:block/street/wire/power_wire_3_5",
+   "y": 90
+  },
+  "axis=z,level=3,tilt=5": {
+   "model": "kokuhaku:block/street/wire/power_wire_3_5"
+  },
+  "axis=x,level=3,tilt=6": {
+   "model": "kokuhaku:block/street/wire/power_wire_3_6",
+   "y": 90
+  },
+  "axis=z,level=3,tilt=6": {
+   "model": "kokuhaku:block/street/wire/power_wire_3_6"
+  },
+  "axis=x,level=4,tilt=0": {
+   "model": "kokuhaku:block/street/wire/power_wire_4_0",
+   "y": 90
+  },
+  "axis=z,level=4,tilt=0": {
+   "model": "kokuhaku:block/street/wire/power_wire_4_0"
+  },
+  "axis=x,level=4,tilt=1": {
+   "model": "kokuhaku:block/street/wire/power_wire_4_1",
+   "y": 90
+  },
+  "axis=z,level=4,tilt=1": {
+   "model": "kokuhaku:block/street/wire/power_wire_4_1"
+  },
+  "axis=x,level=4,tilt=2": {
+   "model": "kokuhaku:block/street/wire/power_wire_4_2",
+   "y": 90
+  },
+  "axis=z,level=4,tilt=2": {
+   "model": "kokuhaku:block/street/wire/power_wire_4_2"
+  },
+  "axis=x,level=4,tilt=3": {
+   "model": "kokuhaku:block/street/wire/power_wire_4_3",
+   "y": 90
+  },
+  "axis=z,level=4,tilt=3": {
+   "model": "kokuhaku:block/street/wire/power_wire_4_3"
+  },
+  "axis=x,level=4,tilt=4": {
+   "model": "kokuhaku:block/street/wire/power_wire_4_4",
+   "y": 90
+  },
+  "axis=z,level=4,tilt=4": {
+   "model": "kokuhaku:block/street/wire/power_wire_4_4"
+  },
+  "axis=x,level=4,tilt=5": {
+   "model": "kokuhaku:block/street/wire/power_wire_4_5",
+   "y": 90
+  },
+  "axis=z,level=4,tilt=5": {
+   "model": "kokuhaku:block/street/wire/power_wire_4_5"
+  },
+  "axis=x,level=4,tilt=6": {
+   "model": "kokuhaku:block/street/wire/power_wire_4_6",
+   "y": 90
+  },
+  "axis=z,level=4,tilt=6": {
+   "model": "kokuhaku:block/street/wire/power_wire_4_6"
+  },
+  "axis=x,level=5,tilt=0": {
+   "model": "kokuhaku:block/street/wire/power_wire_5_0",
+   "y": 90
+  },
+  "axis=z,level=5,tilt=0": {
+   "model": "kokuhaku:block/street/wire/power_wire_5_0"
+  },
+  "axis=x,level=5,tilt=1": {
+   "model": "kokuhaku:block/street/wire/power_wire_5_1",
+   "y": 90
+  },
+  "axis=z,level=5,tilt=1": {
+   "model": "kokuhaku:block/street/wire/power_wire_5_1"
+  },
+  "axis=x,level=5,tilt=2": {
+   "model": "kokuhaku:block/street/wire/power_wire_5_2",
+   "y": 90
+  },
+  "axis=z,level=5,tilt=2": {
+   "model": "kokuhaku:block/street/wire/power_wire_5_2"
+  },
+  "axis=x,level=5,tilt=3": {
+   "model": "kokuhaku:block/street/wire/power_wire_5_3",
+   "y": 90
+  },
+  "axis=z,level=5,tilt=3": {
+   "model": "kokuhaku:block/street/wire/power_wire_5_3"
+  },
+  "axis=x,level=5,tilt=4": {
+   "model": "kokuhaku:block/street/wire/power_wire_5_4",
+   "y": 90
+  },
+  "axis=z,level=5,tilt=4": {
+   "model": "kokuhaku:block/street/wire/power_wire_5_4"
+  },
+  "axis=x,level=5,tilt=5": {
+   "model": "kokuhaku:block/street/wire/power_wire_5_5",
+   "y": 90
+  },
+  "axis=z,level=5,tilt=5": {
+   "model": "kokuhaku:block/street/wire/power_wire_5_5"
+  },
+  "axis=x,level=5,tilt=6": {
+   "model": "kokuhaku:block/street/wire/power_wire_5_6",
+   "y": 90
+  },
+  "axis=z,level=5,tilt=6": {
+   "model": "kokuhaku:block/street/wire/power_wire_5_6"
+  },
+  "axis=x,level=6,tilt=0": {
+   "model": "kokuhaku:block/street/wire/power_wire_6_0",
+   "y": 90
+  },
+  "axis=z,level=6,tilt=0": {
+   "model": "kokuhaku:block/street/wire/power_wire_6_0"
+  },
+  "axis=x,level=6,tilt=1": {
+   "model": "kokuhaku:block/street/wire/power_wire_6_1",
+   "y": 90
+  },
+  "axis=z,level=6,tilt=1": {
+   "model": "kokuhaku:block/street/wire/power_wire_6_1"
+  },
+  "axis=x,level=6,tilt=2": {
+   "model": "kokuhaku:block/street/wire/power_wire_6_2",
+   "y": 90
+  },
+  "axis=z,level=6,tilt=2": {
+   "model": "kokuhaku:block/street/wire/power_wire_6_2"
+  },
+  "axis=x,level=6,tilt=3": {
+   "model": "kokuhaku:block/street/wire/power_wire_6_3",
+   "y": 90
+  },
+  "axis=z,level=6,tilt=3": {
+   "model": "kokuhaku:block/street/wire/power_wire_6_3"
+  },
+  "axis=x,level=6,tilt=4": {
+   "model": "kokuhaku:block/street/wire/power_wire_6_4",
+   "y": 90
+  },
+  "axis=z,level=6,tilt=4": {
+   "model": "kokuhaku:block/street/wire/power_wire_6_4"
+  },
+  "axis=x,level=6,tilt=5": {
+   "model": "kokuhaku:block/street/wire/power_wire_6_5",
+   "y": 90
+  },
+  "axis=z,level=6,tilt=5": {
+   "model": "kokuhaku:block/street/wire/power_wire_6_5"
+  },
+  "axis=x,level=6,tilt=6": {
+   "model": "kokuhaku:block/street/wire/power_wire_6_6",
+   "y": 90
+  },
+  "axis=z,level=6,tilt=6": {
+   "model": "kokuhaku:block/street/wire/power_wire_6_6"
+  },
+  "axis=x,level=7,tilt=0": {
+   "model": "kokuhaku:block/street/wire/power_wire_7_0",
+   "y": 90
+  },
+  "axis=z,level=7,tilt=0": {
+   "model": "kokuhaku:block/street/wire/power_wire_7_0"
+  },
+  "axis=x,level=7,tilt=1": {
+   "model": "kokuhaku:block/street/wire/power_wire_7_1",
+   "y": 90
+  },
+  "axis=z,level=7,tilt=1": {
+   "model": "kokuhaku:block/street/wire/power_wire_7_1"
+  },
+  "axis=x,level=7,tilt=2": {
+   "model": "kokuhaku:block/street/wire/power_wire_7_2",
+   "y": 90
+  },
+  "axis=z,level=7,tilt=2": {
+   "model": "kokuhaku:block/street/wire/power_wire_7_2"
+  },
+  "axis=x,level=7,tilt=3": {
+   "model": "kokuhaku:block/street/wire/power_wire_7_3",
+   "y": 90
+  },
+  "axis=z,level=7,tilt=3": {
+   "model": "kokuhaku:block/street/wire/power_wire_7_3"
+  },
+  "axis=x,level=7,tilt=4": {
+   "model": "kokuhaku:block/street/wire/power_wire_7_4",
+   "y": 90
+  },
+  "axis=z,level=7,tilt=4": {
+   "model": "kokuhaku:block/street/wire/power_wire_7_4"
+  },
+  "axis=x,level=7,tilt=5": {
+   "model": "kokuhaku:block/street/wire/power_wire_7_5",
+   "y": 90
+  },
+  "axis=z,level=7,tilt=5": {
+   "model": "kokuhaku:block/street/wire/power_wire_7_5"
+  },
+  "axis=x,level=7,tilt=6": {
+   "model": "kokuhaku:block/street/wire/power_wire_7_6",
+   "y": 90
+  },
+  "axis=z,level=7,tilt=6": {
+   "model": "kokuhaku:block/street/wire/power_wire_7_6"
+  }
+ }
+}
