@@ -3,7 +3,7 @@
 Kokuhaku runs on Minecraft 1.20.1 (Fabric), launched through Prism Launcher.
 Versions before 1.3.0 weren't tagged at the time; their entries were written up afterwards.
 
-## 1.7.0 — unreleased
+## 1.7.0 — 8 December 2026
 
 ### New
 - **The train goes everywhere, any day.** The Chinetsu Line now has eight stops: Chinetsu North, Chinetsu Station in town, Tanohara for the farming hamlet to the west, Hamabe on the beach, Hamaura for the fishing cove, the Festival Grounds, Koun-ji for the temple on the hill, and Mt. Chinetsu for the ski slopes. Every stop has its own small platform with a tiled canopy and lanterns under it, benches, lamps at either end, a name board in kana and romaji with the stops either side, and a ticket machine by the steps.
