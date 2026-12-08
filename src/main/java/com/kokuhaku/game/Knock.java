@@ -97,6 +97,13 @@ final class Knock {
     }
 
     static void minute(RunState s, List<ServerPlayerEntity> living) {
+        // Whoever she came to see has left the game, or is out of it: she goes, rather than standing there held for good.
+        calling.entrySet().removeIf(call -> {
+            if (living.stream().anyMatch(p -> p.getUuid().equals(call.getKey()))) return false;
+            Visit v = call.getValue();
+            if (v.e != null && Visitors.holds(v.e)) walkOff(v.e);
+            return true;
+        });
         // A visit nobody's answering any more (the night came, or something else took over) is over.
         for (ServerPlayerEntity p : living) {
             Visit v = calling.get(p.getUuid());
