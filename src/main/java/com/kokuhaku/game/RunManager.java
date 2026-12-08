@@ -3715,7 +3715,9 @@ public final class RunManager {
         p.teleport(p.getServerWorld(), v[0], v[1], v[2], (float) v[3], (float) v[4]);
         // A sixth number is the time of day to see it at. The run's clock and its weather would carry on over it, so
         // they're held for as long as the view is up, and it's always seen dry.
-        for (int t = 0; t < 500; t += 10) {
+        // A seventh is how long to hold it, in ticks, where it takes a while for the far land to come in.
+        int hold = v.length > 6 ? (int) v[6] : 500;
+        for (int t = 0; t < hold; t += 10) {
             later(t, () -> {
                 if (v.length > 5) p.getServerWorld().setTimeOfDay((long) v[5]);
                 Countryside.devClock = v.length > 5 ? (int) Math.floorMod(360 + (long) v[5] * 60 / 1000, 1440) : -1;
@@ -3724,9 +3726,9 @@ public final class RunManager {
         }
         Kokuhaku.LOG.info("VISTA {} at {} {} {}", n, v[0], v[1], v[2]);
         // KOKUHAKU_VISTA_SHOTS=1: the game photographs each view itself, just before moving on.
-        if (System.getenv("KOKUHAKU_VISTA_SHOTS") != null) later(480, () -> ServerPlayNetworking.send(p, Net.SHOT, PacketByteBufs.empty()));
-        if (n + 1 >= (own != null ? vistas.length : VISTAS.length)) later(500, () -> Kokuhaku.LOG.info("VISTAS done"));
-        later(500, () -> devVista(p, n + 1));
+        if (System.getenv("KOKUHAKU_VISTA_SHOTS") != null) later(Math.max(20, hold - 20), () -> ServerPlayNetworking.send(p, Net.SHOT, PacketByteBufs.empty()));
+        if (n + 1 >= (own != null ? vistas.length : VISTAS.length)) later(hold, () -> Kokuhaku.LOG.info("VISTAS done"));
+        later(hold, () -> devVista(p, n + 1));
     }
 
     /** Developer testing only: the "anim" stage. The first four stand where they're put; the rest walk up and down past you. */
