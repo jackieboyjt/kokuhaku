@@ -734,7 +734,6 @@ final class Keepsakes {
 
     // ------------------------------------------------------------------ developer testing
 
-    /** Developer testing only: KOKUHAKU_STAGE=keep_<name> sets up one of these (keep_fixation: the stares). */
     /** Out in the open, some way from the school doors. */
     private static void devOutside(ServerPlayerEntity p, double from) {
         Town town = RunManager.town();
@@ -748,11 +747,18 @@ final class Keepsakes {
         }
     }
 
+    /** Developer testing only: KOKUHAKU_STAGE=keep_<name> sets up one of these (keep_fixation: the stares; keep_day: start on KOKUHAKU_DAY, default 9, and play on). */
     static boolean dev(ServerPlayerEntity p, RunState s, String stage) {
         if (stage == null || !stage.startsWith("keep_")) return false;
         String what = stage.substring(5).toUpperCase();
         List<ServerPlayerEntity> living = List.of(p);
         Consumer<Integer> shot = t -> RunManager.later(t, () -> RunManager.devShot(p));
+        if (what.equals("DAY")) {
+            String day = System.getenv("KOKUHAKU_DAY");
+            s.day = day == null ? 9 : Integer.parseInt(day.trim());
+            RunManager.sendState(p, s);
+            return true;
+        }
         if (what.equals("FIXATION")) {
             s.day = 12;
             s.minute = 16 * 60;
