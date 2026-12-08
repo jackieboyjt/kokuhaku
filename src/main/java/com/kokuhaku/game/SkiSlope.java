@@ -256,10 +256,6 @@ final class SkiSlope {
 
     /** Developer testing only (KOKUHAKU_STAGE=slopes): the hut and the run from below, then a run with photographs. */
     static void devTour(ServerPlayerEntity p, RunState s, Town town) {
-        if (System.getenv("KOKUHAKU_SKI_SURVEY") != null) {
-            devSurvey(p, -720, new StringBuilder());
-            return;
-        }
         // A day off, so nobody calls you down for school in the middle of it, and a clear one.
         s.day = 1;
         while (Schedule.isSchoolDay(s.day) || s.day == Festival.DAY) s.day++;
@@ -273,7 +269,11 @@ final class SkiSlope {
                 {-380.5, 90, -260.5, 180, 15}, {-320.5, 115, -480.5, -140, 20}, {-300.5, 285, -600.5, -165, 30}, {-462.5, 28, -245.5, 180, 8}};
         String own = System.getenv("KOKUHAKU_SKI_VIEWS");
         if (own != null) views = java.util.Arrays.stream(own.split(";")).map(v -> java.util.Arrays.stream(v.split(",")).mapToDouble(Double::parseDouble).toArray()).toArray(double[][]::new);
-        int end = DevViews.tour(p, 20, views);
+        // Far views need the chunks to come in: KOKUHAKU_SKI_HOLD=3 stays three times as long on each.
+        int hold = Integer.parseInt(System.getenv().getOrDefault("KOKUHAKU_SKI_HOLD", "1"));
+        double[][] held = new double[views.length * hold][];
+        for (int i = 0; i < held.length; i++) held[i] = views[i / hold];
+        int end = DevViews.tour(p, 20, held);
         if ("0".equals(System.getenv("KOKUHAKU_SKI_RUN"))) return;
         RunManager.later(end, () -> {
             p.getAbilities().flying = false;
@@ -281,32 +281,6 @@ final class SkiSlope {
             devRun(p, s, town);
         });
         for (int i = 1; i <= 24; i++) RunManager.later(end + 40 + i * 50, () -> DevViews.shot(p));
-    }
-
-    /** Developer testing only: the ground round the mountain written out, a column of chunks a tick. */
-    private static void devSurvey(ServerPlayerEntity p, int x0, StringBuilder out) {
-        ServerWorld world = p.getServerWorld();
-        if (x0 > -180) {
-            try {
-                java.nio.file.Files.writeString(java.nio.file.Path.of(System.getenv("KOKUHAKU_SKI_SURVEY")), out.toString());
-            } catch (java.io.IOException ex) {
-                Kokuhaku.LOG.warn("SKI SURVEY failed", ex);
-            }
-            Kokuhaku.LOG.info("SKI SURVEY done");
-            return;
-        }
-        for (int x = x0; x < x0 + 16; x += 2) {
-            for (int z = -720; z <= -100; z += 2) {
-                world.getChunk(x >> 4, z >> 4);
-                int bare = world.getTopY(net.minecraft.world.Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, x, z), top = world.getTopY(net.minecraft.world.Heightmap.Type.MOTION_BLOCKING, x, z);
-                int any = world.getTopY(net.minecraft.world.Heightmap.Type.WORLD_SURFACE, x, z);
-                String under = net.minecraft.registry.Registries.BLOCK.getId(world.getBlockState(new BlockPos(x, bare - 1, z)).getBlock()).getPath();
-                String surf = net.minecraft.registry.Registries.BLOCK.getId(world.getBlockState(new BlockPos(x, any - 1, z)).getBlock()).getPath();
-                out.append(x).append(',').append(z).append(',').append(bare - 1).append(',').append(top - 1).append(',').append(under).append(',').append(surf).append('\n');
-            }
-        }
-        if (x0 % 64 == 0) Kokuhaku.LOG.info("SKI SURVEY {}", x0);
-        RunManager.later(1, () -> devSurvey(p, x0 + 16, out));
     }
 
     /** Developer testing only. */
