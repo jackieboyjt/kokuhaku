@@ -579,7 +579,7 @@ final class Keepsakes {
             rays++;
             boolean glass = false;
             BlockPos last = null;
-            for (double t = 1; t < 44; t += 0.25) {
+            for (double t = 1; t < 30; t += 0.25) {
                 Vec3d point = eye.add(dir.multiply(t));
                 BlockPos pos = BlockPos.ofFloored(point);
                 if (pos.equals(last)) continue;
