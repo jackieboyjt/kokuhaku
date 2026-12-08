@@ -1,23 +1,26 @@
 package com.kokuhaku.game;
 
 import com.kokuhaku.Kokuhaku;
+import com.kokuhaku.block.ChochinBlock;
+import com.kokuhaku.block.ModBlocks;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
-import net.minecraft.block.LeavesBlock;
 import net.minecraft.block.PlantBlock;
 import net.minecraft.block.SlabBlock;
 import net.minecraft.block.SnowBlock;
 import net.minecraft.block.StairsBlock;
-import net.minecraft.block.TrapdoorBlock;
 import net.minecraft.block.entity.SignBlockEntity;
 import net.minecraft.block.entity.SignText;
 import net.minecraft.block.enums.BlockHalf;
 import net.minecraft.block.enums.SlabType;
+import net.minecraft.block.enums.StairShape;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.nbt.StringNbtReader;
+import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.tag.BlockTags;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.state.property.Properties;
 import net.minecraft.text.Text;
@@ -29,83 +32,102 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
 /**
- * What makes Mt. Chinetsu a ski ground and not just a snowy hill: the lodge at the bottom with its lights on, a
- * chairlift up the mountain on steel towers, slalom gates and orange piste flags down the run, snow on the trees
- * along it, and signs at the top and bottom.
+ * The bottom of Mt. Chinetsu, done the way the hot-spring ski villages of Nagano and Hokkaido are: a two-storey
+ * ryokan for a lodge, dark timber posts and beams over white plaster, paper shoji in the windows lit from inside,
+ * a skirt roof all round the ground floor and a hip-and-gable roof over the top, snow on both, a noren over the
+ * door and red chochin under the eaves. Behind it, an outdoor bath steaming in the snow behind a bamboo screen,
+ * with a stone lantern and a little roof over one end. In front, the plaza where the run comes in under the
+ * finish arch, the ticket booth, ski racks, and the bottom of the chairlift. To the south the car park, a bus
+ * stop, and the road down to the station; stone lanterns along the way, and everything lit at night.
  * <p>
- * It's built once, when the line's laid, and it stays: the run doesn't move. The lift's cables and chairs are
- * display entities, so they can hang dead straight between the towers; each has a name worked out from where it
- * is, so building it again on a Continue doesn't hang a second set beside the first.
+ * The ground floor's raised a step above the snow, the way the Niseko lodges are, and the whole yard is under
+ * snow whatever the season in town. It's all built once, when the line's laid, and built the same again on a
+ * Continue: blocks go back where they were, and the display pieces are named by where they are so there's never
+ * a second set.
+ * <p>
+ * Kept clear for the railway: a strip along x -452..-436 from z -300 down to the old stop, for a platform and
+ * the track to come up beside the plaza. Roads in: from the south at {@link #SOUTH_GATE}, from the west at
+ * {@link #WEST_GATE}.
  */
 final class SkiResort {
-    private static final int FLOOR = 22;
-    private static final int HUT_WEST = -462, HUT_EAST = -454, HUT_NORTH = -204, HUT_SOUTH = -198, WALL = 4;
-    /** Round the lodge and the bottom of the lift, kept clear of trees. */
-    private static final int YARD_WEST = -480, YARD_EAST = -444, YARD_NORTH = -224, YARD_SOUTH = -188, YARD_HEIGHT = 24;
-    /** Towers every so far, how high they hold the cable, and how far it must keep over the snow and the trees. */
-    private static final double TOWER_EVERY = 34, TOWER = 11, STATION = 6, CLEAR = 6, CABLES_APART = 1.6, CHAIR_EVERY = 11;
-    /** Slalom gates at every other turn, a pole each side of the line; flags along the edges of the piste. */
-    private static final double GATE_HALF = 2.3, EDGE = 10, MARKER_EVERY = 18, TREE_SEARCH = 24;
+    static final int FLOOR = 22, GROUND = FLOOR - 1;
+    /** The yard, levelled and under snow. */
+    static final int PAD_WEST = -522, PAD_EAST = -412, PAD_NORTH = -352, PAD_SOUTH = -262;
+    /** The ryokan: front (east) wall, back wall, the ends, and the middle of the front where the door is. */
+    private static final int R_WEST = -494, R_EAST = -482, R_NORTH = -328, R_SOUTH = -310, R_DOOR = -319;
+    /** The outdoor bath behind it. */
+    private static final double BATH_X = -509.5, BATH_Z = -320.5, BATH_RX = 6.2, BATH_RZ = 7.4;
+    private static final int BATH_WEST = -519, BATH_EAST = -497, BATH_NORTH = -332, BATH_SOUTH = -308;
+    /** The ticket window, where you're asked if you want a run. */
+    static final Vec3d HIRE = new Vec3d(-445.5, FLOOR, -314.5);
+    private static final int BOOTH_X = -446, BOOTH_Z = -316;
+    /** Where the chairlift starts, and the car park and roads. */
+    static final Vec3d LIFT_BOTTOM = new Vec3d(-432.5, FLOOR, -322.5), LIFT_TOP = new Vec3d(-293.5, 0, -627.5);
+    private static final int PARK_WEST = -496, PARK_EAST = -468, PARK_NORTH = -298, PARK_SOUTH = -280;
+    private static final int ROAD_WEST = -464, ROAD_EAST = -461, ROAD_END = -228;
+    /** Where the roads in from the country meet the resort's own. */
+    static final BlockPos SOUTH_GATE = new BlockPos(-462, FLOOR, -228), WEST_GATE = new BlockPos(-530, FLOOR, -289);
+    /** The railway's strip, kept clear. */
+    static final int RAIL_WEST = -452, RAIL_EAST = -436, RAIL_NORTH = -300;
     private static final int FLAGS = Block.NOTIFY_LISTENERS;
-
-    /** The chairlift as built: the cable on the side going up, station to station, for riding. */
-    private static List<Vec3d> upLine = List.of();
 
     private SkiResort() {
     }
 
-    static List<Vec3d> lift() {
-        return upLine;
-    }
+    // ------------------------------------------------------------------ helpers, shared with the lift and the run
 
-    // ------------------------------------------------------------------ helpers
-
-    private static int ground(ServerWorld world, double x, double z, Heightmap.Type type) {
+    static int ground(ServerWorld world, double x, double z, Heightmap.Type type) {
         int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
         world.getChunk(bx >> 4, bz >> 4);
         return world.getTopY(type, bx, bz);
     }
 
+    /** Something that grows, or lies on top: what's cleared off the land, never the land itself. */
+    static boolean growing(BlockState s) {
+        return s.isIn(BlockTags.LEAVES) || s.isIn(BlockTags.LOGS) || s.getBlock() instanceof PlantBlock || s.isOf(Blocks.VINE) || s.isOf(Blocks.BAMBOO)
+                || s.isOf(Blocks.SNOW) || s.isOf(Blocks.TALL_GRASS) || s.isOf(Blocks.LARGE_FERN) || s.isOf(Blocks.MOSS_CARPET) || s.isOf(Blocks.BAMBOO_SAPLING)
+                || s.isIn(BlockTags.FLOWERS) || s.isOf(Blocks.SWEET_BERRY_BUSH);
+    }
+
+    /** Where you'd stand on the land itself, under any trees, bushes or loose snow. */
+    static int terrain(ServerWorld world, int x, int z) {
+        int y = ground(world, x + 0.5, z + 0.5, Heightmap.Type.MOTION_BLOCKING_NO_LEAVES);
+        int floor = world.getBottomY() + 1;
+        while (y > floor) {
+            BlockState s = world.getBlockState(new BlockPos(x, y - 1, z));
+            if (s.isAir() || growing(s)) y--;
+            else break;
+        }
+        return y;
+    }
+
     /** The first free block on the snow, under the trees. */
-    private static BlockPos onTheSnow(ServerWorld world, double x, double z) {
+    static BlockPos onTheSnow(ServerWorld world, double x, double z) {
         int y = ground(world, x, z, Heightmap.Type.MOTION_BLOCKING_NO_LEAVES);
         BlockPos at = BlockPos.ofFloored(x, y, z);
-        // A thin layer of snow gives way to whatever's put there.
         if (world.getBlockState(at.down()).isOf(Blocks.SNOW)) at = at.down();
         return at;
     }
 
-    /**
-     * The trees and bushes grown round the town reach out this far, and would stand in the lodge and round the
-     * bottom of the lift. A ski resort keeps its yard clear, so they go: just the growing things, never the ground.
-     */
-    private static void clearYard(ServerWorld world) {
-        int cleared = 0;
-        for (int x = YARD_WEST; x <= YARD_EAST; x++) {
-            for (int z = YARD_NORTH; z <= YARD_SOUTH; z++) {
-                for (int y = FLOOR - 2; y <= FLOOR + YARD_HEIGHT; y++) {
-                    BlockPos at = new BlockPos(x, y, z);
-                    BlockState s = world.getBlockState(at);
-                    if (s.isIn(BlockTags.LEAVES) || s.isIn(BlockTags.LOGS) || s.getBlock() instanceof PlantBlock || s.isOf(Blocks.VINE) || s.isOf(Blocks.BAMBOO)) {
-                        set(world, at, Blocks.AIR.getDefaultState());
-                        cleared++;
-                    }
-                }
-            }
-        }
-        if (cleared > 0) Kokuhaku.LOG.info("Ski lodge: cleared {} blocks of trees and bushes from the yard", cleared);
-    }
-
-    private static void set(ServerWorld world, BlockPos at, BlockState state) {
+    static void set(ServerWorld world, BlockPos at, BlockState state) {
         world.setBlockState(at, state, FLAGS);
     }
 
-    private static void sign(ServerWorld world, BlockPos at, BlockState state, String... lines) {
+    static void set(ServerWorld world, int x, int y, int z, BlockState state) {
+        world.setBlockState(new BlockPos(x, y, z), state, FLAGS);
+    }
+
+    static void fill(ServerWorld world, int x0, int y0, int z0, int x1, int y1, int z1, BlockState state) {
+        for (int x = Math.min(x0, x1); x <= Math.max(x0, x1); x++)
+            for (int y = Math.min(y0, y1); y <= Math.max(y0, y1); y++)
+                for (int z = Math.min(z0, z1); z <= Math.max(z0, z1); z++) set(world, x, y, z, state);
+    }
+
+    static void sign(ServerWorld world, BlockPos at, BlockState state, String... lines) {
         set(world, at, state);
         if (!(world.getBlockEntity(at) instanceof SignBlockEntity board)) return;
         SignText text = new SignText();
@@ -116,22 +138,26 @@ final class SkiResort {
     }
 
     /** A sign's or a banner's turn so it faces this way. */
-    private static int facing(Vec3d way) {
+    static int facing(Vec3d way) {
         double yaw = Math.toDegrees(Math.atan2(way.z, way.x)) - 90;
         return Math.floorMod((int) Math.round(yaw / 22.5), 16);
     }
 
-    /**
-     * A block drawn as a box of any size, turned any way, centred on a point given in its own turned frame. Named
-     * after key, so building again finds it already there.
-     */
-    private static void box(ServerWorld world, String key, Vec3d at, String block, Quaternionf turn, Vector3f size, Vector3f centre) {
-        UUID id = UUID.nameUUIDFromBytes(("kokuhaku:ski:" + key).getBytes(StandardCharsets.UTF_8));
+    static int hash(int x, int z) {
+        int h = x * 73856093 ^ z * 19349663;
+        h ^= h >>> 13;
+        h *= 0x5bd1e995;
+        return (h ^ h >>> 15) & 0x7fffffff;
+    }
+
+    private static UUID id(String key) {
+        return UUID.nameUUIDFromBytes(("kokuhaku:ski:" + key).getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static void spawn(ServerWorld world, String key, EntityType<?> type, Vec3d at, float yaw, String nbt) {
+        UUID id = id(key);
         if (world.getEntity(id) != null) return;
-        Vector3f shift = turn.transform(new Vector3f(centre).sub(size.x / 2, size.y / 2, size.z / 2));
-        String nbt = "{block_state:{Name:\"" + block + "\"},view_range:8f,transformation:{left_rotation:[" + turn.x + "f," + turn.y + "f," + turn.z + "f," + turn.w
-                + "f],right_rotation:[0f,0f,0f,1f],translation:[" + shift.x + "f," + shift.y + "f," + shift.z + "f],scale:[" + size.x + "f," + size.y + "f," + size.z + "f]}}";
-        Entity e = EntityType.BLOCK_DISPLAY.create(world);
+        Entity e = type.create(world);
         if (e == null) return;
         try {
             e.readNbt(StringNbtReader.parse(nbt));
@@ -140,274 +166,623 @@ final class SkiResort {
             return;
         }
         e.setUuid(id);
-        e.setPosition(at);
+        e.refreshPositionAndAngles(at.x, at.y, at.z, yaw, 0f);
         world.spawnEntity(e);
     }
 
+    /**
+     * A block drawn as a box of any size, turned any way, centred on a point given in its own turned frame. Named
+     * after key, so building again finds it already there.
+     */
+    static void box(ServerWorld world, String key, Vec3d at, String block, Quaternionf turn, Vector3f size, Vector3f centre) {
+        Vector3f shift = turn.transform(new Vector3f(centre).sub(size.x / 2, size.y / 2, size.z / 2));
+        spawn(world, key, EntityType.BLOCK_DISPLAY, at, 0f, "{block_state:{Name:\"" + block + "\"},view_range:8f,transformation:{left_rotation:[" + turn.x + "f," + turn.y + "f," + turn.z + "f," + turn.w
+                + "f],right_rotation:[0f,0f,0f,1f],translation:[" + shift.x + "f," + shift.y + "f," + shift.z + "f],scale:[" + size.x + "f," + size.y + "f," + size.z + "f]}}");
+    }
+
+    /** A box standing square to the world, from one corner to the other. */
+    static void slab(ServerWorld world, String key, String block, double x0, double y0, double z0, double x1, double y1, double z1) {
+        box(world, key, new Vec3d((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), block, new Quaternionf(), new Vector3f((float) Math.abs(x1 - x0), (float) Math.abs(y1 - y0), (float) Math.abs(z1 - z0)), new Vector3f());
+    }
+
+    /**
+     * Words standing in the air, painted on whatever's behind them: kana on a board, a name in the frost. Faces the
+     * way yaw says (0 faces south), so it's read from that side.
+     */
+    static void words(ServerWorld world, String key, Vec3d at, float yaw, String text, int argbColour, int argbBack, float scale) {
+        String json = Text.Serializer.toJson(Text.literal(text).styled(s -> s.withColor(argbColour & 0xFFFFFF))).replace("\\", "\\\\").replace("'", "\\'");
+        spawn(world, key, EntityType.TEXT_DISPLAY, at, yaw, "{text:'" + json + "',background:" + argbBack + ",line_width:400,view_range:4f,shadow:0b,brightness:{sky:15,block:15}"
+                + ",transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[" + scale + "f," + scale + "f," + scale + "f]}}");
+    }
+
     /** Turned to face along a line: round to its heading, then up or down its slope. */
-    private static Quaternionf along(Vec3d d) {
+    static Quaternionf along(Vec3d d) {
         double flat = Math.sqrt(d.x * d.x + d.z * d.z);
         return new Quaternionf().rotateY((float) Math.atan2(d.x, d.z)).rotateX((float) -Math.atan2(d.y, flat));
     }
 
-    // ------------------------------------------------------------------ the lodge
-
-    /** The hire hut, made a proper lodge: log corners, windows lit from inside, a stove, a steep roof and a smoking chimney. */
-    static void lodge(ServerWorld world, int hireX, int hireZ, int cost) {
-        clearYard(world);
-        BlockState plank = Blocks.SPRUCE_PLANKS.getDefaultState(), log = Blocks.SPRUCE_LOG.getDefaultState(), pane = Blocks.GLASS_PANE.getDefaultState();
-        int midZ = (HUT_NORTH + HUT_SOUTH) / 2;
-        for (int x = HUT_WEST; x <= HUT_EAST; x++) {
-            for (int z = HUT_NORTH; z <= HUT_SOUTH; z++) {
-                set(world, new BlockPos(x, FLOOR - 1, z), plank);
-                boolean ew = x == HUT_WEST || x == HUT_EAST, ns = z == HUT_NORTH || z == HUT_SOUTH;
-                for (int y = 0; y < WALL; y++) {
-                    BlockPos at = new BlockPos(x, FLOOR + y, z);
-                    BlockState s = Blocks.AIR.getDefaultState();
-                    if (ew && ns) s = log;
-                    else if (ew || ns) {
-                        boolean window = (y == 1 || y == 2) && (ns && (x - HUT_WEST) % 3 != 0 || x == HUT_WEST && Math.abs(z - midZ) <= 1);
-                        boolean door = x == HUT_EAST && z == midZ && y < 2;
-                        s = door ? Blocks.AIR.getDefaultState() : window ? pane.with(ns ? Properties.EAST : Properties.NORTH, true).with(ns ? Properties.WEST : Properties.SOUTH, true) : plank;
-                    }
-                    set(world, at, s);
-                }
-            }
-        }
-        // Roof: steep, overhanging all round, ridge running east to west.
-        int half = (HUT_SOUTH - HUT_NORTH) / 2 + 1;
-        for (int step = 0; step <= half; step++) {
-            int y = FLOOR + WALL + step;
-            for (int x = HUT_WEST - 1; x <= HUT_EAST + 1; x++) {
-                if (step == half) {
-                    set(world, new BlockPos(x, y, midZ), Blocks.SPRUCE_SLAB.getDefaultState().with(SlabBlock.TYPE, SlabType.BOTTOM));
-                    set(world, new BlockPos(x, y + 1, midZ), Blocks.SNOW.getDefaultState().with(SnowBlock.LAYERS, 2));
-                    continue;
-                }
-                set(world, new BlockPos(x, y, HUT_NORTH - 1 + step), Blocks.DARK_OAK_STAIRS.getDefaultState().with(StairsBlock.FACING, Direction.SOUTH));
-                set(world, new BlockPos(x, y, HUT_SOUTH + 1 - step), Blocks.DARK_OAK_STAIRS.getDefaultState().with(StairsBlock.FACING, Direction.NORTH));
-                // The gable ends, filled in under the roof.
-                if (x == HUT_WEST || x == HUT_EAST) for (int z = HUT_NORTH + step; z <= HUT_SOUTH - step; z++) set(world, new BlockPos(x, y, z), plank);
-            }
-        }
-        // Inside: a stove against the west wall under the chimney, benches, lanterns from the beams.
-        set(world, new BlockPos(HUT_WEST + 1, FLOOR, midZ - 2), Blocks.SMOKER.getDefaultState().with(Properties.HORIZONTAL_FACING, Direction.EAST).with(Properties.LIT, true));
-        for (int y = FLOOR; y <= FLOOR + WALL + half + 1; y++) set(world, new BlockPos(HUT_WEST, y, midZ - 2), Blocks.COBBLED_DEEPSLATE.getDefaultState());
-        set(world, new BlockPos(HUT_WEST, FLOOR + WALL + half + 2, midZ - 2), Blocks.CAMPFIRE.getDefaultState().with(Properties.LIT, true).with(Properties.SIGNAL_FIRE, true));
-        for (int x : new int[]{HUT_WEST + 2, HUT_EAST - 3}) set(world, new BlockPos(x, FLOOR + WALL - 1, midZ), Blocks.LANTERN.getDefaultState().with(Properties.HANGING, true));
-        for (int x = HUT_WEST + 2; x <= HUT_WEST + 4; x++) {
-            set(world, new BlockPos(x, FLOOR, HUT_SOUTH - 1), Blocks.SPRUCE_STAIRS.getDefaultState().with(StairsBlock.FACING, Direction.SOUTH));
-            set(world, new BlockPos(x, FLOOR, HUT_NORTH + 1), Blocks.SPRUCE_STAIRS.getDefaultState().with(StairsBlock.FACING, Direction.NORTH));
-        }
-        set(world, new BlockPos(HUT_EAST - 2, FLOOR, HUT_NORTH + 1), Blocks.BARREL.getDefaultState());
-        set(world, new BlockPos(HUT_EAST - 1, FLOOR, HUT_NORTH + 1), Blocks.SPRUCE_PLANKS.getDefaultState());
-        set(world, new BlockPos(HUT_EAST - 1, FLOOR + 1, HUT_NORTH + 1), Blocks.LANTERN.getDefaultState());
-        // Outside: a lamp either side of the door, skis stood against the wall, a bench in the snow.
-        for (int dz : new int[]{-2, 2}) {
-            set(world, new BlockPos(HUT_EAST + 1, FLOOR, midZ + dz), Blocks.SPRUCE_FENCE.getDefaultState());
-            set(world, new BlockPos(HUT_EAST + 1, FLOOR + 1, midZ + dz), Blocks.LANTERN.getDefaultState());
-        }
-        for (int x = HUT_WEST + 1; x <= HUT_EAST - 1; x += 2) {
-            set(world, new BlockPos(x, FLOOR, HUT_SOUTH + 1), Blocks.SPRUCE_TRAPDOOR.getDefaultState().with(TrapdoorBlock.OPEN, true).with(TrapdoorBlock.FACING, Direction.SOUTH).with(TrapdoorBlock.HALF, BlockHalf.BOTTOM));
-            set(world, new BlockPos(x, FLOOR + 1, HUT_SOUTH + 1), Blocks.SPRUCE_TRAPDOOR.getDefaultState().with(TrapdoorBlock.OPEN, true).with(TrapdoorBlock.FACING, Direction.SOUTH).with(TrapdoorBlock.HALF, BlockHalf.TOP));
-        }
-        sign(world, new BlockPos(hireX, FLOOR, hireZ), Blocks.SPRUCE_SIGN.getDefaultState().with(Properties.ROTATION, 4), "スキー", "Ski hire", "¥" + cost, "Lift & one run");
-        sign(world, new BlockPos(HUT_EAST + 1, FLOOR + WALL - 1, midZ), Blocks.SPRUCE_WALL_SIGN.getDefaultState().with(Properties.HORIZONTAL_FACING, Direction.EAST), "", "Chinetsu", "Ski Lodge", "");
+    static BlockState stair(Block block, Direction facing, boolean upsideDown) {
+        return block.getDefaultState().with(StairsBlock.FACING, facing).with(StairsBlock.HALF, upsideDown ? BlockHalf.TOP : BlockHalf.BOTTOM);
     }
 
-    // ------------------------------------------------------------------ the chairlift
+    static BlockState half(Block block, boolean top) {
+        return block.getDefaultState().with(SlabBlock.TYPE, top ? SlabType.TOP : SlabType.BOTTOM);
+    }
+
+    static BlockState snow(int layers) {
+        return Blocks.SNOW.getDefaultState().with(SnowBlock.LAYERS, Math.max(1, Math.min(8, layers)));
+    }
+
+    static BlockState light(int level) {
+        return Blocks.LIGHT.getDefaultState().with(Properties.LEVEL_15, level);
+    }
+
+    static BlockState chochin(boolean red) {
+        return (red ? ModBlocks.CHOCHIN_RED : ModBlocks.CHOCHIN_WHITE).getDefaultState().with(ChochinBlock.LIT, true);
+    }
+
+    /** A stone lantern, the kind that stands along a temple path: footing, post, the lit box, a little roof. */
+    static void toro(ServerWorld world, int x, int y, int z) {
+        set(world, x, y, z, Blocks.POLISHED_DEEPSLATE.getDefaultState());
+        set(world, x, y + 1, z, Blocks.DEEPSLATE_BRICK_WALL.getDefaultState().with(Properties.UP, true));
+        set(world, x, y + 2, z, Blocks.LANTERN.getDefaultState());
+        set(world, x, y + 3, z, half(Blocks.DEEPSLATE_TILE_SLAB, false));
+        set(world, x, y + 4, z, snow(2));
+    }
+
+    /** A lamp on a post, for roads and car parks. */
+    static void lampPost(ServerWorld world, int x, int y, int z, int height) {
+        for (int i = 0; i < height; i++) set(world, x, y + i, z, Blocks.DARK_OAK_FENCE.getDefaultState());
+        set(world, x, y + height, z, Blocks.LANTERN.getDefaultState());
+        set(world, x, y + height + 1, z, half(Blocks.DEEPSLATE_TILE_SLAB, false));
+        set(world, x, y + height + 2, z, snow(1));
+    }
 
     /**
-     * Towers in a straight line from the bottom station to the top, each tall enough that the cable clears the
-     * snow and the trees between them; two cables, one up and one down; chairs coming back down empty.
+     * A snow-laden conifer, the sugi and fir of a Japanese ski field: a straight trunk, tiers of branches narrowing
+     * to the top with a gap of trunk between each, and snow lying along the top of every tier.
      */
-    static void chairlift(ServerWorld world, Vec3d bottom, Vec3d top, List<Vec3d> run) {
-        Vec3d flat = new Vec3d(top.x - bottom.x, 0, top.z - bottom.z);
-        double length = flat.length();
-        Vec3d dir = flat.normalize(), side = new Vec3d(-dir.z, 0, dir.x);
-        int spans = Math.max(1, (int) Math.ceil(length / TOWER_EVERY));
-        double[] x = new double[spans + 1], z = new double[spans + 1], y = new double[spans + 1];
-        for (int i = 0; i <= spans; i++) {
-            Vec3d at = bottom.add(dir.multiply(length * i / spans));
-            // Not on the run itself: a tower that would be is moved along the line.
-            for (int tries = 0; tries < 6 && nearRun(at, run, 4); tries++) at = at.add(dir.multiply(i == spans ? -2 : 2));
-            x[i] = at.x;
-            z[i] = at.z;
-            boolean station = i == 0 || i == spans;
-            y[i] = ground(world, at.x, at.z, Heightmap.Type.MOTION_BLOCKING_NO_LEAVES) + (station ? STATION : TOWER);
-        }
-        // Lift any span that would drag through the snow or the treetops.
-        for (int pass = 0; pass < 4; pass++) {
-            for (int i = 0; i < spans; i++) {
-                double worst = 0;
-                for (double t = 0; t <= 1; t += 0.05) {
-                    double px = x[i] + (x[i + 1] - x[i]) * t, pz = z[i] + (z[i + 1] - z[i]) * t, cable = y[i] + (y[i + 1] - y[i]) * t;
-                    worst = Math.max(worst, ground(world, px, pz, Heightmap.Type.MOTION_BLOCKING) + CLEAR - cable);
-                }
-                if (worst > 0) {
-                    if (i > 0) y[i] += worst;
-                    if (i + 1 < spans) y[i + 1] += worst;
-                    if (i == 0 && i + 1 == spans) y[i + 1] += worst;
+    static void conifer(ServerWorld world, int x, int foot, int z, int seed) {
+        int trunk = 7 + seed % 5;
+        BlockState log = Blocks.SPRUCE_LOG.getDefaultState(), leaves = Blocks.SPRUCE_LEAVES.getDefaultState().with(Properties.PERSISTENT, true);
+        for (int y = 0; y < trunk; y++) set(world, x, foot + y, z, log);
+        for (int y = 2; y <= trunk + 1; y++) {
+            int fromTop = trunk + 1 - y;
+            int reach = fromTop == 0 ? 0 : Math.min(3, 1 + fromTop / 2);
+            // Every other tier pulled in, so it hangs in layers.
+            if (fromTop % 2 == 1 && reach > 1) reach--;
+            for (int dx = -reach; dx <= reach; dx++) {
+                for (int dz = -reach; dz <= reach; dz++) {
+                    if (dx * dx + dz * dz > reach * reach + (reach > 1 ? 1 : 0)) continue;
+                    BlockPos at = new BlockPos(x + dx, foot + y, z + dz);
+                    if (world.isAir(at) || world.getBlockState(at).isOf(Blocks.SNOW)) set(world, at, leaves);
                 }
             }
         }
-        List<Vec3d> up = new ArrayList<>();
-        for (int i = 0; i <= spans; i++) {
-            if (i == 0 || i == spans) station(world, new Vec3d(x[i], y[i], z[i]), dir, side, i == 0);
-            else tower(world, new Vec3d(x[i], y[i], z[i]), side);
-            up.add(new Vec3d(x[i], y[i], z[i]).add(side.multiply(CABLES_APART)));
-        }
-        for (int i = 0; i < spans; i++) {
-            Vec3d a = new Vec3d(x[i], y[i], z[i]), b = new Vec3d(x[i + 1], y[i + 1], z[i + 1]);
-            for (int s : new int[]{1, -1}) {
-                Vec3d from = a.add(side.multiply(CABLES_APART * s)), to = b.add(side.multiply(CABLES_APART * s));
-                Vec3d d = to.subtract(from);
-                box(world, "cable:" + i + ":" + s, from, "minecraft:black_concrete", along(d), new Vector3f(0.07f, 0.07f, (float) d.length()), new Vector3f(0, 0, (float) d.length() / 2));
-                // The chairs on the way down come back empty; the way up's left clear for yours.
-                if (s > 0) continue;
-                int chairs = (int) (d.length() / CHAIR_EVERY);
-                for (int c = 1; c <= chairs; c++) chair(world, "chair:" + i + ":" + c, from.add(d.multiply(c / (chairs + 1.0))), dir.multiply(-1));
-            }
-        }
-        // Your chair, waiting at the bottom.
-        chair(world, "chair:waiting", up.get(0).subtract(dir.multiply(1.2)), dir);
-        upLine = up;
-        Kokuhaku.LOG.info("Chairlift: {} towers over {} blocks, from {} up to {}", spans - 1, (int) length, (int) y[0], (int) y[spans]);
-    }
-
-    private static boolean nearRun(Vec3d at, List<Vec3d> run, double reach) {
-        for (Vec3d p : run) if ((p.x - at.x) * (p.x - at.x) + (p.z - at.z) * (p.z - at.z) < reach * reach) return true;
-        return false;
-    }
-
-    /** A chair for two, hanging on its arm under the cable, facing the way it's going. */
-    private static void chair(ServerWorld world, String key, Vec3d grip, Vec3d going) {
-        Quaternionf turn = new Quaternionf().rotateY((float) Math.atan2(going.x, going.z));
-        box(world, key + ":arm", grip, "minecraft:gray_concrete", turn, new Vector3f(0.09f, 1.6f, 0.09f), new Vector3f(0, -0.8f, -0.3f));
-        box(world, key + ":back", grip, "minecraft:red_concrete", turn, new Vector3f(1.4f, 0.7f, 0.12f), new Vector3f(0, -1.85f, -0.3f));
-        box(world, key + ":seat", grip, "minecraft:red_concrete", turn, new Vector3f(1.4f, 0.14f, 0.62f), new Vector3f(0, -2.2f, 0f));
-        box(world, key + ":bar", grip, "minecraft:gray_concrete", turn, new Vector3f(1.4f, 0.06f, 0.06f), new Vector3f(0, -1.7f, 0.45f));
-    }
-
-    /** A steel tower: a post, a crossarm with a wheel at each end, and a lamp underneath. */
-    private static void tower(ServerWorld world, Vec3d top, Vec3d side) {
-        BlockPos foot = onTheSnow(world, top.x, top.z);
-        int head = (int) Math.floor(top.y) - 1;
-        for (int y = foot.getY(); y < head; y++) set(world, new BlockPos(foot.getX(), y, foot.getZ()), Blocks.POLISHED_BLACKSTONE_WALL.getDefaultState().with(Properties.UP, true));
-        for (int s = -2; s <= 2; s++) {
-            BlockPos arm = BlockPos.ofFloored(top.x + side.x * s, head, top.z + side.z * s);
-            set(world, arm, Blocks.POLISHED_BLACKSTONE_SLAB.getDefaultState().with(SlabBlock.TYPE, SlabType.TOP));
-            if (Math.abs(s) == 2) set(world, arm.down(), Blocks.LANTERN.getDefaultState().with(Properties.HANGING, true));
-        }
-    }
-
-    /** A station: a deck to get on or off, posts, a roof over the big wheel, and a sign. */
-    private static void station(ServerWorld world, Vec3d cable, Vec3d dir, Vec3d side, boolean bottom) {
-        BlockPos middle = onTheSnow(world, cable.x, cable.z);
-        int floor = middle.getY(), roof = (int) Math.floor(cable.y) + 1;
-        for (int a = -3; a <= 3; a++) {
-            for (int b = -3; b <= 3; b++) {
-                BlockPos at = BlockPos.ofFloored(cable.x + dir.x * a + side.x * b, floor, cable.z + dir.z * a + side.z * b);
-                set(world, at.down(), Blocks.SPRUCE_PLANKS.getDefaultState());
-                for (int y = floor; y < roof; y++) {
-                    boolean post = Math.abs(a) == 3 && Math.abs(b) == 3;
-                    set(world, at.withY(y), post ? Blocks.SPRUCE_LOG.getDefaultState() : Blocks.AIR.getDefaultState());
-                }
-                set(world, at.withY(roof), Blocks.DARK_OAK_SLAB.getDefaultState().with(SlabBlock.TYPE, SlabType.BOTTOM));
-                set(world, at.withY(roof + 1), Math.abs(a) < 3 && Math.abs(b) < 3 ? Blocks.SNOW.getDefaultState().with(SnowBlock.LAYERS, 2) : Blocks.AIR.getDefaultState());
-            }
-        }
-        // The bull wheel the cable turns round, under the roof.
-        for (int b = -1; b <= 1; b++) set(world, BlockPos.ofFloored(cable.x + side.x * b, roof - 1, cable.z + side.z * b), Blocks.POLISHED_BLACKSTONE_SLAB.getDefaultState().with(SlabBlock.TYPE, SlabType.TOP));
-        BlockPos lamp = BlockPos.ofFloored(cable.x - dir.x * 2, roof - 1, cable.z - dir.z * 2);
-        set(world, lamp, Blocks.LANTERN.getDefaultState().with(Properties.HANGING, true));
-        BlockPos board = BlockPos.ofFloored(cable.x - dir.x * 3 - side.x * 4, floor, cable.z - dir.z * 3 - side.z * 4);
-        if (bottom) {
-            sign(world, board, Blocks.SPRUCE_SIGN.getDefaultState().with(Properties.ROTATION, facing(dir.multiply(-1))), "リフト", "Chairlift", "to the summit", "Hold the bar");
-        } else {
-            sign(world, board, Blocks.SPRUCE_SIGN.getDefaultState().with(Properties.ROTATION, facing(dir)), "山頂", "Mt. Chinetsu", "Summit", "Ski with care");
-        }
-    }
-
-    // ------------------------------------------------------------------ the run
-
-    /** Gates down the line at the turns, flags along both edges, a finish arch, and snow on the trees beside it all. */
-    static void dress(ServerWorld world, List<Vec3d> way, double gateEvery) {
-        if (way.size() < 4) return;
-        double along = 0, nextGate = gateEvery / 2, nextFlag = MARKER_EVERY;
-        int gates = 0, flags = 0, snowed = 0;
-        for (int i = 1; i < way.size() - 1; i++) {
-            Vec3d here = way.get(i), d = way.get(i + 1).subtract(way.get(i - 1));
-            along += here.distanceTo(way.get(i - 1));
-            Vec3d heading = new Vec3d(d.x, 0, d.z).normalize(), side = new Vec3d(-heading.z, 0, heading.x);
-            boolean nearEnd = along > 0 && i > way.size() - 6;
-            if (along >= nextGate && !nearEnd) {
-                nextGate += gateEvery;
-                Block banner = gates++ % 2 == 0 ? Blocks.RED_BANNER : Blocks.BLUE_BANNER;
-                for (int s : new int[]{-1, 1}) {
-                    BlockPos pole = onTheSnow(world, here.x + side.x * GATE_HALF * s, here.z + side.z * GATE_HALF * s);
-                    set(world, pole, banner.getDefaultState().with(Properties.ROTATION, facing(heading.multiply(-1))));
+        set(world, x, foot + trunk + 2, z, leaves);
+        // Snow on every branch with open sky over it.
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                for (int y = foot + trunk + 3; y >= foot + 2; y--) {
+                    BlockPos at = new BlockPos(x + dx, y, z + dz);
+                    if (!world.getBlockState(at.down()).isOf(Blocks.SPRUCE_LEAVES)) continue;
+                    if (world.isAir(at)) set(world, at, snow(1 + hash(x + dx, z + dz + y) % 2));
                 }
             }
-            if (along >= nextFlag) {
-                nextFlag += MARKER_EVERY;
-                for (int s : new int[]{-1, 1}) {
-                    BlockPos flag = onTheSnow(world, here.x + side.x * EDGE * s, here.z + side.z * EDGE * s);
-                    if (!world.getBlockState(flag).isAir() && !world.getBlockState(flag).isOf(Blocks.SNOW)) continue;
-                    set(world, flag, (flags % 2 == 0 ? Blocks.ORANGE_BANNER : Blocks.BLACK_BANNER).getDefaultState().with(Properties.ROTATION, facing(side.multiply(-s))));
-                    flags++;
-                }
-                snowed += snowOnTrees(world, here, side);
-            }
         }
-        finish(world, way);
-        Kokuhaku.LOG.info("Ski run dressed: {} gates, {} piste flags, {} snowy treetops, {} blocks long", gates, flags, snowed, (int) along);
     }
 
-    /** Snow lying on the tops of the trees either side, where it would have settled. */
-    private static int snowOnTrees(ServerWorld world, Vec3d here, Vec3d side) {
-        int count = 0;
-        for (double off = EDGE + 2; off <= TREE_SEARCH; off += 1.5) {
-            for (int s : new int[]{-1, 1}) {
-                for (int along = -6; along <= 6; along += 2) {
-                    double x = here.x + side.x * off * s - side.z * along, z = here.z + side.z * off * s + side.x * along;
-                    int top = ground(world, x, z, Heightmap.Type.MOTION_BLOCKING);
-                    BlockPos at = BlockPos.ofFloored(x, top, z);
-                    if (world.getBlockState(at.down()).getBlock() instanceof LeavesBlock && world.isAir(at)) {
-                        set(world, at, Blocks.SNOW.getDefaultState().with(SnowBlock.LAYERS, 1 + Math.floorMod((int) (x * 7 + z * 3), 3)));
-                        count++;
+    // ------------------------------------------------------------------ the base
+
+    /** The whole yard: levelled, cleared, under snow, and everything that stands on it. */
+    static void base(ServerWorld world) {
+        long started = System.currentTimeMillis();
+        level(world);
+        roads(world);
+        ryokan(world);
+        bath(world);
+        booth(world);
+        racks(world);
+        park(world);
+        lanterns(world);
+        trees(world);
+        Kokuhaku.LOG.info("Ski base built in {} ms", System.currentTimeMillis() - started);
+    }
+
+    private static boolean inPad(int x, int z) {
+        return x >= PAD_WEST && x <= PAD_EAST && z >= PAD_NORTH && z <= PAD_SOUTH;
+    }
+
+    /** Snow lies everywhere in the yard, thicker in drifts, thinning out ragged round the edge. */
+    static double snowDepth(int x, int z) {
+        double dx = Math.max(0, Math.max(PAD_WEST - x, x - PAD_EAST)), dz = Math.max(0, Math.max(PAD_NORTH - z, z - PAD_SOUTH));
+        double out = Math.sqrt(dx * dx + dz * dz) - (hash(x / 3, z / 3) % 7);
+        return out <= 0 ? 1 + hash(x / 2, z / 2) % 3 : 0;
+    }
+
+    /**
+     * Flat at the town's level, trees and bushes off it, the paddy water filled in, and snow over all of it. A
+     * ragged margin of snow carries on past the edge, so it doesn't stop at a line.
+     */
+    private static void level(ServerWorld world) {
+        int cleared = 0;
+        for (int x = PAD_WEST - 8; x <= PAD_EAST + 8; x++) {
+            for (int z = PAD_NORTH - 8; z <= PAD_SOUTH + 8; z++) {
+                boolean in = inPad(x, z);
+                if (in) {
+                    int top = ground(world, x + 0.5, z + 0.5, Heightmap.Type.WORLD_SURFACE);
+                    for (int y = FLOOR; y <= Math.max(top, FLOOR + 30); y++) {
+                        BlockPos at = new BlockPos(x, y, z);
+                        if (!world.isAir(at)) {
+                            set(world, at, Blocks.AIR.getDefaultState());
+                            cleared++;
+                        }
+                    }
+                    for (int y = GROUND - 3; y <= GROUND; y++) {
+                        BlockState s = world.getBlockState(new BlockPos(x, y, z));
+                        if (s.isAir() || !s.getFluidState().isEmpty() || growing(s) || y == GROUND) set(world, x, y, z, y == GROUND ? Blocks.GRASS_BLOCK.getDefaultState().with(Properties.SNOWY, true) : Blocks.DIRT.getDefaultState());
                     }
                 }
+                int depth = (int) snowDepth(x, z);
+                if (depth <= 0) continue;
+                int y = terrain(world, x, z);
+                BlockState under = world.getBlockState(new BlockPos(x, y - 1, z));
+                if (!under.isFullCube(world, new BlockPos(x, y - 1, z)) || !under.getFluidState().isEmpty()) continue;
+                if (!world.isAir(new BlockPos(x, y, z)) && !world.getBlockState(new BlockPos(x, y, z)).isOf(Blocks.SNOW) && !growing(world.getBlockState(new BlockPos(x, y, z)))) continue;
+                if (under.isOf(Blocks.GRASS_BLOCK)) set(world, x, y - 1, z, under.with(Properties.SNOWY, true));
+                set(world, x, y, z, snow(depth));
             }
         }
-        return count;
+        Kokuhaku.LOG.info("Ski base: yard levelled, {} blocks cleared off it", cleared);
     }
 
-    /** Two poles and a banner across the bottom of the run, where it ends. */
-    private static void finish(ServerWorld world, List<Vec3d> way) {
-        Vec3d end = way.get(way.size() - 1), before = way.get(Math.max(0, way.size() - 4));
-        Vec3d heading = new Vec3d(end.x - before.x, 0, end.z - before.z).normalize(), side = new Vec3d(-heading.z, 0, heading.x);
-        Vec3d at = end.subtract(heading.multiply(3));
-        int top = 0;
-        BlockPos[] poles = new BlockPos[2];
-        for (int s = 0; s < 2; s++) {
-            poles[s] = onTheSnow(world, at.x + side.x * 4 * (s * 2 - 1), at.z + side.z * 4 * (s * 2 - 1));
-            top = Math.max(top, poles[s].getY() + 5);
+    /** Ploughed: the snow off it, packed grey, banked up white along both sides. */
+    private static void road(ServerWorld world, int x0, int z0, int x1, int z1) {
+        for (int x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) {
+            for (int z = Math.min(z0, z1); z <= Math.max(z0, z1); z++) {
+                int y = inPad(x, z) ? FLOOR : terrain(world, x, z);
+                for (int up = 0; up < 20; up++) {
+                    BlockPos at = new BlockPos(x, y + up, z);
+                    if (growing(world.getBlockState(at)) || world.getBlockState(at).isOf(Blocks.SNOW)) set(world, at, Blocks.AIR.getDefaultState());
+                }
+                set(world, x, y - 1, z, (hash(x, z) % 9 == 0 ? Blocks.GRAVEL : Blocks.PACKED_MUD).getDefaultState());
+            }
         }
-        for (BlockPos pole : poles) for (int y = pole.getY(); y < top; y++) set(world, pole.withY(y), Blocks.SPRUCE_FENCE.getDefaultState());
-        for (int s = -4; s <= 4; s++) {
-            BlockPos beam = BlockPos.ofFloored(at.x + side.x * s, top, at.z + side.z * s);
-            set(world, beam, (Math.floorMod(s, 2) == 0 ? Blocks.RED_WOOL : Blocks.WHITE_WOOL).getDefaultState());
-        }
-        BlockPos board = BlockPos.ofFloored(at.x, top - 1, at.z);
-        sign(world, board, Blocks.SPRUCE_HANGING_SIGN.getDefaultState().with(Properties.ROTATION, facing(heading.multiply(-1))).with(Properties.ATTACHED, false), "", "ゴール", "FINISH", "");
     }
 
-    /** At the very top, where you push off: which way, and how hard it is. */
-    static void startSign(ServerWorld world, List<Vec3d> way) {
-        Vec3d start = way.get(0), next = way.get(Math.min(way.size() - 1, 3));
-        Vec3d heading = new Vec3d(next.x - start.x, 0, next.z - start.z).normalize(), side = new Vec3d(-heading.z, 0, heading.x);
-        BlockPos at = onTheSnow(world, start.x + side.x * 3.5, start.z + side.z * 3.5);
-        sign(world, at, Blocks.SPRUCE_SIGN.getDefaultState().with(Properties.ROTATION, facing(heading.multiply(-1))), "上級コース", "Summit Course", "Expert only", "↓");
+    private static void roads(ServerWorld world) {
+        // Up from the old stop and the town, along the railway's strip, to the plaza.
+        road(world, ROAD_WEST, ROAD_END, ROAD_EAST, PARK_NORTH - 4);
+        // In from the west, past the car park.
+        road(world, WEST_GATE.getX(), WEST_GATE.getZ() - 1, PARK_WEST, WEST_GATE.getZ() + 1);
+        // The plaza: packed snow, a path to the inn's door and one round to the lift.
+        for (int x = R_EAST + 2; x <= -440; x++) for (int z = R_DOOR - 1; z <= R_DOOR + 1; z++) set(world, x, GROUND, z, Blocks.PACKED_MUD.getDefaultState());
+        for (int x = -460; x <= -436; x++) for (int z = -312; z <= -310; z++) set(world, x, GROUND, z, Blocks.PACKED_MUD.getDefaultState());
+        for (int x : new int[]{ROAD_WEST - 1, ROAD_EAST + 1}) {
+            for (int z = PARK_SOUTH + 2; z <= ROAD_END - 2; z++) {
+                if (hash(x, z) % 3 == 0) continue;
+                BlockPos at = new BlockPos(x, terrain(world, x, z), z);
+                if (world.isAir(at) || world.getBlockState(at).isOf(Blocks.SNOW)) set(world, at, snow(3 + hash(z, x) % 4));
+            }
+        }
+        // A gateway over the road in, with the resort's name.
+        int gz = PAD_SOUTH - 1;
+        for (int x : new int[]{ROAD_WEST - 2, ROAD_EAST + 2}) {
+            for (int y = FLOOR; y <= FLOOR + 4; y++) set(world, x, y, gz, Blocks.STRIPPED_DARK_OAK_LOG.getDefaultState());
+            set(world, x, FLOOR - 1, gz, Blocks.POLISHED_DEEPSLATE.getDefaultState());
+        }
+        for (int x = ROAD_WEST - 3; x <= ROAD_EAST + 3; x++) {
+            set(world, x, FLOOR + 5, gz, Blocks.STRIPPED_DARK_OAK_WOOD.getDefaultState());
+            set(world, x, FLOOR + 6, gz, x == ROAD_WEST - 3 || x == ROAD_EAST + 3 ? half(Blocks.DEEPSLATE_TILE_SLAB, false) : Blocks.DEEPSLATE_TILE_STAIRS.getDefaultState().with(StairsBlock.FACING, Direction.NORTH));
+            set(world, x, FLOOR + 7, gz, snow(2));
+        }
+        for (int x : new int[]{ROAD_WEST - 2, ROAD_EAST + 2}) set(world, x, FLOOR + 4, gz + 1, chochin(true));
+        double mid = (ROAD_WEST + ROAD_EAST + 1) / 2.0;
+        // The board under the beam, read coming up the road from the south.
+        slab(world, "gate:board", "minecraft:dark_oak_planks", mid - 3.1, FLOOR + 3.55, gz + 1.02, mid + 3.1, FLOOR + 5, gz + 1.14);
+        words(world, "gate:kana", new Vec3d(mid, FLOOR + 4.15, gz + 1.16), 0f, "ちねつ山スキー場", 0xFFF4E6C8, 0x00000000, 1.15f);
+        words(world, "gate:roman", new Vec3d(mid, FLOOR + 3.68, gz + 1.16), 0f, "MT. CHINETSU SKI GROUND", 0xFFE0C9A0, 0x00000000, 0.45f);
+        // Pointing the way at the old stop by the town.
+        sign(world, new BlockPos(ROAD_WEST - 1, FLOOR, ROAD_END + 1), Blocks.DARK_OAK_SIGN.getDefaultState().with(Properties.ROTATION, 0), "スキー場 ↑", "Ski ground", "Ryokan · Lift", "← バス停");
+    }
+
+    // ------------------------------------------------------------------ the ryokan
+
+    /** Where a block of the ryokan's wall goes, by what it is: post, beam, wainscot, plaster or paper. */
+    private static BlockState wallBlock(int along, int length, int y, int bottom, int height, boolean windows) {
+        BlockState post = Blocks.STRIPPED_DARK_OAK_LOG.getDefaultState(), beam = Blocks.STRIPPED_DARK_OAK_WOOD.getDefaultState();
+        if (along == 0 || along == length || along % 3 == 0) return post;
+        if (y == bottom) return Blocks.DARK_OAK_PLANKS.getDefaultState();
+        if (y == bottom + height - 1) return beam;
+        if (windows && y > bottom && y < bottom + height - 1) return Blocks.TERRACOTTA.getDefaultState();
+        return Blocks.WHITE_CONCRETE.getDefaultState();
+    }
+
+    /** One storey's four walls round a rectangle, windows on every bay but the ones given. */
+    private static void storey(ServerWorld world, int x0, int z0, int x1, int z1, int bottom, int height) {
+        for (int y = bottom; y < bottom + height; y++) {
+            for (int x = x0; x <= x1; x++) {
+                boolean windows = (x - x0) / 3 % 2 == 0;
+                set(world, x, y, z0, wallBlock(x - x0, x1 - x0, y, bottom, height, windows));
+                set(world, x, y, z1, wallBlock(x - x0, x1 - x0, y, bottom, height, windows));
+            }
+            for (int z = z0 + 1; z < z1; z++) {
+                boolean windows = (z - z0) / 3 % 2 == 0;
+                set(world, x0, y, z, wallBlock(z - z0, z1 - z0, y, bottom, height, windows));
+                set(world, x1, y, z, wallBlock(z - z0, z1 - z0, y, bottom, height, windows));
+            }
+        }
+    }
+
+    /**
+     * A roof's ring of tiles, one step out from the walls and one down, round a rectangle: stairs along the sides,
+     * corners turned, and at each corner a tip turned up the way temple and inn roofs are.
+     */
+    private static void eaves(ServerWorld world, int x0, int z0, int x1, int z1, int y, boolean tips) {
+        Block tile = Blocks.DEEPSLATE_TILE_STAIRS;
+        for (int x = x0; x <= x1; x++) {
+            set(world, x, y, z0, stair(tile, Direction.SOUTH, false));
+            set(world, x, y, z1, stair(tile, Direction.NORTH, false));
+        }
+        for (int z = z0; z <= z1; z++) {
+            set(world, x0, y, z, stair(tile, Direction.EAST, false));
+            set(world, x1, y, z, stair(tile, Direction.WEST, false));
+        }
+        set(world, x0, y, z0, stair(tile, Direction.SOUTH, false).with(StairsBlock.SHAPE, StairShape.OUTER_RIGHT));
+        set(world, x1, y, z0, stair(tile, Direction.SOUTH, false).with(StairsBlock.SHAPE, StairShape.OUTER_LEFT));
+        set(world, x0, y, z1, stair(tile, Direction.NORTH, false).with(StairsBlock.SHAPE, StairShape.OUTER_LEFT));
+        set(world, x1, y, z1, stair(tile, Direction.NORTH, false).with(StairsBlock.SHAPE, StairShape.OUTER_RIGHT));
+        for (int x = x0; x <= x1; x++) for (int z : new int[]{z0, z1}) dust(world, x, y + 1, z);
+        for (int z = z0 + 1; z < z1; z++) for (int x : new int[]{x0, x1}) dust(world, x, y + 1, z);
+        if (!tips) return;
+        for (int[] c : new int[][]{{x0 - 1, z0 - 1}, {x1 + 1, z0 - 1}, {x0 - 1, z1 + 1}, {x1 + 1, z1 + 1}}) set(world, c[0], y, c[1], half(Blocks.DEEPSLATE_TILE_SLAB, true));
+    }
+
+    /** A dusting of snow on a roof, missing here and there where it's slid off. */
+    private static void dust(ServerWorld world, int x, int y, int z) {
+        if (hash(x * 3, z * 5 + y) % 10 < 7 && world.isAir(new BlockPos(x, y, z))) set(world, x, y, z, snow(1));
+    }
+
+    /**
+     * Two storeys facing east onto the plaza. Ground floor raised a step on a stone plinth, an engawa veranda along
+     * the front and the mountain side, the door in the middle under a noren with the inn's name. A skirt roof round
+     * the ground floor, chochin hanging from it; the upper storey set back, under a hip-and-gable roof with its
+     * gables at the north and south ends. Inside: a raised floor, the front desk, a sunken hearth, lamps.
+     */
+    private static void ryokan(ServerWorld world) {
+        int g = FLOOR, up = FLOOR + 5;
+        // Plinth and floor.
+        for (int x = R_WEST; x <= R_EAST; x++) {
+            for (int z = R_NORTH; z <= R_SOUTH; z++) {
+                boolean edge = x == R_WEST || x == R_EAST || z == R_NORTH || z == R_SOUTH;
+                set(world, x, g, z, edge ? Blocks.DEEPSLATE_BRICKS.getDefaultState() : Blocks.BAMBOO_PLANKS.getDefaultState());
+                for (int y = g + 1; y < up + 6; y++) set(world, x, y, z, Blocks.AIR.getDefaultState());
+            }
+        }
+        // Engawa: a dark boarded veranda a step up, along the front and the mountain side.
+        for (int z = R_NORTH - 1; z <= R_SOUTH + 1; z++) set(world, R_EAST + 1, g, z, half(Blocks.MANGROVE_SLAB, true));
+        for (int x = R_WEST - 1; x <= R_EAST + 1; x++) set(world, x, g, R_NORTH - 1, half(Blocks.MANGROVE_SLAB, true));
+        for (int z = R_DOOR - 1; z <= R_DOOR + 1; z++) set(world, R_EAST + 2, g - 1, z, Blocks.POLISHED_DEEPSLATE.getDefaultState());
+        // Ground floor: wainscot, plaster and shoji between the posts, a beam under the skirt roof.
+        storey(world, R_WEST, R_NORTH, R_EAST, R_SOUTH, g + 1, 4);
+        // The front door, three wide, and the back door to the bath.
+        for (int z = R_DOOR - 1; z <= R_DOOR + 1; z++) {
+            for (int y = g + 1; y <= g + 3; y++) set(world, R_EAST, y, z, Blocks.AIR.getDefaultState());
+            set(world, R_EAST, g, z, Blocks.POLISHED_DEEPSLATE.getDefaultState());
+        }
+        for (int y = g + 1; y <= g + 2; y++) set(world, R_WEST, y, R_DOOR, Blocks.AIR.getDefaultState());
+        // The upper floor, laid across the ground floor's ceiling.
+        for (int x = R_WEST; x <= R_EAST; x++) for (int z = R_NORTH; z <= R_SOUTH; z++) set(world, x, up, z, Blocks.DARK_OAK_PLANKS.getDefaultState());
+        // The skirt roof, two steps out from the ground floor, its flat top snowed on against the upper walls.
+        eaves(world, R_WEST - 1, R_NORTH - 1, R_EAST + 1, R_SOUTH + 1, up, true);
+        for (int x = R_WEST - 2; x <= R_EAST + 2; x++) {
+            set(world, x, up - 1, R_NORTH - 2, half(Blocks.DEEPSLATE_TILE_SLAB, true));
+            set(world, x, up - 1, R_SOUTH + 2, half(Blocks.DEEPSLATE_TILE_SLAB, true));
+        }
+        for (int z = R_NORTH - 2; z <= R_SOUTH + 2; z++) {
+            set(world, R_WEST - 2, up - 1, z, half(Blocks.DEEPSLATE_TILE_SLAB, true));
+            set(world, R_EAST + 2, up - 1, z, half(Blocks.DEEPSLATE_TILE_SLAB, true));
+        }
+        int ux0 = R_WEST + 2, ux1 = R_EAST - 2, uz0 = R_NORTH + 2, uz1 = R_SOUTH - 2;
+        for (int x = R_WEST; x <= R_EAST; x++) {
+            for (int z = R_NORTH; z <= R_SOUTH; z++) {
+                boolean inside = x >= ux0 && x <= ux1 && z >= uz0 && z <= uz1;
+                if (!inside) {
+                    set(world, x, up, z, Blocks.DEEPSLATE_TILES.getDefaultState());
+                    set(world, x, up + 1, z, snow(2 + hash(x, z) % 2));
+                }
+            }
+        }
+        // Upper storey.
+        storey(world, ux0, uz0, ux1, uz1, up + 1, 4);
+        // The hip-and-gable roof: hipped all round low down, then gables at the ends for the top of it.
+        int y = up + 4;
+        int x0 = ux0 - 2, x1 = ux1 + 2, z0 = uz0 - 2, z1 = uz1 + 2;
+        for (int x = x0; x <= x1; x++) {
+            set(world, x, y, z0, half(Blocks.DEEPSLATE_TILE_SLAB, true));
+            set(world, x, y, z1, half(Blocks.DEEPSLATE_TILE_SLAB, true));
+        }
+        for (int z = z0; z <= z1; z++) {
+            set(world, x0, y, z, half(Blocks.DEEPSLATE_TILE_SLAB, true));
+            set(world, x1, y, z, half(Blocks.DEEPSLATE_TILE_SLAB, true));
+        }
+        for (int[] c : new int[][]{{x0 - 1, z0 - 1}, {x1 + 1, z0 - 1}, {x0 - 1, z1 + 1}, {x1 + 1, z1 + 1}}) set(world, c[0], y + 1, c[1], half(Blocks.DEEPSLATE_TILE_SLAB, false));
+        x0++;
+        x1--;
+        z0++;
+        z1--;
+        y++;
+        int gableFrom = (x1 - x0) / 2 - 2;
+        for (int k = 0; x0 + k < x1 - k; k++, y++) {
+            int a = x0 + k, b = x1 - k;
+            if (k < gableFrom) {
+                eaves(world, a, z0 + k, b, z1 - k, y, false);
+                for (int x = a + 1; x < b; x++) for (int z = z0 + k + 1; z < z1 - k; z++) set(world, x, y, z, Blocks.DEEPSLATE_TILES.getDefaultState());
+            } else {
+                // The gables: the sides carry on up, the ends stand straight, in timber.
+                int za = z0 + gableFrom, zb = z1 - gableFrom;
+                for (int z = za - 1; z <= zb + 1; z++) {
+                    set(world, a, y, z, stair(Blocks.DEEPSLATE_TILE_STAIRS, Direction.EAST, false));
+                    set(world, b, y, z, stair(Blocks.DEEPSLATE_TILE_STAIRS, Direction.WEST, false));
+                    dust(world, a, y + 1, z);
+                    dust(world, b, y + 1, z);
+                }
+                for (int x = a + 1; x < b; x++) {
+                    set(world, x, y, za, Blocks.STRIPPED_DARK_OAK_WOOD.getDefaultState());
+                    set(world, x, y, zb, Blocks.STRIPPED_DARK_OAK_WOOD.getDefaultState());
+                    for (int z = za + 1; z < zb; z++) set(world, x, y, z, Blocks.DEEPSLATE_TILES.getDefaultState());
+                }
+            }
+        }
+        // The ridge, with a raised tile at each end, and snow along it.
+        int ridgeX = (ux0 + ux1) / 2;
+        for (int z = z0 + gableFrom - 1; z <= z1 - gableFrom + 1; z++) {
+            set(world, ridgeX, y - 1, z, Blocks.DEEPSLATE_TILES.getDefaultState());
+            set(world, ridgeX, y, z, half(Blocks.DEEPSLATE_TILE_SLAB, false));
+            set(world, ridgeX, y + 1, z, snow(2));
+        }
+        for (int z : new int[]{z0 + gableFrom - 1, z1 - gableFrom + 1}) {
+            set(world, ridgeX, y, z, Blocks.DEEPSLATE_TILE_WALL.getDefaultState().with(Properties.UP, true));
+            set(world, ridgeX, y + 1, z, half(Blocks.DEEPSLATE_TILE_SLAB, false));
+        }
+        // The inn's name on the gable facing the road.
+        words(world, "ryokan:gable", new Vec3d(ridgeX + 0.5, y - 2.0, z1 - gableFrom + 1.02), 0f, "山の宿", 0xFFF2E3C4, 0xFF2A1B12, 0.9f);
+        // Noren: three panels of indigo cloth over the door, with the inn's name, one kana a panel.
+        String[] name = {"ち", "ね", "つ"};
+        for (int i = 0; i < 3; i++) {
+            double z = R_DOOR - 1 + i + 0.5;
+            slab(world, "noren:" + i, "minecraft:blue_wool", R_EAST + 1.04, g + 2.85, z - 0.46, R_EAST + 1.1, g + 4, z + 0.46);
+            words(world, "noren:kana:" + i, new Vec3d(R_EAST + 1.12, g + 3.15, z), -90f, name[i], 0xFFF6F1E6, 0x00000000, 1.1f);
+        }
+        slab(world, "noren:rod", "minecraft:stripped_dark_oak_log", R_EAST + 1.02, g + 3.96, R_DOOR - 1.55, R_EAST + 1.14, g + 4.06, R_DOOR + 2.55);
+        // The bath's noren on the back door.
+        slab(world, "noren:bath", "minecraft:red_wool", R_WEST - 0.1, g + 2.2, R_DOOR + 0.04, R_WEST - 0.04, g + 3, R_DOOR + 0.96);
+        words(world, "noren:yu", new Vec3d(R_WEST - 0.12, g + 2.35, R_DOOR + 0.5), 90f, "ゆ", 0xFFFFFFFF, 0x00000000, 1.3f);
+        // Chochin under the skirt roof along the front; lamplight on the snow under every window.
+        for (int z = R_NORTH; z <= R_SOUTH; z += 3) set(world, R_EAST + 2, up - 2, z, chochin(z % 2 == 0));
+        for (int x = R_WEST; x <= R_EAST; x += 3) set(world, x, up - 2, R_NORTH - 2, chochin(false));
+        for (int z = R_NORTH; z <= R_SOUTH; z += 4) {
+            set(world, R_EAST + 1, g + 2, z, light(10));
+            set(world, R_WEST - 1, g + 2, z, light(9));
+        }
+        for (int x = R_WEST + 1; x < R_EAST; x += 4) {
+            set(world, x, g + 2, R_NORTH - 1, light(10));
+            set(world, x, g + 2, R_SOUTH + 1, light(9));
+        }
+        // Inside: the front desk, the hearth with its kettle-smoke, cushions, lamps, a warm upstairs.
+        for (int z = R_DOOR - 5; z <= R_DOOR - 3; z++) set(world, R_EAST - 3, g + 1, z, Blocks.DARK_OAK_PLANKS.getDefaultState());
+        set(world, R_EAST - 3, g + 2, R_DOOR - 4, Blocks.LANTERN.getDefaultState());
+        set(world, R_WEST + 4, g, R_DOOR, Blocks.CAMPFIRE.getDefaultState().with(Properties.LIT, true).with(Properties.SIGNAL_FIRE, false));
+        for (int[] c : new int[][]{{-1, 0}, {1, 0}, {0, -1}, {0, 1}}) set(world, R_WEST + 4 + c[0] * 2, g + 1, R_DOOR + c[1] * 2, Blocks.RED_CARPET.getDefaultState());
+        for (int x = R_WEST + 2; x < R_EAST; x += 4) for (int z = R_NORTH + 2; z < R_SOUTH; z += 4) set(world, x, up - 1, z, chochin(false));
+        for (int x = ux0 + 2; x < ux1; x += 3) for (int z = uz0 + 2; z < uz1; z += 3) set(world, x, up + 1, z, light(14));
+        sign(world, new BlockPos(R_EAST + 3, g, R_DOOR + 3), Blocks.DARK_OAK_SIGN.getDefaultState().with(Properties.ROTATION, 12), "旅館 山の宿", "Yama no Yado", "Ski Lodge · Inn", "日帰り湯 ¥500");
+    }
+
+    // ------------------------------------------------------------------ the bath
+
+    private static boolean inBath(double x, double z) {
+        double u = (x + 0.5 - BATH_X) / BATH_RX, v = (z + 0.5 - BATH_Z) / BATH_RZ;
+        double wobble = (hash((int) x, (int) z) % 100) / 400.0;
+        return u * u + v * v < 1 - wobble;
+    }
+
+    /**
+     * The rotenburo: a pool in the snow with rocks for its edge, a bamboo screen round the far sides, a stone
+     * path from the inn's back door, a small roof over the near end, a stone lantern, and steam coming off it.
+     */
+    private static void bath(ServerWorld world) {
+        BlockState[] rocks = {Blocks.TUFF.getDefaultState(), Blocks.DEEPSLATE.getDefaultState(), Blocks.CALCITE.getDefaultState(), Blocks.COBBLED_DEEPSLATE.getDefaultState()};
+        for (int x = BATH_WEST; x <= BATH_EAST; x++) {
+            for (int z = BATH_NORTH; z <= BATH_SOUTH; z++) {
+                boolean water = inBath(x, z);
+                boolean rim = !water && (inBath(x + 1, z) || inBath(x - 1, z) || inBath(x, z + 1) || inBath(x, z - 1) || inBath(x + 1, z + 1) || inBath(x - 1, z - 1));
+                if (water) {
+                    set(world, x, GROUND - 2, z, Blocks.TUFF.getDefaultState());
+                    set(world, x, GROUND - 1, z, Blocks.WATER.getDefaultState());
+                    set(world, x, GROUND, z, Blocks.WATER.getDefaultState());
+                    set(world, x, FLOOR, z, Blocks.AIR.getDefaultState());
+                } else if (rim) {
+                    BlockState rock = rocks[hash(x, z) % rocks.length];
+                    set(world, x, GROUND, z, rock);
+                    boolean tall = hash(z, x) % 4 == 0;
+                    set(world, x, FLOOR, z, tall ? rock : Blocks.AIR.getDefaultState());
+                    if (tall && hash(x + 7, z) % 2 == 0) set(world, x, FLOOR + 1, z, snow(2));
+                }
+            }
+        }
+        // A screen of bamboo round the north, west and south.
+        for (int x = BATH_WEST; x <= BATH_EAST; x++) for (int z : new int[]{BATH_NORTH, BATH_SOUTH}) screen(world, x, z);
+        for (int z = BATH_NORTH; z <= BATH_SOUTH; z++) screen(world, BATH_WEST, z);
+        // Stepping stones from the back door.
+        for (int x = BATH_EAST - 2; x < R_WEST; x++) {
+            set(world, x, GROUND, R_DOOR, Blocks.POLISHED_DEEPSLATE.getDefaultState());
+            set(world, x, FLOOR, R_DOOR, Blocks.AIR.getDefaultState());
+        }
+        // A little roof over the near end, on four posts.
+        int rx0 = (int) BATH_X + 1, rx1 = (int) BATH_X + 6, rz0 = (int) BATH_Z - 3, rz1 = (int) BATH_Z + 3;
+        for (int[] c : new int[][]{{rx0, rz0}, {rx1, rz0}, {rx0, rz1}, {rx1, rz1}}) {
+            for (int y = GROUND; y <= FLOOR + 2; y++) set(world, c[0], y, c[1], Blocks.STRIPPED_DARK_OAK_LOG.getDefaultState());
+        }
+        for (int x = rx0 - 1; x <= rx1 + 1; x++) {
+            for (int z = rz0 - 1; z <= rz1 + 1; z++) {
+                boolean edge = x == rx0 - 1 || x == rx1 + 1 || z == rz0 - 1 || z == rz1 + 1;
+                set(world, x, FLOOR + 3, z, edge ? half(Blocks.DEEPSLATE_TILE_SLAB, false) : Blocks.DEEPSLATE_TILES.getDefaultState());
+                if (!edge) set(world, x, FLOOR + 4, z, x == (rx0 + rx1) / 2 ? half(Blocks.DEEPSLATE_TILE_SLAB, false) : snow(2));
+            }
+        }
+        set(world, (rx0 + rx1) / 2, FLOOR + 2, (rz0 + rz1) / 2, chochin(false));
+        toro(world, BATH_WEST + 3, FLOOR, BATH_SOUTH - 3);
+        toro(world, BATH_EAST - 1, FLOOR, BATH_NORTH + 2);
+        for (int[] c : new int[][]{{-512, -326}, {-506, -313}, {-514, -317}}) set(world, c[0], FLOOR + 1, c[1], light(8));
+        sign(world, new BlockPos(BATH_EAST - 1, FLOOR, R_DOOR + 2), Blocks.DARK_OAK_SIGN.getDefaultState().with(Properties.ROTATION, 12), "露天風呂", "Outdoor bath", "Mixed · 混浴", "Mind the steps");
+    }
+
+    private static void screen(ServerWorld world, int x, int z) {
+        if (inBath(x, z)) return;
+        for (int y = FLOOR; y <= FLOOR + 2; y++) set(world, x, y, z, Blocks.BAMBOO_FENCE.getDefaultState());
+        if (hash(x, z) % 3 != 0) set(world, x, FLOOR + 3, z, Blocks.BAMBOO_FENCE.getDefaultState());
+    }
+
+    /** Steam off the bath, thicker in the cold, if anyone's near enough to see it. Called every second. */
+    static void steam(ServerWorld world, List<ServerPlayerEntity> players) {
+        boolean near = false;
+        for (ServerPlayerEntity p : players) if (p.squaredDistanceTo(BATH_X, FLOOR, BATH_Z) < 90 * 90) near = true;
+        if (!near) return;
+        for (int i = 0; i < 6; i++) {
+            double x = BATH_X + (world.random.nextDouble() - 0.5) * BATH_RX * 1.6, z = BATH_Z + (world.random.nextDouble() - 0.5) * BATH_RZ * 1.6;
+            if (!inBath(Math.floor(x), Math.floor(z))) continue;
+            world.spawnParticles(ParticleTypes.CLOUD, x, FLOOR + 0.1, z, 0, 0.0, 0.05, 0.0, 0.25);
+            if (i % 3 == 0) world.spawnParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, x, FLOOR - 0.2, z, 0, 0.0, 0.02, 0.0, 1.0);
+        }
+    }
+
+    // ------------------------------------------------------------------ the plaza
+
+    /** The ticket booth: a white hut with a window and a little roof, the price board over it. */
+    private static void booth(ServerWorld world) {
+        int x0 = BOOTH_X - 1, x1 = BOOTH_X + 1, z0 = BOOTH_Z - 2, z1 = BOOTH_Z;
+        for (int x = x0; x <= x1; x++) {
+            for (int z = z0; z <= z1; z++) {
+                set(world, x, GROUND, z, Blocks.POLISHED_DEEPSLATE.getDefaultState());
+                for (int y = FLOOR; y <= FLOOR + 2; y++) {
+                    boolean corner = (x == x0 || x == x1) && (z == z0 || z == z1);
+                    boolean wall = x == x0 || x == x1 || z == z0 || z == z1;
+                    BlockState s = corner ? Blocks.STRIPPED_DARK_OAK_LOG.getDefaultState() : wall ? Blocks.WHITE_CONCRETE.getDefaultState() : Blocks.AIR.getDefaultState();
+                    if (z == z1 && x == BOOTH_X && y == FLOOR + 1) s = Blocks.GLASS_PANE.getDefaultState().with(Properties.EAST, true).with(Properties.WEST, true);
+                    if (z == z1 && x == BOOTH_X && y == FLOOR) s = half(Blocks.DARK_OAK_SLAB, true);
+                    set(world, x, y, z, s);
+                }
+            }
+        }
+        for (int x = x0 - 1; x <= x1 + 1; x++) {
+            for (int z = z0 - 1; z <= z1 + 1; z++) {
+                set(world, x, FLOOR + 3, z, half(Blocks.MANGROVE_SLAB, false));
+                if (x > x0 - 1 && x < x1 + 1 && z > z0 - 1 && z < z1 + 1) set(world, x, FLOOR + 3, z, Blocks.MANGROVE_PLANKS.getDefaultState());
+            }
+        }
+        for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) set(world, x, FLOOR + 4, z, snow(3));
+        set(world, BOOTH_X, FLOOR + 2, BOOTH_Z - 1, Blocks.LANTERN.getDefaultState().with(Properties.HANGING, true));
+        set(world, BOOTH_X, FLOOR + 1, z1 + 1, light(12));
+        slab(world, "booth:board", "minecraft:red_concrete", x0 - 0.4, FLOOR + 2.15, z1 + 1.02, x1 + 1.4, FLOOR + 2.95, z1 + 1.1);
+        words(world, "booth:kana", new Vec3d(BOOTH_X + 0.5, FLOOR + 2.35, z1 + 1.12), 0f, "リフト券 売り場", 0xFFFFFFFF, 0x00000000, 0.62f);
+        sign(world, new BlockPos(x1 + 1, FLOOR, z1 + 1), Blocks.DARK_OAK_SIGN.getDefaultState().with(Properties.ROTATION, 0), "リフト券", "Lift & one run", "¥500", "ナイター 〜21:00");
+    }
+
+    /** Ski racks along the front of the inn: a rail on posts, skis and boards leant against it in every colour. */
+    private static void racks(ServerWorld world) {
+        String[] colours = {"red", "blue", "yellow", "white", "black", "orange", "light_blue", "lime"};
+        int x = R_EAST + 4;
+        for (int part = 0; part < 2; part++) {
+            int from = part == 0 ? R_NORTH + 1 : R_DOOR + 3, to = part == 0 ? R_DOOR - 3 : R_SOUTH - 1;
+            for (int z = from; z <= to; z += Math.max(1, to - from)) {
+                set(world, x, FLOOR, z, Blocks.DARK_OAK_FENCE.getDefaultState());
+                set(world, x, FLOOR + 1, z, Blocks.DARK_OAK_FENCE.getDefaultState());
+            }
+            slab(world, "rack:rail:" + part, "minecraft:stripped_dark_oak_log", x + 0.35, FLOOR + 1.55, from + 0.4, x + 0.65, FLOOR + 1.75, to + 0.6);
+            int n = 0;
+            for (double z = from + 0.8; z < to + 0.3; z += 0.42, n++) {
+                if (hash(n, part) % 5 == 0) continue;
+                String c = colours[hash(n * 3, part + 11) % colours.length];
+                Quaternionf lean = new Quaternionf().rotateZ(-0.2f);
+                box(world, "rack:ski:" + part + ":" + n, new Vec3d(x + 0.85, FLOOR + 0.95, z), "minecraft:" + c + "_concrete", lean, new Vector3f(0.08f, 1.9f, 0.13f), new Vector3f());
+            }
+        }
+        // A pair stuck upright in the snow by the door, as if someone's just gone in.
+        box(world, "door:ski:a", new Vec3d(R_EAST + 2.6, FLOOR + 0.7, R_DOOR + 2.3), "minecraft:red_concrete", new Quaternionf().rotateX(0.08f), new Vector3f(0.08f, 1.8f, 0.13f), new Vector3f());
+        box(world, "door:ski:b", new Vec3d(R_EAST + 2.6, FLOOR + 0.7, R_DOOR + 2.55), "minecraft:red_concrete", new Quaternionf().rotateX(-0.06f), new Vector3f(0.08f, 1.8f, 0.13f), new Vector3f());
+    }
+
+    /** The car park: ploughed, lined out, snow banked round it, lamps; a bus stop by the road with a shelter. */
+    private static void park(ServerWorld world) {
+        for (int x = PARK_WEST; x <= PARK_EAST; x++) {
+            for (int z = PARK_NORTH; z <= PARK_SOUTH; z++) {
+                set(world, x, FLOOR, z, Blocks.AIR.getDefaultState());
+                boolean line = (z == PARK_NORTH + 5 || z == PARK_SOUTH - 5) && (x - PARK_WEST) % 3 == 0 || (x - PARK_WEST) % 3 == 0 && (z < PARK_NORTH + 5 || z > PARK_SOUTH - 5);
+                set(world, x, GROUND, z, line ? Blocks.WHITE_CONCRETE.getDefaultState() : Blocks.GRAY_CONCRETE.getDefaultState());
+            }
+        }
+        // Ploughed snow in heaps along the edges.
+        for (int x = PARK_WEST - 1; x <= PARK_EAST + 1; x++) {
+            for (int z : new int[]{PARK_NORTH - 1, PARK_SOUTH + 1}) {
+                if (hash(x, z) % 4 == 0) continue;
+                set(world, x, FLOOR, z, hash(z, x) % 3 == 0 ? Blocks.SNOW_BLOCK.getDefaultState() : snow(5 + hash(x, z) % 3));
+            }
+        }
+        for (int x : new int[]{PARK_WEST + 7, PARK_EAST - 7}) lampPost(world, x, FLOOR, (PARK_NORTH + PARK_SOUTH) / 2, 4);
+        for (int x : new int[]{PARK_WEST + 7, PARK_EAST - 7}) set(world, x, FLOOR + 2, (PARK_NORTH + PARK_SOUTH) / 2 + 2, light(13));
+        sign(world, new BlockPos(PARK_EAST - 1, FLOOR, PARK_NORTH - 2), Blocks.DARK_OAK_SIGN.getDefaultState().with(Properties.ROTATION, 12), "P 駐車場", "Car park", "無料 · Free", "");
+        // The bus stop, on the far side of the road: a shelter with a bench, the round sign on its pole.
+        int bx = ROAD_EAST + 3, bz = PARK_SOUTH - 4;
+        for (int z = bz; z <= bz + 3; z++) {
+            set(world, bx + 2, FLOOR, z, Blocks.STRIPPED_DARK_OAK_WOOD.getDefaultState());
+            set(world, bx + 2, FLOOR + 1, z, z == bz || z == bz + 3 ? Blocks.STRIPPED_DARK_OAK_LOG.getDefaultState() : Blocks.GLASS_PANE.getDefaultState().with(Properties.NORTH, true).with(Properties.SOUTH, true));
+            set(world, bx + 2, FLOOR + 2, z, Blocks.STRIPPED_DARK_OAK_LOG.getDefaultState());
+            for (int x = bx; x <= bx + 2; x++) {
+                set(world, x, FLOOR + 3, z, half(Blocks.MANGROVE_SLAB, false));
+                set(world, x, FLOOR + 4, z, snow(2));
+            }
+            if (z > bz && z < bz + 3) set(world, bx + 1, FLOOR, z, stair(Blocks.DARK_OAK_STAIRS, Direction.EAST, false));
+        }
+        for (int y = FLOOR; y <= FLOOR + 2; y++) set(world, bx - 1, y, bz - 1, Blocks.IRON_BARS.getDefaultState());
+        slab(world, "bus:sign", "minecraft:blue_concrete", bx - 1.0, FLOOR + 3.0, bz - 0.55, bx + 0.0, FLOOR + 3.9, bz - 0.47);
+        words(world, "bus:kana", new Vec3d(bx - 0.5, FLOOR + 3.3, bz - 0.45), 0f, "バス停", 0xFFFFFFFF, 0x00000000, 0.5f);
+        sign(world, new BlockPos(bx + 1, FLOOR, bz + 4), Blocks.DARK_OAK_SIGN.getDefaultState().with(Properties.ROTATION, 4), "ちねつスキー場前", "Ski Ground", "Bus: 7:40 12:10", "16:30 19:50");
+        set(world, bx + 1, FLOOR + 2, bz + 1, light(11));
+    }
+
+    /** Stone lanterns along the paths, so at night there's a line of little lights from the road to the door. */
+    private static void lanterns(ServerWorld world) {
+        for (int x = R_EAST + 6; x <= -444; x += 7) {
+            toro(world, x, FLOOR, R_DOOR - 3);
+            toro(world, x, FLOOR, R_DOOR + 3);
+        }
+        for (int z = PARK_NORTH - 3; z >= -312; z -= 8) toro(world, ROAD_WEST - 2, FLOOR, z);
+        for (int z = ROAD_END - 4; z > PAD_SOUTH; z -= 12) {
+            lampPost(world, ROAD_WEST - 2, terrain(world, ROAD_WEST - 2, z), z, 4);
+        }
+        // Lamps lighting the plaza and the bottom of the lift.
+        for (int[] c : new int[][]{{-466, -330}, {-452, -326}, {-440, -306}, {-470, -304}, {-456, -298}}) {
+            lampPost(world, c[0], FLOOR, c[1], 5);
+            set(world, c[0] + 1, FLOOR + 2, c[1], light(14));
+        }
+    }
+
+    /** Snowy conifers along the back and the west side of the yard, never on a path or in front of anything. */
+    private static void trees(ServerWorld world) {
+        int planted = 0;
+        for (int x = PAD_WEST + 2; x <= PAD_EAST - 2; x += 5) {
+            for (int z = PAD_NORTH + 2; z <= PAD_SOUTH - 2; z += 5) {
+                int jx = x + hash(x, z) % 3 - 1, jz = z + hash(z, x) % 3 - 1;
+                boolean west = jx < PAD_WEST + 6 && (jz < PARK_NORTH - 3 || jz > PARK_SOUTH + 3) && Math.abs(jz - WEST_GATE.getZ()) > 4;
+                boolean north = jz < PAD_NORTH + 7 && (jx < -476 || jx > -416);
+                if (!west && !north || hash(jx, jz) % 4 == 0) continue;
+                if (jx >= BATH_WEST - 2 && jx <= BATH_EAST + 2 && jz >= BATH_NORTH - 2 && jz <= BATH_SOUTH + 2) continue;
+                if (!world.isAir(new BlockPos(jx, FLOOR + 1, jz))) continue;
+                conifer(world, jx, FLOOR, jz, hash(jx, jz));
+                planted++;
+            }
+        }
+        Kokuhaku.LOG.info("Ski base: {} snowy conifers round the yard", planted);
     }
 }
