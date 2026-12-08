@@ -3701,6 +3701,8 @@ public final class RunManager {
         p.getAbilities().flying = true;
         p.sendAbilitiesUpdate();
         p.teleport(p.getServerWorld(), v[0], v[1], v[2], (float) v[3], (float) v[4]);
+        // A sixth number is the time of day to see it at.
+        if (v.length > 5) p.getServerWorld().setTimeOfDay((long) v[5]);
         Kokuhaku.LOG.info("VISTA {} at {} {} {}", n, v[0], v[1], v[2]);
         later(500, () -> devVista(p, n + 1));
     }

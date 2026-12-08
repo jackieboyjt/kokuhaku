@@ -95,7 +95,15 @@ public final class Country {
             layWays();
         }
         millis = System.currentTimeMillis() - started;
+        int length = 0;
+        for (Way w : ways) length += w.length();
+        LOG.info("Country laid out: {} hamlets on {} yards, {} paths {} blocks long, in {} ms", hamlets.size(), pads.size(), ways.size(), length, millis);
     }
+
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("Kokuhaku");
+    /** Time spent building hamlets and paths into chunks, and in how many, for the log. */
+    private static final java.util.concurrent.atomic.AtomicLong buildNanos = new java.util.concurrent.atomic.AtomicLong();
+    private static final java.util.concurrent.atomic.AtomicInteger builtChunks = new java.util.concurrent.atomic.AtomicInteger();
 
     private static long key(int cx, int cz) {
         return (long) cx << 32 ^ cz & 0xffffffffL;
@@ -384,6 +392,14 @@ public final class Country {
 
     /** The paths' steps, bridges, lanterns and signposts, and the hamlets, in one chunk. */
     public void build(StructureWorldAccess world, ChunkPos pos) {
+        long started = System.nanoTime();
+        buildIn(world, pos);
+        long total = buildNanos.addAndGet(System.nanoTime() - started);
+        int n = builtChunks.incrementAndGet();
+        if (n % 1000 == 0) LOG.info("Country: hamlets and paths built into {} chunks, {} ms in all", n, total / 1_000_000);
+    }
+
+    private void buildIn(StructureWorldAccess world, ChunkPos pos) {
         Plot plot = new Plot(world, pos);
         for (Hamlets.Hamlet h : hamlets) {
             if (plot.overlaps(h.x0 - 2, h.z0 - 2, h.x1 + 2, h.z1 + 2)) h.build(plot);
