@@ -153,6 +153,8 @@ public final class MenuRoom {
         set(world, MIN_X, 100, 2, door.with(DoorBlock.HALF, DoubleBlockHalf.LOWER));
         set(world, MIN_X, 101, 2, door.with(DoorBlock.HALF, DoubleBlockHalf.UPPER));
 
+        dress(world, visits(), null);
+
         world.setTimeOfDay(18000); // midnight
         world.setSpawnPos(BlockPos.ofFloored(PLAYER_X, PLAYER_Y, PLAYER_Z), PLAYER_YAW);
 
@@ -169,6 +171,7 @@ public final class MenuRoom {
     }
 
     public static void placePlayer(ServerPlayerEntity player) {
+        dress(player.getServerWorld(), visits, player.getGameProfile().getName());
         player.networkHandler.requestTeleport(PLAYER_X, PLAYER_Y, PLAYER_Z, PLAYER_YAW, 0f);
         player.setInvulnerable(true);
         hide(player);
@@ -177,6 +180,93 @@ public final class MenuRoom {
     /** Only the camera is "you" here: the body isn't drawn. */
     public static void hide(ServerPlayerEntity player) {
         player.addStatusEffect(new StatusEffectInstance(StatusEffects.INVISIBILITY, StatusEffectInstance.INFINITE, 0, false, false));
+    }
+
+    /** Everything at once: the room as it is at the end, whoever you are. */
+    public static final int ALL = 99;
+    private static int visits = 1;
+    private static final int BACK = 3, RIGHT = 4, LEFT = 5;
+
+    /**
+     * Where the photographs go, in the order she puts them up: over the back wall first, where she can see them
+     * from the bed, then over the desk, then by the door. Each one: x, y, z, the way it faces, and which kind.
+     */
+    private static final int[][] PHOTOS = {
+            {1, 101, -6, BACK, 0}, {2, 102, -6, BACK, 1}, {0, 102, -6, BACK, 2}, {3, 101, -6, BACK, 1}, {1, 102, -6, BACK, 3},
+            {4, 102, -4, RIGHT, 0}, {2, 101, -6, BACK, 2}, {4, 101, -5, RIGHT, 1}, {0, 101, -6, BACK, 1}, {4, 102, -2, RIGHT, 2},
+            {3, 102, -6, BACK, 3}, {4, 102, -5, RIGHT, 1}, {-4, 102, -4, LEFT, 0}, {4, 101, -1, RIGHT, 3}, {-4, 101, -3, LEFT, 1},
+            {-4, 102, -2, LEFT, 3}, {4, 102, -3, RIGHT, 1}, {-4, 101, -1, LEFT, 2}, {-2, 103, -6, BACK, 1}, {-4, 102, -3, LEFT, 1},
+            {4, 101, -4, RIGHT, 2}, {-4, 102, -1, LEFT, 0}, {4, 102, -1, RIGHT, 3}, {-4, 101, -4, LEFT, 3}};
+    /** Where your name goes up, once it does: by the desk, over the window and by the door. */
+    private static final int[][] NAMES = {{4, 101, -2, RIGHT}, {-1, 103, -6, BACK}, {-4, 101, -2, LEFT}, {-3, 103, -6, BACK}};
+
+    /**
+     * How many times this room's been built on this computer, counting this one. It's never quite the same
+     * room twice: each time there's more on the walls. Kept outside any save, so it carries on from run to run.
+     */
+    private static int visits() {
+        java.nio.file.Path file = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("kokuhaku_room.properties");
+        java.util.Properties p = new java.util.Properties();
+        try {
+            if (java.nio.file.Files.exists(file)) {
+                try (var in = java.nio.file.Files.newBufferedReader(file)) {
+                    p.load(in);
+                }
+            }
+            visits = Integer.parseInt(p.getProperty("visits", "0")) + 1;
+            p.setProperty("visits", Integer.toString(visits));
+            try (var out = java.nio.file.Files.newBufferedWriter(file)) {
+                p.store(out, null);
+            }
+        } catch (java.io.IOException | NumberFormatException e) {
+            visits = 1;
+        }
+        String forced = System.getenv("KOKUHAKU_ROOM_VISITS");
+        if (forced != null) visits = Integer.parseInt(forced.trim());
+        return visits;
+    }
+
+    /**
+     * Her walls, after this many visits: a photograph the first time, more every time after, and from the
+     * fourth, your name. With no name yet, the signs wait for you to come in. At the end it's everything.
+     */
+    public static void dress(ServerWorld world, int visits, String name) {
+        int shown = visits >= ALL ? PHOTOS.length : Math.min(PHOTOS.length, 1 + 3 * (visits - 1));
+        for (int i = 0; i < shown; i++) {
+            int[] at = PHOTOS[i];
+            BlockPos pos = new BlockPos(at[0], at[1], at[2]);
+            if (!world.isAir(pos) && !world.getBlockState(pos).isOf(com.kokuhaku.block.ModBlocks.PHOTOS)) continue;
+            set(world, at[0], at[1], at[2], com.kokuhaku.block.ModBlocks.PHOTOS.getDefaultState()
+                    .with(com.kokuhaku.block.PhotosBlock.FACING, Direction.byId(at[3])).with(com.kokuhaku.block.PhotosBlock.KIND, at[4]));
+        }
+        // A candle more for each time you've been here, along the foot of the back wall, as many as there's room for.
+        int[][] candles = {{3, 100, -6}, {2, 100, -6}, {-2, 100, -6}};
+        for (int i = 0; i < Math.min(candles.length, visits - 2); i++) {
+            int[] c = candles[i];
+            BlockPos pos = new BlockPos(c[0], c[1], c[2]);
+            if (world.isAir(pos) && !world.isAir(pos.down())) set(world, c[0], c[1], c[2], Blocks.RED_CANDLE.getDefaultState().with(CandleBlock.CANDLES, 1 + i % 3).with(CandleBlock.LIT, true));
+        }
+        if (name == null || name.isBlank() || visits < 4) return;
+        int signs = visits >= ALL ? NAMES.length : Math.min(NAMES.length, visits - 3);
+        net.minecraft.text.Text line = net.minecraft.text.Text.literal(name);
+        for (int i = 0; i < signs; i++) {
+            int[] at = NAMES[i];
+            BlockPos pos = new BlockPos(at[0], at[1], at[2]);
+            BlockState state = world.getBlockState(pos);
+            if (!state.isAir() && !state.isOf(com.kokuhaku.block.ModBlocks.PHOTOS) && !(state.getBlock() instanceof net.minecraft.block.WallSignBlock)) continue;
+            BlockState sign = Blocks.DARK_OAK_WALL_SIGN.getDefaultState().with(net.minecraft.block.WallSignBlock.FACING, Direction.byId(at[3]));
+            world.setBlockState(pos, sign, 3);
+            if (world.getBlockEntity(pos) instanceof net.minecraft.block.entity.SignBlockEntity entity) {
+                net.minecraft.block.entity.SignText text = new net.minecraft.block.entity.SignText()
+                        .withColor(net.minecraft.util.DyeColor.RED).withGlowing(true);
+                for (int l = 0; l < 4; l++) text = text.withMessage(l, line);
+                entity.setText(text, true);
+                entity.setText(text, false);
+                entity.setWaxed(true);
+                entity.markDirty();
+                world.updateListeners(pos, sign, sign, 3);
+            }
+        }
     }
 
     private static boolean isBeam(int x, int z) {

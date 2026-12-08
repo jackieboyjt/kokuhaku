@@ -35,6 +35,9 @@ public final class ModBlocks {
     /** The spare futon, laid out on the floor beside the bed when someone stays the night. */
     public static final Block FUTON = register("futon", new FutonBlock(AbstractBlock.Settings.copy(Blocks.WHITE_WOOL).nonOpaque().strength(0.2f)));
 
+    /** Photographs pinned to a wall and strung together in red. */
+    public static final Block PHOTOS = register("photos", new PhotosBlock(AbstractBlock.Settings.copy(Blocks.WHITE_WOOL).nonOpaque().noCollision().strength(0.2f)));
+
     private ModBlocks() {
     }
 

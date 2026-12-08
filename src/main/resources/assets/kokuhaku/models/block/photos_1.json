@@ -1,0 +1,1 @@
+{"ambientocclusion": false, "textures": {"particle": "kokuhaku:block/photos_1", "t": "kokuhaku:block/photos_1"}, "elements": [{"from": [0, 0, 15.6], "to": [16, 16, 15.6], "faces": {"north": {"uv": [0, 0, 16, 16], "texture": "#t"}}}]}

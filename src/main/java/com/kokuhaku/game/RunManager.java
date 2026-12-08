@@ -2925,6 +2925,7 @@ public final class RunManager {
             e.setHeadYaw(0f);
             e.setBodyYaw(0f);
         }
+        MenuRoom.dress(world, MenuRoom.ALL, p.getGameProfile().getName());
         MenuRoom.hide(p);
         p.teleport(world, MenuRoom.SEAT_X, MenuRoom.GIRL_Y + 0.5, MenuRoom.SEAT_Z, 180f, 0f);
         PacketByteBuf buf = PacketByteBufs.create();

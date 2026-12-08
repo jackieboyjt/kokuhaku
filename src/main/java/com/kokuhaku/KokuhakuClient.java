@@ -257,7 +257,7 @@ public class KokuhakuClient implements ClientModInitializer {
             client.execute(() -> Cutscene.start(type, cam, look, head, foot, ticks, text));
         });
         net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.AFTER_ENTITIES.register(com.kokuhaku.client.ChalkBoard::render);
-        BlockRenderLayerMap.INSTANCE.putBlocks(RenderLayer.getCutout(), ModBlocks.EVIDENCE);
+        BlockRenderLayerMap.INSTANCE.putBlocks(RenderLayer.getCutout(), ModBlocks.EVIDENCE, ModBlocks.PHOTOS);
         // With blood off, the stains are only ever dark marks.
         net.fabricmc.fabric.api.client.rendering.v1.ColorProviderRegistry.BLOCK.register((state, world, pos, tint) -> com.kokuhaku.client.GameSettings.noBlood ? NO_BLOOD : 0xFFFFFF, ModBlocks.EVIDENCE);
         ClientPlayNetworking.registerGlobalReceiver(Net.LESSON, (client, handler, buf, sender) -> {

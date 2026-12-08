@@ -3,5 +3,6 @@
   "key.kokuhaku.mute": "Mute Mic","key.kokuhaku.phone": "Phone","key.kokuhaku.timetable": "Timetable",
   "entity.kokuhaku.student": "Student",
   "item.kokuhaku.bat": "Baseball Bat","item.kokuhaku.room_key": "Room Key",
-  "block.kokuhaku.futon": "Futon"
+  "block.kokuhaku.futon": "Futon",
+  "block.kokuhaku.photos": "Photographs"
 }

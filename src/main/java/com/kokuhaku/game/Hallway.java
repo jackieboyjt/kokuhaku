@@ -59,6 +59,8 @@ final class Hallway {
         Vec3d start = MenuRoom.HALL_START, end = MenuRoom.HALL_END;
         float yaw = (float) (Math.toDegrees(Math.atan2(end.z - start.z, end.x - start.x)) - 90);
         MenuRoom.hide(p);
+        // Her room as it really is, every wall of it, ready for you before you're through the door.
+        MenuRoom.dress(world, MenuRoom.ALL, p.getGameProfile().getName());
         Vec3d middle = start.lerp(end, 0.5);
         p.teleport(world, middle.x, middle.y, middle.z, yaw, 0f);
         // She goes backwards, so she can watch you the whole way.
