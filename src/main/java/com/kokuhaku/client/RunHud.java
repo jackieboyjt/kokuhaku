@@ -264,9 +264,11 @@ public final class RunHud {
             com.kokuhaku.screen.Ui.fadeLine(context, w / 2f - half, w / 2f + half, 51, (int) (alpha * 0xB0) << 24 | 0xE0283C);
         }
         if (!a.subtitle().isEmpty()) {
-            // Long lines wrap, or both ends fall off a narrow screen.
+            // Long lines wrap, or both ends fall off a narrow screen; and short of the clock and the
+            // money on the right, which a line that starts high up would run into.
             int y = a.title().isEmpty() ? 32 : 54;
-            for (var line : tr.wrapLines(KokuhakuClient.menuText(a.subtitle()), Math.min(w - 40, 420))) {
+            int wrap = Math.max(200, Math.min(w - 2 * CLOCK_WIDTH, 420));
+            for (var line : tr.wrapLines(KokuhakuClient.menuText(a.subtitle()), wrap)) {
                 context.drawCenteredTextWithShadow(tr, line, w / 2, y, a8 | 0xB0A8AC);
                 y += 11;
             }
