@@ -251,11 +251,11 @@ final class SkiGrounds extends Zones.Zone {
         // they show dark, and backwards.
         props.add(display(world, EntityType.BLOCK_DISPLAY, new Vec3d(-445.5, SkiResort.FLOOR + 1, -315.42), "{block_state:{Name:\"minecraft:white_stained_glass\"},view_range:0.5f,brightness:{sky:11,block:11},"
                 + "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[-0.47f,0.04f,0f],scale:[0.94f,0.92f,0.012f]}}"));
-        String json = Text.Serializer.toJson(Text.literal(name).styled(st -> st.withColor(0x2C3A4A))).replace("\\", "\\\\").replace("'", "\\'");
+        String json = Text.Serializer.toJson(Text.literal(new StringBuilder(name).reverse().toString()).styled(st -> st.withColor(0x2C3A4A))).replace("\\", "\\\\").replace("'", "\\'");
         float scale = Math.min(0.55f, 0.85f / Math.max(1, name.length() * 0.2f));
-        // Turned to face into the booth and mirrored, so from outside it shows the right side out, and backwards.
-        props.add(display(world, EntityType.TEXT_DISPLAY, new Vec3d(-445.5, SkiResort.FLOOR + 1.36, -315.4), 180f, "{text:'" + json + "',background:0,see_through:0b,shadow:0b,brightness:{sky:12,block:12},"
-                + "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[" + (-scale) + "f," + scale + "f," + scale + "f]}}"));
+        // Written from the inside, so from out here it reads the wrong way round. (A mirrored text display only shows from behind, so the letters run backwards instead.)
+        props.add(display(world, EntityType.TEXT_DISPLAY, new Vec3d(-445.5, SkiResort.FLOOR + 1.36, -315.4), "{text:'" + json + "',background:0,see_through:0b,shadow:0b,brightness:{sky:12,block:12},"
+                + "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[" + scale + "f," + scale + "f," + scale + "f]}}"));
         props.removeIf(e -> e == null);
         Zones.murmur(p, "The ticket booth's window has frosted over. There's something on it.");
         Zones.leaveFind(c, BlockPos.ofFloored(-445.5, SkiResort.FLOOR, -314.5), 2.4, FROST, props, (q, s) -> Talk.say(q, "The ticket window",
@@ -407,6 +407,8 @@ final class SkiGrounds extends Zones.Zone {
             queue(Zones.devCtx(p, s, "ski ground"));
         });
         RunManager.later(t + 170, () -> shot(p));
+        for (int k = 1; k <= 4; k++) RunManager.later(t + 150 + k * 5, () -> Kokuhaku.LOG.info("SKI queue check: busy {} scene {} talk {} vehicle {} status {} figure {}",
+                Zones.busy(p, s), RunManager.inScene(p), Talk.waiting(p), p.hasVehicle(), s.status, Zones.devFigure(p)));
         RunManager.later(t + 200, () -> shot(p));
         RunManager.later(t + 210, () -> stand(p, -447.5, -306.5, -135f, 5f));
         RunManager.later(t + 213, () -> shot(p));

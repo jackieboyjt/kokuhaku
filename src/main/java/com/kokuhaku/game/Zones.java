@@ -201,7 +201,7 @@ final class Zones {
     }
 
     /** Anything going on that nothing out here should walk into. */
-    private static boolean busy(ServerPlayerEntity p, RunState s) {
+    static boolean busy(ServerPlayerEntity p, RunState s) {
         return RunManager.inScene(p) || Talk.waiting(p) || p.hasVehicle() || p.isSpectator() || RunManager.isGhost(p) || MenuRoom.holds(p)
                 || Chase.active(p) || WalkScene.active(p) || Ward.isAdmitted(p) || s.status != RunState.Status.PLAYING;
     }
@@ -651,6 +651,12 @@ final class Zones {
      * Developer testing only: what an event in the named place needs, for this player, there now, with nothing else
      * coming along on its own for a good while.
      */
+    static String devFigure(ServerPlayerEntity p) {
+        Visit v = visits.get(p.getUuid());
+        if (v == null || v.figure == null) return "none";
+        return (v.figure.isRemoved() ? "removed " : "") + v.figure.getBlockPos().toShortString() + " in " + (v.zone == null ? "nothing" : v.zone.name) + " looked " + v.lookedFor;
+    }
+
     static Ctx devCtx(ServerPlayerEntity p, RunState s, String zone) {
         Visit v = visits.computeIfAbsent(p.getUuid(), k -> new Visit());
         v.zone = ZONES.stream().filter(z -> z.name.equals(zone)).findFirst().orElse(null);
