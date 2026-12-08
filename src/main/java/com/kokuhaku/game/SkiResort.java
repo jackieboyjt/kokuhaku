@@ -113,12 +113,14 @@ final class SkiResort {
         return at;
     }
 
+    /** Snow only settles on a flat full top: on a slab or a stair it would hang half a block in the air. */
     static void set(ServerWorld world, BlockPos at, BlockState state) {
+        if (state.isOf(Blocks.SNOW) && !world.getBlockState(at.down()).isSideSolidFullSquare(world, at.down(), Direction.UP)) return;
         world.setBlockState(at, state, FLAGS);
     }
 
     static void set(ServerWorld world, int x, int y, int z, BlockState state) {
-        world.setBlockState(new BlockPos(x, y, z), state, FLAGS);
+        set(world, new BlockPos(x, y, z), state);
     }
 
     static void fill(ServerWorld world, int x0, int y0, int z0, int x1, int y1, int z1, BlockState state) {
@@ -550,7 +552,7 @@ final class SkiResort {
         // The inn's name on the gable facing the road.
         words(world, "ryokan:gable", new Vec3d(ridgeX + 0.5, y - 2.0, z1 - gableFrom + 1.02), 0f, "山の宿", 0xFFF2E3C4, 0xFF2A1B12, 2.4f);
         // Noren: three panels of indigo cloth over the door, with the inn's name, one kana a panel.
-        String[] name = {"ち", "ね", "つ"};
+        String[] name = {"つ", "ね", "ち"};
         for (int i = 0; i < 3; i++) {
             double z = R_DOOR - 1 + i + 0.5;
             slab(world, "noren:" + i, "minecraft:blue_wool", R_EAST + 1.04, g + 2.85, z - 0.46, R_EAST + 1.1, g + 4, z + 0.46);
