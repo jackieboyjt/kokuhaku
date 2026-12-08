@@ -379,7 +379,7 @@ final class Keepsakes {
         if (town == null) return false;
         ServerWorld world = p.getServerWorld();
         BlockPos gym = town.graph.pos(town.place("gym"));
-        for (BlockPos at : BlockPos.iterateOutwards(gym, 30, 3, 30)) {
+        for (BlockPos at : BlockPos.iterateOutwards(gym, 45, 4, 45)) {
             if (at.getManhattanDistance(gym) < 5) continue;
             for (Direction toWall : Direction.Type.HORIZONTAL) {
                 Direction along = toWall.rotateYClockwise();
@@ -398,7 +398,7 @@ final class Keepsakes {
         if (Town.isRoad(world, at.getX(), at.getZ(), 1)) return false;
         for (int up = 0; up < 3; up++) {
             BlockPos wall = at.offset(toWall).up(up);
-            if (!world.getBlockState(wall).isOpaqueFullCube(world, wall)) return false;
+            if (!world.getBlockState(wall).isSideSolidFullSquare(world, wall, toWall.getOpposite())) return false;
         }
         return true;
     }
@@ -553,13 +553,16 @@ final class Keepsakes {
     private static void window(ServerPlayerEntity p, RunState s) {
         ServerWorld world = p.getServerWorld();
         Town.Home room = Radio.homeOf(p);
-        for (int i = 0; i < 120; i++) {
-            double angle = RANDOM.nextDouble() * Math.PI * 2, dist = 10 + RANDOM.nextDouble() * 24;
+        int indoors = 0, inSight = 0;
+        for (int i = 0; i < 600; i++) {
+            double angle = RANDOM.nextDouble() * Math.PI * 2, dist = 8 + RANDOM.nextDouble() * 32;
             BlockPos at = BlockPos.ofFloored(p.getX() + Math.cos(angle) * dist, p.getY() - 2 + RANDOM.nextInt(8), p.getZ() + Math.sin(angle) * dist);
             if (!world.isChunkLoaded(at) || !RunManager.standable(world, at) || world.isSkyVisible(at.up(2))) continue;
             Vec3d feet = Vec3d.ofBottomCenter(at);
             if (room != null && (room.contains(feet) || Interior.contains(room, feet))) continue;
-            if (!sees(p, feet.add(0, 1.5, 0)) || !sees(p, feet.add(0, 0.6, 0))) continue;
+            indoors++;
+            if (!sees(p, feet.add(0, 1.5, 0))) continue;
+            inSight++;
             // Somewhere to light her from behind.
             Vec3d away = feet.subtract(p.getPos()).normalize();
             BlockPos behind = BlockPos.ofFloored(feet.add(away.multiply(1.2)).add(0, 1.2, 0));
@@ -572,6 +575,7 @@ final class Keepsakes {
             Kokuhaku.LOG.info("Keepsakes: someone in a window {} blocks away", (int) feet.distanceTo(p.getPos()));
             return;
         }
+        Kokuhaku.LOG.info("Keepsakes: no window for her ({} rooms looked at, {} in sight)", indoors, inSight);
         s.scenarios.remove(Keep.WINDOW.id());
         lastDay = 0;
     }

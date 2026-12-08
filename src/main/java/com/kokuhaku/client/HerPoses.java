@@ -137,8 +137,18 @@ final class HerPoses {
     }
 
     /** Her in the room. weight is how far into the reaction she is, so nothing ever snaps. */
+    /** Ticks, roughly, between one twitch and the next. */
+    private static final float TWITCH_EVERY = 97f;
+
     static void inTheRoom(PlayerEntityModel<StudentEntity> m, float age, int mood, float weight, float idling, float winded) {
         idle(m, age, idling);
+        // Every so often, out of nowhere, her head jerks to one side and back, as if something pulled it.
+        float into = age % TWITCH_EVERY;
+        if (into < 4f) {
+            float jerk = into < 1f ? into : 1f - (into - 1f) / 3f;
+            m.head.roll += 0.3f * jerk * idling;
+            m.head.yaw -= 0.1f * jerk * idling;
+        }
         // She's breathing. It's the first thing you notice. After the bat, you can see it from across the room.
         // In quickly and out slowly, with a rest between; winded, there's no rest, and the shoulders heave with it.
         float breath = Mannerisms.breath(age * (0.014f + 0.03f * winded)) * 2f - 1f, deep = 1f + 3f * winded;
@@ -185,7 +195,11 @@ final class HerPoses {
             m.leftLeg.pitch = -swing > 0f ? -swing * 0.85f : -swing * 1.1f;
             m.rightLeg.yaw = 0.05f * stride;
             m.leftLeg.yaw = -0.05f * stride;
-            float arms = MathHelper.sin(phase - 0.3f) * 0.62f * stride * 0.6f;
+            // Her arms hardly swing at all: they hang, and she comes at you with her head on one side, rolling a
+            // little further over every other step, and her chin down so she's looking up at you.
+            float arms = MathHelper.sin(phase - 0.3f) * 0.62f * stride * 0.32f;
+            m.head.roll += (0.16f + MathHelper.sin(phase * 0.5f) * 0.1f) * stride;
+            m.head.pitch += 0.1f * stride;
             m.rightArm.pitch -= arms;
             m.leftArm.pitch += arms;
             m.rightArm.yaw -= 0.14f * Math.max(0f, arms);
