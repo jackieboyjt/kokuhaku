@@ -193,7 +193,7 @@ public final class Journey {
 
     /** Developer testing only: a burst through the fade out and another through the fade in. */
     private static void devShots(long e) {
-        long[] out = {150, 450, 750, 1050, 1350, 1700, 2600};
+        long[] out = {150, 450, 750, 1050, 1350, 1700, 2600, OUT_MS + (liftAt() - OUT_MS) * 6 / 10};
         long[] in = {0, 350, 700, 1050, 1400, 1800, 2400};
         if (shot < out.length) {
             if (e >= out[shot]) {

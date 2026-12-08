@@ -342,7 +342,7 @@ public final class Stations {
         String aside = "";
         boolean note = false;
         if (herAboard(s)) {
-            if (RANDOM.nextBoolean()) {
+            if ("aside".equals(System.getenv("KOKUHAKU_TRAIN_HER")) || !"note".equals(System.getenv("KOKUHAKU_TRAIN_HER")) && RANDOM.nextBoolean()) {
                 aside = ASIDES.get(RANDOM.nextInt(ASIDES.size()));
                 Shadow.saw(s, "She was on your train, two carriages down, and got off one stop after you.");
             } else {

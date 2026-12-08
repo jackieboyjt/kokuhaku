@@ -6,6 +6,10 @@ Versions before 1.3.0 weren't tagged at the time; their entries were written up 
 ## 1.7.0 — unreleased
 
 ### New
+- **The train goes everywhere, any day.** The Chinetsu Line now has eight stops: Chinetsu North, Chinetsu Station in town, Tanohara for the farming hamlet to the west, Hamabe on the beach, Hamaura for the fishing cove, the Festival Grounds, Koun-ji for the temple on the hill, and Mt. Chinetsu for the ski slopes. Every stop has its own small platform with a tiled canopy and lanterns under it, benches, lamps at either end, a name board in kana and romaji with the stops either side, and a ticket machine by the steps.
+- **Tickets.** Use the ticket machine on any platform to see every stop on the line, what it costs (¥150 to about ¥300, more the further you go), how long it takes, and when you'd get there. Trains run every 20 minutes from 06:00 to 22:40. Pick a stop and you're on the next one.
+- **The ride.** As you board you hear the departure melody and the doors closing, and the view eases down to black. In the dark there's the sound of the train under you, picking up speed and slowing again, with the lights going past, and the name of your stop. Then the view eases back up on the platform at the other end, once it's there to be seen. The clock moves on by the wait for the train and the length of the journey. In a party the clock is shared, so a ticket doesn't cost the others any time.
+- **Sometimes you're not the only one aboard.** Now and then, from the second day on, someone is riding the same train. You never see who. Sometimes there's a note on the seat you've just got up from.
 
 ### Fixed
 
