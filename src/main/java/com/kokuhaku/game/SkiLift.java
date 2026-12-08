@@ -112,6 +112,14 @@ final class SkiLift {
         return false;
     }
 
+    /**
+     * A display piece drawn from a point a block up, so it's lit by the air it stands in and not darkened by the
+     * ground its foot is sunk in.
+     */
+    private static void raised(ServerWorld world, String key, Vec3d at, String block, Quaternionf turn, Vector3f size, Vector3f centre) {
+        box(world, key, at.add(0, 1, 0), block, turn, size, new Vector3f(centre).sub(0, 1, 0));
+    }
+
     /** A chair for two, hanging on its arm under the rope, facing the way it's going. */
     static void chair(ServerWorld world, String key, Vec3d grip, Vec3d going) {
         Quaternionf turn = new Quaternionf().rotateY((float) Math.atan2(going.x, going.z));
@@ -133,23 +141,23 @@ final class SkiLift {
         double base = foot.getY() - 0.5, head = top.y - 0.35, height = head - base;
         Quaternionf turn = new Quaternionf().rotateY((float) Math.atan2(dir.x, dir.z));
         Vec3d at = new Vec3d(top.x, base, top.z);
-        box(world, key + ":footing", at, "minecraft:polished_deepslate", turn, new Vector3f(1.6f, 1.0f, 1.6f), new Vector3f(0, 0.3f, 0));
-        box(world, key + ":mast", at, "minecraft:light_gray_concrete", turn, new Vector3f(0.75f, (float) (height * 0.55), 0.75f), new Vector3f(0, (float) (height * 0.275), 0));
-        box(world, key + ":mast2", at, "minecraft:light_gray_concrete", turn, new Vector3f(0.6f, (float) (height * 0.47), 0.6f), new Vector3f(0, (float) (height * 0.765), 0));
-        box(world, key + ":ladder", at, "minecraft:gray_concrete", turn, new Vector3f(0.3f, (float) height, 0.06f), new Vector3f(0, (float) (height / 2), -0.42f));
+        raised(world, key + ":footing", at, "minecraft:polished_deepslate", turn, new Vector3f(1.6f, 1.0f, 1.6f), new Vector3f(0, 0.3f, 0));
+        raised(world, key + ":mast", at, "minecraft:light_gray_concrete", turn, new Vector3f(0.75f, (float) (height * 0.55), 0.75f), new Vector3f(0, (float) (height * 0.275), 0));
+        raised(world, key + ":mast2", at, "minecraft:light_gray_concrete", turn, new Vector3f(0.6f, (float) (height * 0.47), 0.6f), new Vector3f(0, (float) (height * 0.765), 0));
+        raised(world, key + ":ladder", at, "minecraft:gray_concrete", turn, new Vector3f(0.3f, (float) height, 0.06f), new Vector3f(0, (float) (height / 2), -0.42f));
         float armWide = (float) (CABLES_APART * 2 + 0.8);
-        box(world, key + ":arm", at, "minecraft:light_gray_concrete", turn, new Vector3f(armWide, 0.4f, 0.45f), new Vector3f(0, (float) height, 0));
+        raised(world, key + ":arm", at, "minecraft:light_gray_concrete", turn, new Vector3f(armWide, 0.4f, 0.45f), new Vector3f(0, (float) height, 0));
         for (int s : new int[]{-1, 1}) {
             float off = (float) (CABLES_APART * s);
-            box(world, key + ":hang:" + s, at, "minecraft:gray_concrete", turn, new Vector3f(0.12f, 0.5f, 0.12f), new Vector3f(off, (float) height - 0.3f, 0));
-            box(world, key + ":sheaves:" + s, at, "minecraft:black_concrete", turn, new Vector3f(0.2f, 0.22f, 2.2f), new Vector3f(off, (float) height + 0.2f, 0));
-            for (int w = -2; w <= 2; w++) box(world, key + ":wheel:" + s + ":" + w, at, "minecraft:yellow_concrete", turn, new Vector3f(0.24f, 0.3f, 0.3f), new Vector3f(off, (float) height + 0.25f, w * 0.42f));
+            raised(world, key + ":hang:" + s, at, "minecraft:gray_concrete", turn, new Vector3f(0.12f, 0.5f, 0.12f), new Vector3f(off, (float) height - 0.3f, 0));
+            raised(world, key + ":sheaves:" + s, at, "minecraft:black_concrete", turn, new Vector3f(0.2f, 0.22f, 2.2f), new Vector3f(off, (float) height + 0.2f, 0));
+            for (int w = -2; w <= 2; w++) raised(world, key + ":wheel:" + s + ":" + w, at, "minecraft:yellow_concrete", turn, new Vector3f(0.24f, 0.3f, 0.3f), new Vector3f(off, (float) height + 0.25f, w * 0.42f));
         }
         // A lamp under the arm, so the line of towers shows up the mountain at night.
         BlockPos lamp = BlockPos.ofFloored(top.x, head - 1.2, top.z);
         if (world.isAir(lamp)) set(world, lamp, light(12));
-        box(world, key + ":lamp", at, "minecraft:glowstone", turn, new Vector3f(0.3f, 0.25f, 0.3f), new Vector3f(0, (float) height - 0.35f, 0.32f));
-        words(world, key + ":no", new Vec3d(top.x - dir.x * 0.43, base + 3.2, top.z - dir.z * 0.43), (float) Math.toDegrees(Math.atan2(dir.x, -dir.z)), String.valueOf(number), 0xFF202020, 0xFFF0C020, 0.6f);
+        raised(world, key + ":lamp", at, "minecraft:glowstone", turn, new Vector3f(0.3f, 0.25f, 0.3f), new Vector3f(0, (float) height - 0.35f, 0.32f));
+        words(world, key + ":no", new Vec3d(top.x - dir.x * 0.43, base + 3.2, top.z - dir.z * 0.43), (float) Math.toDegrees(Math.atan2(dir.x, -dir.z)), String.valueOf(number), 0xFF202020, 0xFFF0C020, 1.6f);
     }
 
     /**
@@ -180,17 +188,17 @@ final class SkiLift {
         Vec3d at = new Vec3d(wheel.x, floor - 0.5, wheel.z);
         float hub = (float) (rope.y - (floor - 0.5));
         float wide = (float) (CABLES_APART * 2 + 0.3);
-        box(world, key + ":column", at, "minecraft:light_gray_concrete", turn, new Vector3f(0.9f, hub + 1.2f, 0.9f), new Vector3f(0, (hub + 1.2f) / 2, 0));
+        raised(world, key + ":column", at, "minecraft:light_gray_concrete", turn, new Vector3f(0.9f, hub + 1.2f, 0.9f), new Vector3f(0, (hub + 1.2f) / 2, 0));
         for (int k = 0; k < 4; k++) {
             Quaternionf spoke = new Quaternionf(turn).rotateY((float) (k * Math.PI / 4));
-            box(world, key + ":wheel:" + k, at, "minecraft:gray_concrete", spoke, new Vector3f(wide, 0.22f, 0.5f), new Vector3f(0, hub, 0));
+            raised(world, key + ":wheel:" + k, at, "minecraft:gray_concrete", spoke, new Vector3f(wide, 0.22f, 0.5f), new Vector3f(0, hub, 0));
         }
-        box(world, key + ":hubcap", at, "minecraft:yellow_concrete", turn, new Vector3f(0.6f, 0.3f, 0.6f), new Vector3f(0, hub + 0.1f, 0));
+        raised(world, key + ":hubcap", at, "minecraft:yellow_concrete", turn, new Vector3f(0.6f, 0.3f, 0.6f), new Vector3f(0, hub + 0.1f, 0));
         // The canopy over the wheel, and the drive house on top of it.
-        box(world, key + ":canopy", at, "minecraft:white_concrete", turn, new Vector3f(wide + 1.6f, 0.9f, 5.6f), new Vector3f(0, hub + 1.05f, (float) (bottom ? -0.9 : 0.9)));
-        box(world, key + ":band", at, "minecraft:red_concrete", turn, new Vector3f(wide + 1.66f, 0.28f, 5.66f), new Vector3f(0, hub + 0.75f, (float) (bottom ? -0.9 : 0.9)));
-        box(world, key + ":roof", at, "minecraft:gray_concrete", turn, new Vector3f(wide + 1.9f, 0.18f, 5.9f), new Vector3f(0, hub + 1.58f, (float) (bottom ? -0.9 : 0.9)));
-        box(world, key + ":snowcap", at, "minecraft:snow_block", turn, new Vector3f(wide + 1.7f, 0.12f, 5.7f), new Vector3f(0, hub + 1.72f, (float) (bottom ? -0.9 : 0.9)));
+        raised(world, key + ":canopy", at, "minecraft:white_concrete", turn, new Vector3f(wide + 1.6f, 0.9f, 5.6f), new Vector3f(0, hub + 1.05f, (float) (bottom ? -0.9 : 0.9)));
+        raised(world, key + ":band", at, "minecraft:red_concrete", turn, new Vector3f(wide + 1.66f, 0.28f, 5.66f), new Vector3f(0, hub + 0.75f, (float) (bottom ? -0.9 : 0.9)));
+        raised(world, key + ":roof", at, "minecraft:gray_concrete", turn, new Vector3f(wide + 1.9f, 0.18f, 5.9f), new Vector3f(0, hub + 1.58f, (float) (bottom ? -0.9 : 0.9)));
+        raised(world, key + ":snowcap", at, "minecraft:snow_block", turn, new Vector3f(wide + 1.7f, 0.12f, 5.7f), new Vector3f(0, hub + 1.72f, (float) (bottom ? -0.9 : 0.9)));
         // Lamps under the canopy, lighting the deck.
         for (int s : new int[]{-1, 1}) {
             BlockPos lamp = BlockPos.ofFloored(rope.x + side.x * 2.5 * s, floor + 2, rope.z + side.z * 2.5 * s);

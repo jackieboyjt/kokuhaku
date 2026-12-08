@@ -285,6 +285,8 @@ final class SkiResort {
         racks(world);
         park(world);
         lanterns(world);
+        kamakura(world, -477, -303);
+        guide(world);
         trees(world);
         Kokuhaku.LOG.info("Ski base built in {} ms", System.currentTimeMillis() - started);
     }
@@ -380,8 +382,8 @@ final class SkiResort {
         double mid = (ROAD_WEST + ROAD_EAST + 1) / 2.0;
         // The board under the beam, read coming up the road from the south.
         slab(world, "gate:board", "minecraft:dark_oak_planks", mid - 3.1, FLOOR + 3.55, gz + 1.02, mid + 3.1, FLOOR + 5, gz + 1.14);
-        words(world, "gate:kana", new Vec3d(mid, FLOOR + 4.15, gz + 1.16), 0f, "ちねつ山スキー場", 0xFFF4E6C8, 0x00000000, 1.15f);
-        words(world, "gate:roman", new Vec3d(mid, FLOOR + 3.68, gz + 1.16), 0f, "MT. CHINETSU SKI GROUND", 0xFFE0C9A0, 0x00000000, 0.45f);
+        words(world, "gate:kana", new Vec3d(mid, FLOOR + 4.25, gz + 1.16), 0f, "ちねつ山スキー場", 0xFFF4E6C8, 0x00000000, 2.3f);
+        words(world, "gate:roman", new Vec3d(mid, FLOOR + 3.7, gz + 1.16), 0f, "MT. CHINETSU SKI GROUND", 0xFFE0C9A0, 0x00000000, 0.9f);
         // Pointing the way at the old stop by the town.
         sign(world, new BlockPos(ROAD_WEST - 1, FLOOR, ROAD_END + 1), Blocks.DARK_OAK_SIGN.getDefaultState().with(Properties.ROTATION, 0), "スキー場 ↑", "Ski ground", "Ryokan · Lift", "← バス停");
     }
@@ -506,7 +508,7 @@ final class SkiResort {
             set(world, x0, y, z, half(Blocks.DEEPSLATE_TILE_SLAB, true));
             set(world, x1, y, z, half(Blocks.DEEPSLATE_TILE_SLAB, true));
         }
-        for (int[] c : new int[][]{{x0 - 1, z0 - 1}, {x1 + 1, z0 - 1}, {x0 - 1, z1 + 1}, {x1 + 1, z1 + 1}}) set(world, c[0], y + 1, c[1], half(Blocks.DEEPSLATE_TILE_SLAB, false));
+        for (int[] c : new int[][]{{x0, z0}, {x1, z0}, {x0, z1}, {x1, z1}}) set(world, c[0], y + 1, c[1], half(Blocks.DEEPSLATE_TILE_SLAB, false));
         x0++;
         x1--;
         z0++;
@@ -546,18 +548,18 @@ final class SkiResort {
             set(world, ridgeX, y + 1, z, half(Blocks.DEEPSLATE_TILE_SLAB, false));
         }
         // The inn's name on the gable facing the road.
-        words(world, "ryokan:gable", new Vec3d(ridgeX + 0.5, y - 2.0, z1 - gableFrom + 1.02), 0f, "山の宿", 0xFFF2E3C4, 0xFF2A1B12, 0.9f);
+        words(world, "ryokan:gable", new Vec3d(ridgeX + 0.5, y - 2.0, z1 - gableFrom + 1.02), 0f, "山の宿", 0xFFF2E3C4, 0xFF2A1B12, 2.4f);
         // Noren: three panels of indigo cloth over the door, with the inn's name, one kana a panel.
         String[] name = {"ち", "ね", "つ"};
         for (int i = 0; i < 3; i++) {
             double z = R_DOOR - 1 + i + 0.5;
             slab(world, "noren:" + i, "minecraft:blue_wool", R_EAST + 1.04, g + 2.85, z - 0.46, R_EAST + 1.1, g + 4, z + 0.46);
-            words(world, "noren:kana:" + i, new Vec3d(R_EAST + 1.12, g + 3.15, z), -90f, name[i], 0xFFF6F1E6, 0x00000000, 1.1f);
+            words(world, "noren:kana:" + i, new Vec3d(R_EAST + 1.12, g + 3.1, z), -90f, name[i], 0xFFF6F1E6, 0x00000000, 2.6f);
         }
         slab(world, "noren:rod", "minecraft:stripped_dark_oak_log", R_EAST + 1.02, g + 3.96, R_DOOR - 1.55, R_EAST + 1.14, g + 4.06, R_DOOR + 2.55);
         // The bath's noren on the back door.
         slab(world, "noren:bath", "minecraft:red_wool", R_WEST - 0.1, g + 2.2, R_DOOR + 0.04, R_WEST - 0.04, g + 3, R_DOOR + 0.96);
-        words(world, "noren:yu", new Vec3d(R_WEST - 0.12, g + 2.35, R_DOOR + 0.5), 90f, "ゆ", 0xFFFFFFFF, 0x00000000, 1.3f);
+        words(world, "noren:yu", new Vec3d(R_WEST - 0.12, g + 2.35, R_DOOR + 0.5), 90f, "ゆ", 0xFFFFFFFF, 0x00000000, 2.6f);
         // Chochin under the skirt roof along the front; lamplight on the snow under every window.
         for (int z = R_NORTH; z <= R_SOUTH; z += 3) set(world, R_EAST + 2, up - 2, z, chochin(z % 2 == 0));
         for (int x = R_WEST; x <= R_EAST; x += 3) set(world, x, up - 2, R_NORTH - 2, chochin(false));
@@ -685,7 +687,7 @@ final class SkiResort {
         set(world, BOOTH_X, FLOOR + 2, BOOTH_Z - 1, Blocks.LANTERN.getDefaultState().with(Properties.HANGING, true));
         set(world, BOOTH_X, FLOOR + 1, z1 + 1, light(12));
         slab(world, "booth:board", "minecraft:red_concrete", x0 - 0.4, FLOOR + 2.15, z1 + 1.02, x1 + 1.4, FLOOR + 2.95, z1 + 1.1);
-        words(world, "booth:kana", new Vec3d(BOOTH_X + 0.5, FLOOR + 2.35, z1 + 1.12), 0f, "リフト券 売り場", 0xFFFFFFFF, 0x00000000, 0.62f);
+        words(world, "booth:kana", new Vec3d(BOOTH_X + 0.5, FLOOR + 2.25, z1 + 1.12), 0f, "リフト券 売り場", 0xFFFFFFFF, 0x00000000, 2.0f);
         sign(world, new BlockPos(x1 + 1, FLOOR, z1 + 1), Blocks.DARK_OAK_SIGN.getDefaultState().with(Properties.ROTATION, 0), "リフト券", "Lift & one run", "¥500", "ナイター 〜21:00");
     }
 
@@ -746,7 +748,7 @@ final class SkiResort {
         }
         for (int y = FLOOR; y <= FLOOR + 2; y++) set(world, bx - 1, y, bz - 1, Blocks.IRON_BARS.getDefaultState());
         slab(world, "bus:sign", "minecraft:blue_concrete", bx - 1.0, FLOOR + 3.0, bz - 0.55, bx + 0.0, FLOOR + 3.9, bz - 0.47);
-        words(world, "bus:kana", new Vec3d(bx - 0.5, FLOOR + 3.3, bz - 0.45), 0f, "バス停", 0xFFFFFFFF, 0x00000000, 0.5f);
+        words(world, "bus:kana", new Vec3d(bx - 0.5, FLOOR + 3.15, bz - 0.45), 0f, "バス停", 0xFFFFFFFF, 0x00000000, 1.3f);
         sign(world, new BlockPos(bx + 1, FLOOR, bz + 4), Blocks.DARK_OAK_SIGN.getDefaultState().with(Properties.ROTATION, 4), "ちねつスキー場前", "Ski Ground", "Bus: 7:40 12:10", "16:30 19:50");
         set(world, bx + 1, FLOOR + 2, bz + 1, light(11));
     }
@@ -766,6 +768,40 @@ final class SkiResort {
             lampPost(world, c[0], FLOOR, c[1], 5);
             set(world, c[0] + 1, FLOOR + 2, c[1], light(14));
         }
+    }
+
+    /** A kamakura: the snow hut children build, a dome with a low door, a lamp and a cushion inside. */
+    private static void kamakura(ServerWorld world, int cx, int cz) {
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                for (int dy = 0; dy <= 3; dy++) {
+                    double d = Math.sqrt(dx * dx + dz * dz + dy * dy * 1.3);
+                    boolean door = dx >= 1 && dz == 0 && dy <= 1;
+                    BlockState s = d <= 1.9 || door ? Blocks.AIR.getDefaultState() : d <= 2.95 ? Blocks.SNOW_BLOCK.getDefaultState() : null;
+                    if (s != null) set(world, cx + dx, FLOOR + dy, cz + dz, s);
+                }
+            }
+        }
+        set(world, cx, FLOOR + 4, cz, snow(3));
+        set(world, cx - 1, FLOOR, cz, Blocks.LANTERN.getDefaultState());
+        set(world, cx, FLOOR, cz, Blocks.RED_CARPET.getDefaultState());
+        set(world, cx, FLOOR, cz - 1, Blocks.RED_CARPET.getDefaultState());
+    }
+
+    /** The course guide by the lift: a board on two posts with the runs, the lift and the night session on it. */
+    private static void guide(ServerWorld world) {
+        int x = -451, z = -307;
+        for (int dz : new int[]{-2, 2}) for (int y = FLOOR; y <= FLOOR + 3; y++) set(world, x, y, z + dz, Blocks.STRIPPED_DARK_OAK_LOG.getDefaultState());
+        for (int dz = -2; dz <= 2; dz++) {
+            set(world, x, FLOOR + 4, z + dz, Math.abs(dz) == 2 ? half(Blocks.DEEPSLATE_TILE_SLAB, false) : stair(Blocks.DEEPSLATE_TILE_STAIRS, Direction.WEST, false));
+            set(world, x, FLOOR + 5, z + dz, snow(1));
+        }
+        slab(world, "guide:board", "minecraft:dark_oak_planks", x + 0.3, FLOOR + 1.2, z - 1.5, x + 0.7, FLOOR + 3.6, z + 2.5);
+        slab(world, "guide:face", "minecraft:white_concrete", x + 0.7, FLOOR + 1.35, z - 1.35, x + 0.74, FLOOR + 3.45, z + 2.35);
+        words(world, "guide:title", new Vec3d(x + 0.76, FLOOR + 3.0, z + 0.5), -90f, "ゲレンデマップ", 0xFF1A1A1A, 0x00000000, 1.4f);
+        words(world, "guide:lines", new Vec3d(x + 0.76, FLOOR + 1.45, z + 0.5), -90f,
+                "◆ 山頂コース  上級  1.2km\n■ 第1リフト  ペアリフト\n● ナイター  16:00〜21:00\n♨ 山の宿  日帰り湯", 0xFF202020, 0x00000000, 0.75f);
+        words(world, "guide:red", new Vec3d(x + 0.76, FLOOR + 2.75, z + 0.5), -90f, "COURSE GUIDE", 0xFFB02020, 0x00000000, 0.6f);
     }
 
     /** Snowy conifers along the back and the west side of the yard, never on a path or in front of anything. */

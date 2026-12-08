@@ -149,7 +149,9 @@ final class SkiPiste {
         List<Vec3d> way = new ArrayList<>();
         for (int i = 0; i < n; i += 2) way.add(new Vec3d(pts.get(i).x, pts.get(i).y + SKI_HEIGHT, pts.get(i).z));
         if ((n - 1) % 2 != 0) way.add(new Vec3d(pts.get(n - 1).x, pts.get(n - 1).y + SKI_HEIGHT, pts.get(n - 1).z));
-        Kokuhaku.LOG.info("Ski run laid: {} blocks long, {} columns of snow groomed, from {} down to {}, in {} ms", n, columns, (int) prof[0], (int) prof[n - 1], System.currentTimeMillis() - started);
+        double length = 0;
+        for (int i = 1; i < way.size(); i++) length += way.get(i).distanceTo(way.get(i - 1));
+        Kokuhaku.LOG.info("Ski run laid: {} blocks long, {} columns of snow groomed, from {} down to {}, in {} ms", (int) length, columns, (int) prof[0], (int) prof[n - 1], System.currentTimeMillis() - started);
         return way;
     }
 
@@ -396,7 +398,7 @@ final class SkiPiste {
         // The sign over the door, read from the run.
         Vec3d face = Vec3d.ofCenter(doorAt).add(door.getOffsetX() * 0.53 + door.rotateYClockwise().getOffsetX() * 0.5, 1.6, door.getOffsetZ() * 0.53 + door.rotateYClockwise().getOffsetZ() * 0.5);
         float yaw = door.asRotation();
-        words(world, "rest:sign", face, yaw, "休憩所", 0xFFFFFFFF, 0xFF7A1F1A, 0.7f);
+        words(world, "rest:sign", face, yaw, "休憩所", 0xFFFFFFFF, 0xFF7A1F1A, 2.0f);
         sign(world, doorAt.offset(door, 2).offset(door.rotateYClockwise(), -4).withY(floor), Blocks.DARK_OAK_SIGN.getDefaultState().with(Properties.ROTATION, SkiResort.facing(new Vec3d(door.getOffsetX(), 0, door.getOffsetZ()))),
                 "レストハウス", "Rest house", "Hot drinks · Udon", "中級 ↓ 下山");
         Kokuhaku.LOG.info("Ski run: rest house at {}", rest.toShortString());

@@ -122,8 +122,11 @@ final class SkiSlope {
 
     /** Whether the real mountains came with this copy of the game. Without them, there's the old slope. */
     static boolean mountains() {
-        return java.nio.file.Files.isDirectory(net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("kokuhaku-map"));
+        if (mountains == null) mountains = java.nio.file.Files.isDirectory(net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("kokuhaku-map"));
+        return mountains;
     }
+
+    private static Boolean mountains = null;
 
     private static int ground(ServerWorld world, double x, double z) {
         int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
