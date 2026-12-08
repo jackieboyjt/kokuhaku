@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"kokuhaku:block/bike_rack"},"facing=east":{"model":"kokuhaku:block/bike_rack","y":90},"facing=south":{"model":"kokuhaku:block/bike_rack","y":180},"facing=west":{"model":"kokuhaku:block/bike_rack","y":270}}}

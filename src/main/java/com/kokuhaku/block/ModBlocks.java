@@ -73,6 +73,7 @@ public final class ModBlocks {
 
     /** Forces the class to load so the blocks register during mod init. */
     public static void init() {
+        MachineBlocks.init();
     }
 
     private static Block register(String name, Block block) {

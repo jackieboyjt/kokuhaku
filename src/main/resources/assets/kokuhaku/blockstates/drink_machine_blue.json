@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"kokuhaku:block/drink_machine_blue"},"facing=east":{"model":"kokuhaku:block/drink_machine_blue","y":90},"facing=south":{"model":"kokuhaku:block/drink_machine_blue","y":180},"facing=west":{"model":"kokuhaku:block/drink_machine_blue","y":270}}}

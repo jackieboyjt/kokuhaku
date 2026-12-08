@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"kokuhaku:block/recycle_bin"},"facing=east":{"model":"kokuhaku:block/recycle_bin","y":90},"facing=south":{"model":"kokuhaku:block/recycle_bin","y":180},"facing=west":{"model":"kokuhaku:block/recycle_bin","y":270}}}

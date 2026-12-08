@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"kokuhaku:block/cigarette_machine"},"facing=east":{"model":"kokuhaku:block/cigarette_machine","y":90},"facing=south":{"model":"kokuhaku:block/cigarette_machine","y":180},"facing=west":{"model":"kokuhaku:block/cigarette_machine","y":270}}}
