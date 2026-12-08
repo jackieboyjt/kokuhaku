@@ -131,7 +131,7 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
     /** Held up on the right, canopy in three steps, in whatever colour they own. */
     /** Opening as it comes up: the canopy spreads from a furled point once the shaft is overhead. */
     private void umbrella(StudentEntity entity, MatrixStack matrices, VertexConsumerProvider consumers, int light, float up) {
-        net.minecraft.block.Block colour = UMBRELLAS[Math.floorMod(entity.getId(), UMBRELLAS.length)];
+        net.minecraft.block.Block colour = entity.getPeek() == StudentEntity.SILHOUETTE ? UMBRELLAS[0] : UMBRELLAS[Math.floorMod(entity.getId(), UMBRELLAS.length)];
         float lift = smooth(up / 0.6f), open = smooth((up - 0.35f) / 0.65f);
         float drop = (1f - lift) * 0.9f, spread = 0.18f + 0.82f * open, furl = 1f - open;
         matrices.push();
@@ -401,7 +401,9 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
         if (dragged) HerPoses.dragged(model, age);
         if (tiedUp) HerPoses.tied(model);
         int peekNow = entity.getPeek();
-        boolean wantUmbrella = pose == Pose.NONE && !MenuScene.isMenuGirl(entity) && !com.kokuhaku.world.MenuRoom.holds(entity) && peekNow == 0
+        // A shape following you in the rain has an umbrella up too: a black one, whoever she is.
+        boolean shapeUnder = peekNow == StudentEntity.SILHOUETTE && entity.doing() == StudentEntity.UNDER_UMBRELLA;
+        boolean wantUmbrella = pose == Pose.NONE && !MenuScene.isMenuGirl(entity) && !com.kokuhaku.world.MenuRoom.holds(entity) && (peekNow == 0 || shapeUnder)
                 && entity.getMainHandStack().isEmpty() && !sitting && seated < 0.01f
                 && !entity.isWet() && (entity.getWorld().isRaining() || Schedule.isSnowDay(ClientRun.day)) && entity.getWorld().isSkyVisible(entity.getBlockPos().up(2));
         Blend eases = blend(entity, entity.isFlustered(), wantUmbrella, peekNow == StudentEntity.RUNNING, Math.abs(peekNow) == 1, Integer.signum(peekNow));
@@ -416,7 +418,7 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
                 && (entity.getMainHandStack().isEmpty() || entity.getMainHandStack().isOf(ModItems.CHALK));
         if (humanNow) Mannerisms.apply(model, entity, age, limbPos, limbSpeed, sitting);
         // Up as they step out into it and down again under cover, rather than there and gone.
-        float umbrellaUp = humanNow ? smooth(eases.umbrella) : 0f;
+        float umbrellaUp = humanNow || shapeUnder ? smooth(eases.umbrella) : 0f;
         boolean umbrella = umbrellaUp > 0.01f;
         if (umbrella) {
             toward(model.rightArm, umbrellaUp, -1.2f, -0.25f, 0f);

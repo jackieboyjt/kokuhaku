@@ -482,6 +482,42 @@ public final class Phone {
         Kokuhaku.LOG.info("Phone: {} missed calls in the night", calls);
     }
 
+    /** All night, while you slept: this many calls, from two till four, one after another. Nothing rang. */
+    static void flood(RunState s, int calls) {
+        String chat = herName(s);
+        for (int i = 0; i < calls; i++) {
+            Message m = new Message(s.day, 2 * 60 + i * 120 / Math.max(1, calls), chat, "Missed voice call", false, "", false, -1);
+            m.kind = CALL;
+            feed.add(m);
+            received++;
+        }
+        Kokuhaku.LOG.info("Phone: {} missed calls in the night", calls);
+    }
+
+    /** From her, and then, a little while after it arrives, taken back, as if she'd never sent it. */
+    static void fromHerTakenBack(MinecraftServer server, RunState s, String body, int afterTicks) {
+        fromHer(server, s, body, () -> RunManager.later(afterTicks, () -> {
+            for (int i = feed.size() - 1; i >= 0; i--) {
+                Message m = feed.get(i);
+                if (!m.mine && m.body.equals(body)) {
+                    m.deleted = true;
+                    return;
+                }
+            }
+        }));
+    }
+
+    /** Her photo of you, with her own words under it. */
+    static void photo(MinecraftServer server, RunState s, List<ServerPlayerEntity> living, int delay, String caption) {
+        int id = ++photos;
+        for (ServerPlayerEntity p : living) {
+            PacketByteBuf buf = PacketByteBufs.create();
+            buf.writeVarInt(id);
+            ServerPlayNetworking.send(p, Net.PHOTO_TAKE, buf);
+        }
+        RunManager.later(delay, () -> type(server, s, caption, id, null));
+    }
+
     /** Where you are right now, on a map, from her. */
     private static void location(MinecraftServer server, RunState s, ServerPlayerEntity p, Town town) {
         String where = RunManager.isHomeNow(p, s) ? "Your house" : whereYouAre(p, town);

@@ -171,6 +171,21 @@ public class StudentEntity extends PathAwareEntity {
     public static final int NOTHING = 0, KNOCKING = 1, KNOCKING_HARD = 2, KNOCKING_SOFT = 3, WATCH = 4, IMPATIENT = 5, HUGGING = 6, SOFA = 7, LYING = 8;
 
     /**
+     * Stopped dead to look at you, and how: perfectly still, her head going over to one side, arms wrapped
+     * round herself, fingers going against her arm, or still but for a jerk of the head now and then. Any
+     * girl can do it, her or not, so it's never anything to go on. See Fixation.
+     */
+    public static final int STILL = 9, TILTED = 10, HELD_SELF = 11, DRUMMING = 12, TWITCHING = 13;
+    /** A shape a long way behind you in the rain, under a black umbrella. */
+    public static final int UNDER_UMBRELLA = 14;
+    /** The last of everything above, for anything that keeps one of something per kind. */
+    public static final int LAST_DOING = UNDER_UMBRELLA;
+
+    public static boolean isFixed(int what) {
+        return what >= STILL && what <= TWITCHING;
+    }
+
+    /**
      * A knock, by kind (KNOCKING, KNOCKING_HARD, KNOCKING_SOFT): how many raps, how far apart (ms), the
      * hand coming up first and staying a moment after. The server waits it out; the hand on the client
      * makes the sound, so you hear each one as her knuckles meet the door.

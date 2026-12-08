@@ -240,6 +240,8 @@ public final class RunManager {
         Rain.clear();
         Knock.clear();
         HomeChanges.clear();
+        Keepsakes.clear();
+        Fixation.clear();
         Living.clear();
         Gossip.clear();
         Stalker.clear();
@@ -1184,6 +1186,8 @@ public final class RunManager {
         }
         Living.tick(server, s, living(server), ticks);
         Stalker.tick(s, living(server), town, !transitioning, ticks);
+        Keepsakes.tick(s, living(server), !transitioning, ticks);
+        Fixation.tick(s, living(server), !transitioning, ticks);
         // Only the living keep you company: a watcher or a ghost at your shoulder doesn't count.
         Grab.tick(s, living(server), living(server), !transitioning, ticks);
         Storm.tick(s, living(server), !transitioning, ticks);
@@ -1334,6 +1338,7 @@ public final class RunManager {
         Outings.minute(server, s, living(server));
         Body.minute(s, living(server));
         Clothes.minute(server, s);
+        Keepsakes.minute(server, s, living(server));
         if (!transitioning && lessonPending.isEmpty() && !living(server).isEmpty() && !WalkScene.active(living(server).get(0))) {
             Scenarios.tick(living(server).get(0), s);
             for (ServerPlayerEntity p : living(server)) overhear(p, s, all);
@@ -5036,9 +5041,19 @@ public final class RunManager {
                     later(10 + i * 70 + 60, () -> ServerPlayNetworking.send(p, Net.SHOT, PacketByteBufs.empty()));
                 }
             }
-            default -> {
-            }
+            default -> Keepsakes.dev(p, s, System.getenv("KOKUHAKU_STAGE"));
         }
+    }
+
+    /** Developer testing only: a screenshot, now. */
+    static void devShot(ServerPlayerEntity p) {
+        ServerPlayNetworking.send(p, Net.SHOT, PacketByteBufs.empty());
+    }
+
+    /** Developer testing only: just inside your own front door. */
+    static void devGoHome(ServerPlayerEntity p, RunState s) {
+        BlockPos in = town.graph.pos(homeOf(s, p).inside());
+        p.teleport(p.getServerWorld(), in.getX() + 0.5, in.getY(), in.getZ() + 0.5, p.getYaw(), 0f);
     }
 
     /** Developer testing only: keeps standing next to someone until she's had enough, begging the second one. */

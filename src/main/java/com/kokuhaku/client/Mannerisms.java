@@ -75,8 +75,11 @@ public final class Mannerisms {
         /** Where they last stood, and where they stepped off from to sit. */
         Vec3d stood, from;
         /** How far into each of the things a visitor does they are (see StudentEntity.doing), lying down, and wet through. */
-        final float[] act = new float[StudentEntity.LYING + 1];
+        final float[] act = new float[StudentEntity.LAST_DOING + 1];
         float lie, wet;
+        /** Stopped to look at you: how far into it, how far her head's gone over, and what she was doing last. */
+        float fix, tilt;
+        int fixKind;
         /** Which knock this is, when it started (ms), and how many raps of it have been heard. */
         int knockCount = -1, knockKind;
         long knockStart;
@@ -572,6 +575,67 @@ public final class Mannerisms {
 
     private enum Fidget { LAP, HAIR, LOOK_ROUND, FEET, HUG }
 
+    /** Into a stare and out of it (a second, then quicker), and how slowly her head goes over to one side. */
+    private static final float FIX_IN = 2.4f, FIX_OUT = 3.5f, TILT_RATE = 0.9f, TILT = 0.55f;
+    /** A twitch: how often (ticks, roughly), and how long it takes to jerk and settle. */
+    private static final float TWITCH_EVERY = 47f, TWITCH_TICKS = 4f;
+
+    /**
+     * She's stopped where she was to look at you. The server has her head on you already; this is the rest of
+     * her. Arms straight down, feet together, and nothing moving, except the one thing: her head going slowly
+     * over to one side and staying there, her arms wrapped round herself, her fingers going against her arm,
+     * or her head jerking, now and then, as if something pulled it.
+     */
+    private static void fixated(PlayerEntityModel<StudentEntity> m, StudentEntity e, Easing s, float age, float standing, float seconds) {
+        int doing = e.doing();
+        boolean on = StudentEntity.isFixed(doing);
+        if (on) s.fixKind = doing;
+        s.fix = toward(s.fix, on ? 1f : 0f, on ? FIX_IN : FIX_OUT, seconds);
+        s.tilt = toward(s.tilt, on && doing == StudentEntity.TILTED ? 1f : 0f, TILT_RATE, seconds);
+        float w = s.fix * standing;
+        float side = (e.getId() & 1) == 0 ? 1f : -1f;
+        if (s.tilt > 0.001f) m.head.roll += side * TILT * ease(s.tilt) * standing;
+        if (w < 0.001f) return;
+        arm(m.rightArm, w, 0.02f, 0f, 0.05f);
+        arm(m.leftArm, w, 0.02f, 0f, -0.05f);
+        m.rightLeg.yaw = MathHelper.lerp(w, m.rightLeg.yaw, 0f);
+        m.leftLeg.yaw = MathHelper.lerp(w, m.leftLeg.yaw, 0f);
+        m.rightLeg.pitch = MathHelper.lerp(w, m.rightLeg.pitch, 0f);
+        m.leftLeg.pitch = MathHelper.lerp(w, m.leftLeg.pitch, 0f);
+        switch (s.fixKind) {
+            case StudentEntity.HELD_SELF -> {
+                // Arms tight round herself, rocking very slightly from foot to foot.
+                arm(m.rightArm, w, -1.12f, -0.88f, 0.1f);
+                arm(m.leftArm, w, -0.98f, 0.9f, -0.1f);
+                m.rightArm.pivotY -= 0.7f * w;
+                m.leftArm.pivotY -= 0.7f * w;
+                float rock = MathHelper.sin(age * 0.07f) * 0.045f * w;
+                m.rightArm.roll += rock;
+                m.leftArm.roll += rock;
+                m.head.roll += rock * 0.6f;
+            }
+            case StudentEntity.DRUMMING -> {
+                // One arm across her front, the other hand on it, and her fingers going: four quick taps, a rest.
+                arm(m.leftArm, w, -0.85f, 0.7f, 0f);
+                float bar = (age * 0.11f + e.getId() * 0.3f) % 1f;
+                float tap = bar < 0.55f ? Math.max(0f, MathHelper.sin(bar / 0.55f * MathHelper.PI * 8f)) : 0f;
+                arm(m.rightArm, w, -0.95f - 0.07f * tap, -0.6f, 0f);
+            }
+            case StudentEntity.TWITCHING -> {
+                // Still, and then not: a jerk of the head that's gone again before you're sure you saw it.
+                float into = (age + Math.floorMod(e.getId(), 13) * 7f) % TWITCH_EVERY;
+                if (into < TWITCH_TICKS) {
+                    float jerk = into < 1f ? into : 1f - (into - 1f) / (TWITCH_TICKS - 1f);
+                    m.head.roll += side * 0.32f * jerk * w;
+                    m.head.yaw += 0.14f * jerk * w;
+                    m.rightArm.roll += 0.05f * jerk * w;
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
     /** Sat on your sofa, talking. */
     private static void sofa(PlayerEntityModel<StudentEntity> m, StudentEntity e, Easing s, float clock, float age, float amount) {
         // Hands in her lap to begin with: that's where they come back to.
@@ -719,7 +783,7 @@ public final class Mannerisms {
         float still = (1f - walk) * up;
         if (still > 0.001f) {
             float busy = Math.min(1f, s.act[StudentEntity.KNOCKING] + s.act[StudentEntity.KNOCKING_HARD] + s.act[StudentEntity.KNOCKING_SOFT]
-                    + s.act[StudentEntity.WATCH] + s.act[StudentEntity.IMPATIENT] + s.act[StudentEntity.HUGGING]);
+                    + s.act[StudentEntity.WATCH] + s.act[StudentEntity.IMPATIENT] + s.act[StudentEntity.HUGGING] + s.fix);
             idle(m, e, clock, age, still * (1f - s.chat) * (1f - busy));
             chatting(m, e, clock, age, still * s.chat, s.speak);
         }
@@ -730,7 +794,9 @@ public final class Mannerisms {
         m.leftLeg.pitch -= shuffle;
         if (s.wave > 0.01f) waving(m, age, s.wave);
         visiting(m, e, s, clock, age, still, now);
-        breathe(m, s, 1f - 0.5f * ease(s.lie));
+        fixated(m, e, s, age, still, seconds);
+        // Stopped to look at you, she hardly seems to breathe at all.
+        breathe(m, s, (1f - 0.5f * ease(s.lie)) * (1f - 0.85f * s.fix));
         m.head.yaw += s.lead * TURN_LEAD;
         // In the snow, standing about out under the sky, the cold gets into them.
         boolean outInSnow = com.kokuhaku.game.Schedule.isSnowDay(ClientRun.day) && !com.kokuhaku.world.MenuRoom.holds(e) && e.getWorld().isSkyVisible(e.getBlockPos().up(2));

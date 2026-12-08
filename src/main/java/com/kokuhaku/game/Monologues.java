@@ -37,6 +37,8 @@ public final class Monologues {
                 String reply = i == IS_ANYONE_COMING && played >= Story.CARD_FROM ? HE_WRITES : i == WHY_ME && played >= Story.LETTER_FROM ? HE_SAID : replies.get(i);
                 all.add(new Exchange(ASKS[i], ASK_MOODS[i], List.of(reply.split("\\|"))));
             }
+            String walls = WALLS.get(this);
+            if (walls != null) all.add(new Exchange(ABOUT_THE_WALLS, PLEASED, List.of(walls.split("\\|"))));
             return all;
         }
 
@@ -172,6 +174,16 @@ public final class Monologues {
             "Time's up.",
             "Huh.", "Okay. Okay, sure. Round two.", "Good game.",
             "Okay. Go. I'll give you ten seconds. You'll come back, right?");
+
+    /** Every wall of her room, and what she says about it. */
+    private static final String ABOUT_THE_WALLS = "What are all these photographs?";
+    private static final Map<Voice, String> WALLS = Map.of(
+            CHEERFUL, "Aren't they good? That's you on the first day! That's you at the crossing! That's you asleep! You look so little asleep!|The other girls? Oh, I fixed those.",
+            SHY, "...they're all of you.|I didn't put any of me up. I'm not the important one.",
+            COLD, "Every day you've been here. Count them if you like.|You blinked in eleven. I kept those too.",
+            GOSSIP, "My collection, sweetie. Everyone needs a hobby.|The ones with the eyes scratched out? That's just people who were in the way.",
+            POLITE, "A record. Somebody ought to keep one.|I'm afraid the other girls didn't come out very well. I did what I could with a pin.",
+            SPORTY, "Training log. Your times home, every day.|You got faster. You knew, didn't you? Didn't help.");
 
     private static final Map<String, Voice> VOICES = Map.of("CHEERFUL", CHEERFUL, "SHY", SHY, "COLD", COLD, "GOSSIP", GOSSIP, "POLITE", POLITE, "SPORTY", SPORTY);
 
