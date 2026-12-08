@@ -188,6 +188,12 @@ public final class ChinetsuTerrain extends ChunkGenerator {
             if (slope < 3) set(chunk, lx, top + 1, lz, Blocks.SNOW.getDefaultState().with(SnowBlock.LAYERS, 1 + Math.floorMod(x * 31 + z * 17, 3)));
             return;
         }
+        if (drop >= 2 && top < 110 && land.country().yardWall(x, z)) {
+            // Where one of a hamlet's yards steps down to the next, or to the land, a wall of fitted stones holds it up.
+            for (int y = top - drop + 1; y < top; y++) set(chunk, lx, y, lz, wallStone(x, y, z, y - (top - drop)));
+            set(chunk, lx, top, lz, GRASS);
+            return;
+        }
         double trail = land.trail(x, z);
         if (trail < 1.9 && slope <= 2 && !pastShore(x, z)) {
             // A path out of town: worn bare down the middle, and to loose earth and gravel along its sides.
@@ -290,17 +296,23 @@ public final class ChinetsuTerrain extends ChunkGenerator {
         Registry<ConfiguredFeature<?, ?>> features = world.getRegistryManager().get(RegistryKeys.CONFIGURED_FEATURE);
         int cx = pos.getStartX() + 8, cz = pos.getStartZ() + 8;
         double d = mask.distance(cx, cz);
-        if (d < 6) return;
-
-        if (random.nextInt(16) == 0) torii(world, random, cx, cz, d);
-        if (random.nextInt(3) == 0) boulder(world, random, pos);
+        Country country = land.country();
+        if (d < 6) {
+            country.build(world, pos);
+            return;
+        }
+        // The shrine gate's throw comes first whatever happens, so the game can still find the gates by it.
+        boolean gate = random.nextInt(16) == 0;
+        boolean settled = country.settled(cx, cz, 14);
+        if (gate && !settled) torii(world, random, cx, cz, d);
+        if (random.nextInt(3) == 0 && !settled) boulder(world, random, pos);
 
         // Bamboo, in thickets by the fields.
         if (land.bamboo.sample(cx / 70.0, cz / 70.0) > 0.45 && d > 12) {
             for (int n = 0; n < 34; n++) {
                 int x = pos.getStartX() + random.nextInt(16), z = pos.getStartZ() + random.nextInt(16);
                 int y = world.getTopY(Heightmap.Type.WORLD_SURFACE_WG, x, z);
-                if (y < 62 && land.seaward(x, z) < -0.15 && land.field(x, z) == null && land.trail(x, z) > 3 && soil(world, x, y - 1, z)) bambooStalk(world, random, x, y, z);
+                if (y < 62 && land.seaward(x, z) < -0.15 && land.field(x, z) == null && land.trail(x, z) > 3 && !country.settled(x, z, 3) && soil(world, x, y - 1, z)) bambooStalk(world, random, x, y, z);
             }
         }
 
@@ -315,10 +327,11 @@ public final class ChinetsuTerrain extends ChunkGenerator {
         }
 
         riverside(world, random, pos);
-        if (random.nextInt(4) == 0) fallenLog(world, random, pos, d);
+        if (random.nextInt(4) == 0 && !settled) fallenLog(world, random, pos, d);
         if (d < 100) bank(world, random, pos);
         trailhead(world, pos);
         shoreEnd(world, pos);
+        country.build(world, pos);
 
         // Grass and ferns and the odd flower underfoot.
         for (int n = 0; n < 48; n++) {
@@ -326,7 +339,7 @@ public final class ChinetsuTerrain extends ChunkGenerator {
             int y = world.getTopY(Heightmap.Type.WORLD_SURFACE_WG, x, z);
             BlockPos at = new BlockPos(x, y, z);
             BlockState under = world.getBlockState(at.down());
-            if (!(under.isOf(Blocks.GRASS_BLOCK) || under.isOf(Blocks.MOSS_BLOCK)) || !world.getBlockState(at).isAir()) continue;
+            if (!(under.isOf(Blocks.GRASS_BLOCK) || under.isOf(Blocks.MOSS_BLOCK)) || !world.getBlockState(at).isAir() || country.hamlet(x, z) != null) continue;
             double kind = land.kinds.sample(x / 200.0, z / 200.0);
             int roll = random.nextInt(100);
             BlockState plant = roll < 4 && y < 60 ? (random.nextBoolean() ? Blocks.CORNFLOWER : Blocks.OXEYE_DAISY).getDefaultState()
@@ -357,7 +370,7 @@ public final class ChinetsuTerrain extends ChunkGenerator {
 
     /** Which tree grows here, if one does. */
     private RegistryKey<ConfiguredFeature<?, ?>> tree(Random random, int x, int y, int z, double d) {
-        if (y >= land.snowLine(x, z) - 12 || land.field(x, z) != null || land.trail(x, z) < 3.5) return null;
+        if (y >= land.snowLine(x, z) - 12 || land.field(x, z) != null || land.trail(x, z) < 3.5 || land.country().settled(x, z, 7)) return null;
         // Thin at the town's edge, filling in as the land climbs.
         double density = LandShape.smooth(10, 48, d) * land.woods(x, z, y);
         double coast = land.seaward(x, z), kind = land.kinds.sample(x / 200.0, z / 200.0), cherry = land.cherries.sample(x / 110.0, z / 110.0);

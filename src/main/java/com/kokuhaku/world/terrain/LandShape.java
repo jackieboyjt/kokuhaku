@@ -89,10 +89,32 @@ public final class LandShape {
         return 1 - smooth(SKI_HALF_WIDTH * 0.6, SKI_HALF_WIDTH, Math.sqrt(dx * dx + dz * dz));
     }
 
-    /** The ground's height here, as a fraction of a block. */
+    /** The ground's height here, as a fraction of a block: the lie of the land, levelled where the hamlets and the paths are. */
     public double height(int x, int z) {
+        return country().shape(x, z, baseHeight(x, z));
+    }
+
+    /** The ground's height as the land lies, before anyone levelled a yard or a path into it. */
+    double baseHeight(int x, int z) {
         TownMask mask = TownMask.current();
         return meetTown(mask, x, z, mask.distance(x, z), natural(x, z));
+    }
+
+    private volatile Country country;
+
+    /** The hamlets and the paths between them, for the town the land is round now. */
+    public Country country() {
+        Country c = country;
+        TownMask mask = TownMask.current();
+        if (c != null && c.mask == mask) return c;
+        synchronized (this) {
+            c = country;
+            if (c == null || c.mask != mask) {
+                c = new Country(this, mask);
+                country = c;
+            }
+        }
+        return c;
     }
 
     /** The height the land would have here if the town weren't there to meet. */
@@ -183,7 +205,7 @@ public final class LandShape {
 
     /** How far to the middle of the nearest path out of town, in blocks. */
     public double trail(int x, int z) {
-        return TownMask.current().trailDistance(x, z);
+        return Math.min(TownMask.current().trailDistance(x, z), country().wayDistance(x, z));
     }
 
     /**
@@ -216,6 +238,12 @@ public final class LandShape {
     public int top(int x, int z) {
         Field f = field(x, z);
         return f != null ? f.level() : (int) Math.floor(height(x, z));
+    }
+
+    /** The top block's height as the land lies, with its fields but before the hamlets and the paths between them. */
+    int baseTop(int x, int z) {
+        Field f = field(x, z, false);
+        return f != null ? f.level() : (int) Math.floor(baseHeight(x, z));
     }
 
     /** 0 in a clearing, 1 in the thick of the woods: meadows open up here and there, more of them lower down. */
@@ -284,13 +312,13 @@ public final class LandShape {
         int h = hash(i, j);
         double cx = (i + 0.5 + 0.85 * ((h & 0xff) / 255.0 - 0.5)) * FIELD, cz = (j + 0.5 + 0.85 * ((h >>> 8 & 0xff) / 255.0 - 0.5)) * FIELD;
         int x = (int) Math.floor(cx), z = (int) Math.floor(cz);
-        double middle = height(x, z);
+        double middle = baseHeight(x, z);
         boolean paddy = paddyLand(x, z, (int) Math.floor(middle), TownMask.current().distance(x, z));
         if (paddy) {
             // Only where the ground's gentle enough to level a field without a cliff at one end.
             double lo = middle, hi = middle;
             for (int[] o : new int[][]{{-8, 0}, {8, 0}, {0, -8}, {0, 8}, {-6, -6}, {6, 6}, {-6, 6}, {6, -6}}) {
-                double v = height(x + o[0], z + o[1]);
+                double v = baseHeight(x + o[0], z + o[1]);
                 lo = Math.min(lo, v);
                 hi = Math.max(hi, v);
             }
@@ -308,6 +336,17 @@ public final class LandShape {
      * a block from any other field, so whatever is next to it is the same water or its own bank.
      */
     public Field field(int x, int z) {
+        return field(x, z, true);
+    }
+
+    /** The field at a spot; with the hamlets and the paths between them, or as the land lay before them. */
+    Field field(int x, int z, boolean settled) {
+        double path = TownMask.current().trailDistance(x, z);
+        if (settled) {
+            Country c = country();
+            if (c.settled(x, z, 3)) return null;
+            path = Math.min(path, c.wayDistance(x, z));
+        }
         int i = (int) Math.floor(x / FIELD), j = (int) Math.floor(z / FIELD);
         Cell best = null, second = null;
         double b = Double.MAX_VALUE, s = Double.MAX_VALUE;
@@ -329,9 +368,9 @@ public final class LandShape {
         if (!best.paddy()) return null;
         boolean bank = s - b < 2.4;
         // A path out of town crosses the fields on a bank of its own.
-        if (!bank && TownMask.current().trailDistance(x, z) < 1.5) return new Field(best.level() + 1, true, best.hash(), true);
+        if (!bank && path < 1.5) return new Field(best.level() + 1, true, best.hash(), true);
         if (!bank) return new Field(best.level(), false, best.hash(), false);
         int level = second.paddy() ? Math.max(best.level(), second.level()) : best.level();
-        return new Field(level + 1, true, best.hash(), TownMask.current().trailDistance(x, z) < 1.5);
+        return new Field(level + 1, true, best.hash(), path < 1.5);
     }
 }
