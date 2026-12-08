@@ -843,6 +843,9 @@ final class Keepsakes {
                 p.getServerWorld().setTimeOfDay(Schedule.worldTime(s.day, s.minute));
                 RunManager.later(20, () -> devOutside(p, 22));
                 RunManager.later(50, () -> {
+                    // Trample the long grass round your feet, for the photograph.
+                    for (BlockPos at : BlockPos.iterate(p.getBlockPos().add(-3, 0, -3), p.getBlockPos().add(3, 1, 3)))
+                        if (p.getServerWorld().getBlockState(at).isReplaceable() && !p.getServerWorld().isAir(at)) p.getServerWorld().setBlockState(at, Blocks.AIR.getDefaultState());
                     gate(p, s);
                     if (figure != null) {
                         Vec3d f = figure.getPos();
