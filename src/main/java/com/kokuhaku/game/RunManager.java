@@ -901,6 +901,7 @@ public final class RunManager {
             }
             return ActionResult.SUCCESS;
         }
+        if (Stations.use(player, s, pos)) return ActionResult.SUCCESS;
         if (state.isOf(ModBlocks.VENDING_MACHINE) || state.isOf(ModBlocks.VENDING_MACHINE_TOP) || Town.isVendingMachine(state)) {
             PacketByteBuf buf = PacketByteBufs.create();
             buf.writeVarInt(s.yen);
@@ -2722,6 +2723,21 @@ public final class RunManager {
         ServerPlayNetworking.send(p, Net.CUTSCENE, buf);
     }
 
+    /** A ticket somewhere: the view eases to black and back up at the other end. text: kana, romaji, name, the line under it, and anything seen on the way. */
+    static void sendJourney(ServerPlayerEntity p, int length, String text) {
+        PacketByteBuf buf = PacketByteBufs.create();
+        // Cutscene.Type.JOURNEY
+        buf.writeVarInt(14);
+        for (Vec3d v : List.of(p.getPos(), p.getPos(), Vec3d.ZERO, Vec3d.ZERO)) {
+            buf.writeDouble(v.x);
+            buf.writeDouble(v.y);
+            buf.writeDouble(v.z);
+        }
+        buf.writeVarInt(length);
+        buf.writeString(text);
+        ServerPlayNetworking.send(p, Net.CUTSCENE, buf);
+    }
+
     /** The walk in stops for a train, and starts again. */
     static void sendWalkHold(ServerPlayerEntity p, boolean hold) {
         PacketByteBuf buf = PacketByteBufs.create();
@@ -3929,6 +3945,8 @@ public final class RunManager {
     /** Developer testing only: KOKUHAKU_STAGE sets up one of the new scenes. */
     private static void devStage(ServerPlayerEntity p, RunState s) {
         switch (System.getenv("KOKUHAKU_STAGE")) {
+            case "railmap" -> later(60, () -> RailSurvey.run(p.getServerWorld(), town));
+            case "rides" -> later(60, () -> Stations.devRides(p, s));
             case "hurt" -> {
                 s.yen = "broke".equals(System.getenv("KOKUHAKU_MONEY")) ? 0 : s.yen;
                 p.teleport(p.getServerWorld(), -647.5, 22, -120.5, 0f, 0f);

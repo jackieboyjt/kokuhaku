@@ -146,6 +146,10 @@ public class CutsceneScreen extends Screen {
         renderArm(context);
         renderTray(context);
         if (Cutscene.type() == Cutscene.Type.DRAG) renderLids(context, Cutscene.dragEyes());
+        if (Cutscene.type() == Cutscene.Type.JOURNEY) {
+            com.kokuhaku.client.Journey.render(context, textRenderer, width, height);
+            return;
+        }
         if (Cutscene.type() == Cutscene.Type.BLACK && !Cutscene.text().isEmpty()) {
             renderTyped(context);
             return;

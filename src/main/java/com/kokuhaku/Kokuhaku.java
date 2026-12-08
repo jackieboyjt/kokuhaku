@@ -135,6 +135,10 @@ public class Kokuhaku implements ModInitializer {
             int option = buf.readVarInt();
             server.execute(() -> RunManager.choose(player, student, option));
         });
+        ServerPlayNetworking.registerGlobalReceiver(Net.RIDE_TO, (server, player, handler, buf, sender) -> {
+            int stop = buf.readVarInt();
+            server.execute(() -> com.kokuhaku.game.Stations.ride(player, stop));
+        });
         ServerPlayNetworking.registerGlobalReceiver(Net.BUY, (server, player, handler, buf, sender) -> {
             int drink = buf.readVarInt();
             server.execute(() -> RunManager.buy(player, drink));

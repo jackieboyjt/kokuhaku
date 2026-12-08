@@ -192,6 +192,7 @@ public final class Railway {
         platform(world, PLATFORM_WEST, PLATFORM_EAST, PLATFORM_NORTH, PLATFORM_SOUTH, PLATFORM_WEST, TERMINUS_NAME);
         platform(world, STOP_WEST, STOP_EAST, FESTIVAL_Z + STOP_FROM_MARKER, FESTIVAL_Z + STOP_FROM_MARKER + STOP_LENGTH, STOP_EAST, FESTIVAL_NAME);
         platform(world, STOP_WEST, STOP_EAST, SNOW_Z + STOP_FROM_MARKER, SNOW_Z + STOP_FROM_MARKER + STOP_LENGTH, STOP_EAST, SNOW_NAME);
+        Stations.build(world);
     }
 
     private static void keepAwake(ServerWorld world) {

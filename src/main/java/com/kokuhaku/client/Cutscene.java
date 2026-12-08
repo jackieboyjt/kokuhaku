@@ -29,9 +29,10 @@ import net.minecraft.util.math.Vec3d;
  * JEALOUS: you turn to her, she's already looking at you, and then you look down at your arm.
  * WALK: you walk along a route with people beside you, turning to whoever's talking.
  * RIDE: you stand in the carriage of the real train, carried along with it, watching the town go by.
+ * JOURNEY: a ticket somewhere: the view eases to black, the train in the dark, and back up on the other platform.
  */
 public final class Cutscene {
-    public enum Type { SLEEP, WAKE, BLACK, BAT, NIGHT, PEEK, CAR, WARD, JEALOUS, WALK, GRAB, RIDE, DRAG, TIED }
+    public enum Type { SLEEP, WAKE, BLACK, BAT, NIGHT, PEEK, CAR, WARD, JEALOUS, WALK, GRAB, RIDE, DRAG, TIED, JOURNEY }
 
     /** A camera pose at a point in the scene (time 0..1); the camera eases between them. */
     private record Key(float time, Vec3d pos, float yaw, float pitch, float roll) {
@@ -184,6 +185,7 @@ public final class Cutscene {
             startEye = cam.add(0, STANDING_EYE, 0);
         }
         heldSince = 0;
+        if (t == Type.JOURNEY) Journey.start(news, durationMs);
         if (t == Type.GRAB) {
             grabFrame = System.currentTimeMillis();
             client.setScreen(new GrabScreen((int) head.x, (float) head.y));
@@ -313,6 +315,7 @@ public final class Cutscene {
         lastStopped = System.currentTimeMillis();
         Type ended = type;
         type = null;
+        if (ended == Type.JOURNEY) Journey.stop();
         roll = 0f;
         MinecraftClient client = MinecraftClient.getInstance();
         if (ended == Type.PEEK && client.player != null) {
@@ -356,6 +359,7 @@ public final class Cutscene {
             case SLEEP -> MathHelper.clamp((p - 0.62f) / 0.3f, 0f, 1f);
             case DRAG -> 0f;
             case TIED -> 0f;
+            case JOURNEY -> Journey.blackness();
             case WAKE -> Math.max(wakeVeil(), Math.max(1f - MathHelper.clamp(p / 0.14f, 0f, 1f), Math.max(blink(p, 0.27f), blink(p, 0.33f))));
             case BAT -> {
                 if (p >= BAT_FINISH) yield 1f;
@@ -435,6 +439,12 @@ public final class Cutscene {
 
     public static void tick() {
         if (type == null) return;
+        if (type == Type.JOURNEY) {
+            // It ends when the platform's been seen, not on the clock.
+            Journey.tick();
+            if (Journey.done()) stop();
+            return;
+        }
         float p = progress();
         if (type == Type.WAKE && !alarmPlayed && p > 0.16f) {
             alarmPlayed = true;
@@ -832,6 +842,7 @@ public final class Cutscene {
         }
         if (type == Type.WALK) return walkCamera();
         if (type == Type.RIDE) return rideCamera(tickDelta);
+        if (type == Type.JOURNEY) return Journey.camera(player, tickDelta);
         if (type == Type.GRAB) {
             // Dragged backwards, head pulled up, fighting it. You can't turn round.
             long now = System.currentTimeMillis();

@@ -6,7 +6,7 @@ import net.minecraft.util.Identifier;
 /** Packet ids. The game is single-player, but client and integrated server still talk through packets. */
 public final class Net {
     /** Which build of the packets this is. Change it whenever any packet's contents change. */
-    public static final int PROTOCOL = 148;
+    public static final int PROTOCOL = 149;
 
     // Server -> client
     /** Sent first on joining, run or not: the host's PROTOCOL. */
@@ -27,6 +27,8 @@ public final class Net {
     public static final Identifier OPEN_VENDING = id("open_vending");
     /** job ordinal, yen */
     public static final Identifier OPEN_JOB = id("open_job");
+    /** The ticket machine: from, yen, minute, next train, then name, kana, romaji, fare, minutes for each stop; then a developer's pick or -1. */
+    public static final Identifier OPEN_TICKETS = id("open_tickets");
 
     /** NBT lesson (see Lessons.toNbt) */
     public static final Identifier LESSON = id("lesson");
@@ -89,6 +91,8 @@ public final class Net {
     public static final Identifier OPEN_BAG = id("open_bag");
     /** drink ordinal */
     public static final Identifier BUY = id("buy");
+    /** A ticket to this stop. */
+    public static final Identifier RIDE_TO = id("ride_to");
     /** job ordinal, mistakes */
     public static final Identifier SHIFT_DONE = id("shift_done");
     /** wrong answers */

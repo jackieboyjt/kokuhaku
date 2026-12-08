@@ -188,6 +188,7 @@ public class KokuhakuClient implements ClientModInitializer {
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             Cutscene.tick();
+            com.kokuhaku.client.Journey.sounds();
             DevShots.uiTest(client);
         });
         ClientPlayNetworking.registerGlobalReceiver(Net.PARTY, (client, handler, buf, sender) -> {
@@ -283,6 +284,10 @@ public class KokuhakuClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(Net.OPEN_VENDING, (client, handler, buf, sender) -> {
             int yen = buf.readVarInt();
             client.execute(() -> client.setScreen(new VendingScreen(yen)));
+        });
+        ClientPlayNetworking.registerGlobalReceiver(Net.OPEN_TICKETS, (client, handler, buf, sender) -> {
+            com.kokuhaku.screen.TicketScreen screen = com.kokuhaku.screen.TicketScreen.read(buf);
+            client.execute(() -> client.setScreen(screen));
         });
         ClientPlayNetworking.registerGlobalReceiver(Net.OPEN_JOB, (client, handler, buf, sender) -> {
             Job job = Job.values()[buf.readVarInt()];
