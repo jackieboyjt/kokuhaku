@@ -222,7 +222,10 @@ public final class ChinetsuTerrain extends ChunkGenerator {
             set(chunk, lx, top, lz, slope >= 3 && patch > 0.2 ? MOSS : GRASS);
             return;
         }
-        if (steep) return; // bare rock, in its bands
+        if (steep) {
+            face(chunk, x, z, lx, lz, top, drop, patch);
+            return;
+        }
         BlockState surface;
         if (top > 125) surface = patch > 0.3 ? GRAVEL : patch < -0.3 ? COARSE : GRASS;
         else if (slope >= 2) {
@@ -238,6 +241,33 @@ public final class ChinetsuTerrain extends ChunkGenerator {
         else surface = GRASS;
         for (int y = top - 3; y < top; y++) set(chunk, lx, y, lz, DIRT);
         set(chunk, lx, top, lz, surface);
+    }
+
+    /**
+     * A rock face: the bands of the rock, broken up the way a real one is, with darker stones where it's fractured,
+     * the odd pale one, damp moss in streaks down it, and moss and grass along its lip where soil's caught. Bare
+     * banded rock on its own reads as a wall from any distance.
+     */
+    private void face(Chunk chunk, int x, int z, int lx, int lz, int top, int drop, double patch) {
+        int from = Math.max(top - Math.max(drop, 3), chunk.getBottomY() + 1);
+        // Streaks: narrow, running down the face, where water comes over the lip.
+        boolean streak = land.detail.sample(x / 3.5 + 101, z / 3.5 - 77) > 0.55;
+        for (int y = from; y <= top; y++) {
+            int h = x * 0x27d4eb2d ^ y * 0x165667b1 ^ z * 0x5bd1e995;
+            h ^= h >>> 15;
+            h *= 0x85ebca6b;
+            h ^= h >>> 13;
+            int roll = Math.floorMod(h, 100);
+            BlockState s = null;
+            if (streak && roll < 55 && top < 120) s = MOSS;
+            else if (roll < 9) s = DEEP_COBBLE;
+            else if (roll < 12) s = Blocks.SMOOTH_BASALT.getDefaultState();
+            else if (roll < 14 && top < 110) s = MOSS;
+            else if (roll < 16) s = CALCITE;
+            if (s != null) set(chunk, lx, y, lz, s);
+        }
+        // The lip: where it's not too high, soil's caught on it and greened over.
+        if (top < 110 && patch > -0.2) set(chunk, lx, top, lz, patch > 0.25 ? GRASS : MOSS);
     }
 
     /** The highest a terrace wall is built; a higher drop is left as rock. */
@@ -327,6 +357,7 @@ public final class ChinetsuTerrain extends ChunkGenerator {
         }
 
         riverside(world, random, pos);
+        ivy(world, random, pos);
         if (random.nextInt(4) == 0 && !settled) fallenLog(world, random, pos, d);
         if (d < 100) bank(world, random, pos);
         trailhead(world, pos);
@@ -476,6 +507,35 @@ public final class ChinetsuTerrain extends ChunkGenerator {
                 }
             } else if (world.getBlockState(at.set(x, y + 1, z)).isAir()) {
                 world.setBlockState(at, (random.nextInt(3) == 0 ? Blocks.FERN : Blocks.GRASS).getDefaultState(), 2);
+            }
+        }
+    }
+
+    /**
+     * Ivy down the country's rock faces, in curtains from the lip, and ferns and grass on what ledges there are.
+     * Never down to where anyone's head would be at the foot of it.
+     */
+    private void ivy(StructureWorldAccess world, Random random, ChunkPos pos) {
+        BlockPos.Mutable at = new BlockPos.Mutable();
+        for (int n = 0; n < 24; n++) {
+            int x = pos.getStartX() + random.nextInt(16), z = pos.getStartZ() + random.nextInt(16);
+            int y = world.getTopY(Heightmap.Type.OCEAN_FLOOR_WG, x, z) - 1;
+            if (y <= SEA + 2 || y >= land.snowLine(x, z) - 6 || y > 150) continue;
+            BlockState lip = world.getBlockState(at.set(x, y, z));
+            if (lip.isOf(Blocks.SNOW_BLOCK) || lip.isOf(Blocks.DIRT_PATH)) continue;
+            for (Direction d : Direction.Type.HORIZONTAL) {
+                int nx = x + d.getOffsetX(), nz = z + d.getOffsetZ();
+                int below = world.getTopY(Heightmap.Type.OCEAN_FLOOR_WG, nx, nz) - 1;
+                if (y - below < 5 || land.trail(nx, nz) < 3) continue;
+                int length = 3 + random.nextInt(Math.min(12, y - below - 3));
+                BlockState vine = Blocks.VINE.getDefaultState().with(VineBlock.getFacingProperty(d.getOpposite()), true);
+                for (int i = 1; i <= length; i++) {
+                    if (y - i <= below + 2) break;
+                    at.set(nx, y - i + 1, nz);
+                    if (!world.getBlockState(at).isAir() || !world.getBlockState(at.offset(d.getOpposite())).isOpaqueFullCube(world, at.offset(d.getOpposite()))) break;
+                    world.setBlockState(at, vine, 2);
+                }
+                break;
             }
         }
     }
