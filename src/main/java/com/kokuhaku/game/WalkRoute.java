@@ -38,6 +38,8 @@ final class WalkRoute {
     private static final double KNEE = 0.62;
     private static final double RAY_UP = 1.2, RAY_DOWN = 1.6, BIGGEST_STEP = 1.1;
     private static final int SEARCH_MARGIN = 10, SEARCH_LIMIT = 8000, SMOOTHING = 2;
+    /** A leg longer than this (in blocks, across and along) isn't fitted to the ground; nor is a route past this many points. */
+    private static final int LONGEST_LEG = 96, MOST_POINTS = 4000;
     /** How far a straight line is tried in one go, how finely it's shortened, and how much corners are eased. */
     private static final int LONGEST_LINE = 100, SHORTEN_BY = 6, ROUNDING = 3;
     private static final int[][] DIRECTIONS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
@@ -322,6 +324,15 @@ final class WalkRoute {
         route.add(at);
         for (int i = 1; i < waypoints.size(); i++) {
             Vec3d next = waypoints.get(i);
+            // Someone a long way from the next point (put somewhere by a scene, say) isn't walked there half a block at
+            // a time across the map: every step of that loads the ground under it, and a long enough line froze the
+            // game and filled its memory. They go straight for it, as they always did, and so does a route that's
+            // somehow got far too long.
+            if (Math.abs(next.x - at.x) + Math.abs(next.z - at.z) > LONGEST_LEG || route.size() > MOST_POINTS) {
+                route.add(next);
+                at = next;
+                continue;
+            }
             List<Vec3d> leg = straight(world, at, next, who);
             if (leg == null) {
                 List<Vec3d> cells = around(world, at, next, who);

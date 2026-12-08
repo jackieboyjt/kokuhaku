@@ -24,6 +24,7 @@ Versions before 1.3.0 weren't tagged at the time; their entries were written up 
 - **Her room.** The room behind the main menu is never quite the same twice. There's a little more on the walls every time you come back to it. You'll see the whole of it in the end, and she'll tell you about it if you ask.
 
 ### Fixed
+- Now and then the game could freeze for minutes and then crash out of memory, working out the way for someone who'd been put down a long way from where they were going. They head straight for it now.
 - A long message at the top of the screen (ninety-nine missed calls, say) ran into the clock and your money on the right. It wraps short of them now.
 - In a party, coming out of your door to whoever had called for you could run the clock on twice over, once for each of you walking in, so you got to school late. The time now comes right once for everyone.
 - If there was no way to school from your front door, whoever had come to call for you was left where they stood, floating and able to walk through walls. They carry on with their day properly now.
