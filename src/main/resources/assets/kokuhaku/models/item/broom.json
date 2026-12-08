@@ -1,0 +1,25 @@
+{
+ "parent": "minecraft:item/handheld",
+ "textures": {
+  "layer0": "kokuhaku:item/broom"
+ },
+ "display": {
+  "thirdperson_righthand": {
+   "rotation": [
+    0,
+    -90,
+    -15
+   ],
+   "translation": [
+    0,
+    1,
+    -2
+   ],
+   "scale": [
+    1.6,
+    1.6,
+    1.6
+   ]
+  }
+ }
+}

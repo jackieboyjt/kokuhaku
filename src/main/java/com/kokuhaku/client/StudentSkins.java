@@ -32,7 +32,17 @@ public final class StudentSkins {
     private StudentSkins() {
     }
 
+    /** The people out in the hamlets: tools/CountrySkins.java. */
+    private static final Identifier[] COUNTRY = new Identifier[10];
+
+    static {
+        for (int i = 0; i < COUNTRY.length; i++) {
+            COUNTRY[i] = new Identifier(KokuhakuClient.MOD_ID, String.format("textures/entity/student/country_%02d.png", i));
+        }
+    }
+
     public static Identifier texture(int skin) {
+        if (com.kokuhaku.game.Countryside.isFolk(skin)) return COUNTRY[(skin - com.kokuhaku.game.Countryside.FIRST_SKIN) % COUNTRY.length];
         return SKINS[Math.floorMod(skin, SKINS.length)];
     }
 }

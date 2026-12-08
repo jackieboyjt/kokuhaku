@@ -92,7 +92,7 @@ public final class Grab {
         var box = p.getBoundingBox().expand(OPEN_GROUND);
         ServerWorld world = p.getServerWorld();
         return world.getEntitiesByClass(StudentEntity.class, box, e -> e.getPeek() == 0 && e.distanceTo(p) < OPEN_GROUND).isEmpty()
-                && world.getEntitiesByClass(net.minecraft.entity.mob.MobEntity.class, p.getBoundingBox().expand(TRAFFIC), e -> !(e instanceof StudentEntity) && e.getY() > 0).isEmpty();
+                && world.getEntitiesByClass(net.minecraft.entity.mob.MobEntity.class, p.getBoundingBox().expand(TRAFFIC), e -> !(e instanceof StudentEntity) && !Countryside.ours(e) && e.getY() > 0).isEmpty();
     }
 
     static void tick(RunState s, List<ServerPlayerEntity> living, List<ServerPlayerEntity> everyone, boolean playing, int ticks) {

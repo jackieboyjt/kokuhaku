@@ -425,6 +425,7 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
             model.rightSleeve.copyTransform(model.rightArm);
         }
         model.hat.copyTransform(model.head);
+        FolkPoses.pose(model, entity, age, limbSpeed);
         ItemStack held = entity.getMainHandStack();
         // In the room at the end, the last scene drives her head and the bat.
         boolean endRoom = com.kokuhaku.world.MenuRoom.holds(entity) && !MenuScene.isActive() && who < StudentEntity.DRAGGED;
@@ -556,6 +557,7 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
             matrices.pop();
         }
         if (seated > 0f) matrices.translate(0, -(inTown ? SEATED_LOW : 0.4) * seated, 0);
+        matrices.translate(0, -FolkPoses.drop(entity), 0);
         Vec3d shift = inTown ? Mannerisms.seatShift(entity, exactly) : null;
         if (shift != null) matrices.translate(shift.x, shift.y, shift.z);
         if (hold > 0f) {

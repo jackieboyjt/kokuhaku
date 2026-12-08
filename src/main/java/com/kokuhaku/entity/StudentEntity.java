@@ -264,6 +264,8 @@ public class StudentEntity extends PathAwareEntity {
                 default -> 1.0;
             };
         }
+        // Out in the country nobody hurries.
+        if (com.kokuhaku.game.Countryside.isFolk(skin)) own *= 0.8;
         return getMood() == AFRAID ? own * 1.06 : getMood() == GRIEVING ? own * 0.9 : own;
     }
 

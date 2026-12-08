@@ -1162,6 +1162,7 @@ public final class RunManager {
         Peeker.tick();
         Seats.tick();
         if (ticks % 40 == 0) Townsfolk.tick(server, s, town);
+        Countryside.tick(server, s, ticks);
         Crossings.tick(living(server));
         Traffic.tick(server, living(server));
         if (ticks % CHATTER_EVERY == 0) Chatter.tick(s, students(server), living(server), ticks);
@@ -3018,6 +3019,7 @@ public final class RunManager {
                 announce(player, "", Devotion.stranger(), 0);
                 return;
             }
+            if (Countryside.talk(player, s, student)) return;
             if (Teachers.isOne(student)) {
                 Teachers.talk(player, s, student);
                 return;
@@ -3715,6 +3717,7 @@ public final class RunManager {
         for (int t = 0; t < 500; t += 10) {
             later(t, () -> {
                 if (v.length > 5) p.getServerWorld().setTimeOfDay((long) v[5]);
+                Countryside.devClock = v.length > 5 ? (int) Math.floorMod(360 + (long) v[5] * 60 / 1000, 1440) : -1;
                 p.getServerWorld().setWeather(12000, 0, false, false);
             });
         }
