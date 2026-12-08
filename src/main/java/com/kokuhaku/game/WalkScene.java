@@ -72,7 +72,9 @@ public final class WalkScene {
         final Vec3d[] joinFrom = new Vec3d[2];
         boolean fromDoor;
         /** Out of your own door early: the minutes the usual walk would have skipped, and how many have gone by so far. */
-        int owed, paid;
+        int owed;
+        /** How far the walks had already run the clock on when this one set off. */
+        long ranOnBefore;
         final List<BlockPos> doors = new ArrayList<>();
         int inWall, floating, crabbing, held, onLine, besideTrain;
         boolean holding, warned;
@@ -81,6 +83,11 @@ public final class WalkScene {
     }
 
     private static final Map<UUID, Scene> scenes = new HashMap<>();
+    /**
+     * Every minute any walk has put on the clock, by jumping it to the usual time or running it on faster.
+     * The clock is everyone's: in a party, what one walk has already put on counts towards the next one's.
+     */
+    private static long ranOn;
 
     private WalkScene() {
     }
@@ -218,8 +225,12 @@ public final class WalkScene {
         if (!Living.active(s) && scene.people.stream().anyMatch(e -> s.mystery().isYandere(e.getSkin()))) Shadow.saw(s, "She walked right beside you, asking about your homework.");
         // Out of your own door it's the whole way in, and the clock was never stopped: no jump in the sky.
         // The time still has to come right, so it runs on faster while you walk instead.
+        scene.ranOnBefore = ranOn;
         if (s.minute < LEAVE_AT && scene.fromDoor) scene.owed = LEAVE_AT - s.minute;
-        if (s.minute < LEAVE_AT && !scene.fromDoor) s.minute = LEAVE_AT;
+        if (s.minute < LEAVE_AT && !scene.fromDoor) {
+            ranOn += LEAVE_AT - s.minute;
+            s.minute = LEAVE_AT;
+        }
         s.markDirty();
         p.getServerWorld().setTimeOfDay(Schedule.worldTime(s.day, s.minute));
         RunManager.setBusy(p, true);
@@ -437,17 +448,20 @@ public final class WalkScene {
 
     /** The clock run on to where the usual walk would have it by now: this far through the minutes owed. */
     private static void catchUp(Scene scene, double through) {
-        if (scene.paid >= scene.owed) return;
+        if (ranOn - scene.ranOnBefore >= scene.owed) return;
         RunState s = RunManager.state(scene.player.server);
         int due = (int) Math.round(scene.owed * through);
-        while (scene.paid < due) {
+        boolean moved = false;
+        // Whatever another walk has put on since this one set off is already paid.
+        while (ranOn - scene.ranOnBefore < due) {
             if (!RunManager.hurryMinute(scene.player.server, s)) {
-                scene.owed = scene.paid;
-                return;
+                scene.owed = 0;
+                break;
             }
-            scene.paid++;
+            ranOn++;
+            moved = true;
         }
-        RunManager.sendState(scene.player, s);
+        if (moved) RunManager.sendState(scene.player, s);
     }
 
     private static void finish(Scene scene) {

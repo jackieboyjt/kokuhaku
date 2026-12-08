@@ -17,6 +17,7 @@ Versions before 1.3.0 weren't tagged at the time; their entries were written up 
 - **Something at the ski ground.** It's quiet up there. Mostly nothing happens. Now and then after dark there are footprints in the fresh snow, or someone waiting at the bottom of the lift when it isn't running, or a sound from behind the bath's screen. Once a run, after dark, there might be something written on the ticket window. And from the third day, riding up the lift, you might not be the only one at the top.
 
 ### Fixed
+- In a party, coming out of your door to whoever had called for you could run the clock on twice over, once for each of you walking in, so you got to school late. The time now comes right once for everyone.
 
 ## 1.6.1 — 7 December 2026
 
