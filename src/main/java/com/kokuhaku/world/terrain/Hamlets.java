@@ -167,10 +167,10 @@ final class Hamlets {
             // The next house along, its thatch capped in red tin, and the shed with the kei truck in it.
             house(p, -946, -15, -937, -9, b, Direction.SOUTH, Roof.RED_TIN, Wall.FARM, true, 2);
             shed(p, -934, -15, -928, -9, b, Roof.BLUE_TIN);
-            kei(p, -931, b + 1, -13, Direction.SOUTH);
+            kei(p, -931, b + 1, -10, Direction.SOUTH);
             well(p, -924, b, -15);
-            laundry(p, -945, b + 1, -7, true, 4);
-            tree(p, -949, b + 1, -16, Tree.PINE, 5);
+            laundry(p, -949, b + 1, -12, false, 4);
+            tree(p, -948, b + 1, -17, Tree.PINE, 5);
             garden(p, -950, -7, -921, -6, b);
 
             // Across the lane, a tiled house facing it, with the vegetable plots beside it.
@@ -231,8 +231,8 @@ final class Hamlets {
             shed(p, -413, 167, -406, 173, g, Roof.BLUE_TIN);
             shed(p, -390, 167, -384, 173, g, Roof.RED_TIN);
             market(p, -379, 166, -369, 174, g);
-            kei(p, -381, g + 1, 160 - 6, Direction.WEST);
-            laundry(p, -393, g + 1, 149 - 1, true, 4);
+            kei(p, -380, g + 1, 153, Direction.WEST);
+            laundry(p, -394, g + 1, 136, true, 5);
             laundry(p, -411, g + 1, 163, true, 4);
             bikes(p, -405, g + 1, 152, Direction.SOUTH, 2);
             tree(p, -415, g + 1, 128, Tree.PINE, 8);
@@ -241,7 +241,7 @@ final class Hamlets {
             lanternPost(p, -396, g + 1, 126);
             lanternPost(p, -399, g + 1, 176);
             lanternPost(p, -372, g + 1, 152);
-            well(p, -377, g, 150 - 7);
+            well(p, -374, g, 144);
             // The beach: boats pulled up, and racks of squid and nets drying.
             for (int i = 0; i < 4; i++) rack(p, -413 + i * 6, 180);
             boatOnSand(p, -410, 185, Direction.SOUTH, 0);
@@ -389,7 +389,7 @@ final class Hamlets {
             for (int dx = -2; dx <= 2; dx++) {
                 for (int dz = -1; dz <= 1; dz++) p.set(x + dx, g + 5, z + dz, Blocks.DARK_OAK_PLANKS.getDefaultState());
             }
-            gableRoof(p, x - 4, z - 3, x + 4, z + 3, g + 6, false, Roof.TILE, Blocks.DARK_OAK_PLANKS.getDefaultState(), x - 2, x + 2);
+            gableRoof(p, x - 4, z - 3, x + 4, z + 3, g + 6, true, Roof.TILE, Blocks.DARK_OAK_PLANKS.getDefaultState(), x - 2, x + 2);
             p.sign(x, g + 4, z - 2, Direction.NORTH, Blocks.DARK_OAK_WALL_SIGN.getDefaultState(), "光雲寺", "こううんじ", "Koun-ji");
             chochin(p, x - 1, g + 4, z - 2, true);
             chochin(p, x + 1, g + 4, z - 2, true);
@@ -426,8 +426,10 @@ final class Hamlets {
                 for (int z = z0 + 1; z <= z1 - 1; z += 2) {
                     int h = mix(x, z, 7);
                     if (h % 9 == 0) continue;
+                    // Back to back across the row, their tablets stood up between them.
                     grave(p, x + 1, y + 1, z, Direction.WEST, h);
-                    if (h % 3 != 0) grave(p, x + 2, y + 1, z, Direction.EAST, h >> 4);
+                    if (h % 3 != 0) grave(p, x + 3, y + 1, z, Direction.EAST, h >> 4);
+                    for (int t = 0; t <= 1 + h % 2; t++) p.set(x + 2, y + 1 + t, z, Blocks.BAMBOO_FENCE.getDefaultState());
                     n++;
                 }
             }
@@ -648,7 +650,7 @@ final class Hamlets {
         // The roof.
         int r = f + height + 1;
         if (roof == Roof.THATCH || wall == Wall.TEMPLE) hipRoof(p, x0 - over, z0 - over, x1 + over, z1 + over, r, roof);
-        else gableRoof(p, x0 - over, z0 - over, x1 + over, z1 + over, r, (x1 - x0) >= (z1 - z0), roof, upper, frontAxis == Direction.Axis.X ? z0 : x0, frontAxis == Direction.Axis.X ? z1 : x1);
+        else gableRoof(p, x0 - over, z0 - over, x1 + over, z1 + over, r, (x1 - x0) >= (z1 - z0), roof, upper, (x1 - x0) >= (z1 - z0) ? x0 : z0, (x1 - x0) >= (z1 - z0) ? x1 : z1);
     }
 
     static void door(Country.Plot p, int x, int y, int z, Direction facing, net.minecraft.block.Block kind, boolean right) {
@@ -774,7 +776,7 @@ final class Hamlets {
         int mx = (x0 + x1) / 2;
         door(p, mx, g + 1, z1, Direction.SOUTH, Blocks.DARK_OAK_DOOR, false);
         p.set(mx, g + 5, z1, Blocks.DARK_OAK_TRAPDOOR.getDefaultState().with(net.minecraft.block.TrapdoorBlock.FACING, Direction.SOUTH).with(net.minecraft.block.TrapdoorBlock.OPEN, true));
-        gableRoof(p, x0 - 1, z0 - 1, x1 + 1, z1 + 1, g + 7, false, roof, Blocks.WHITE_CONCRETE.getDefaultState(), x0, x1);
+        gableRoof(p, x0 - 1, z0 - 1, x1 + 1, z1 + 1, g + 7, false, roof, Blocks.WHITE_CONCRETE.getDefaultState(), z0, z1);
         for (int z = z0 - 1; z <= z1 + 1; z++) {
             p.set(x0 - 1, g + 6, z, Blocks.DARK_OAK_SLAB.getDefaultState().with(SlabBlock.TYPE, SlabType.TOP));
             p.set(x1 + 1, g + 6, z, Blocks.DARK_OAK_SLAB.getDefaultState().with(SlabBlock.TYPE, SlabType.TOP));
@@ -993,10 +995,10 @@ final class Hamlets {
             p.set(x + dx, g + 4, z - 1, Roof.BLUE_TIN.slab());
         }
         // The stop's pole, out by the lane.
-        p.set(x - 2, g + 1, z - 2, Blocks.IRON_BARS.getDefaultState());
-        p.set(x - 2, g + 2, z - 2, Blocks.IRON_BARS.getDefaultState());
-        p.set(x - 2, g + 3, z - 2, Blocks.WHITE_CONCRETE.getDefaultState());
-        p.sign(x - 2, g + 3, z - 3, Direction.NORTH, Blocks.BIRCH_WALL_SIGN.getDefaultState(), "たのはら", "バス停", "Tanohara stop");
+        p.set(x - 2, g + 1, z - 1, Blocks.IRON_BARS.getDefaultState());
+        p.set(x - 2, g + 2, z - 1, Blocks.IRON_BARS.getDefaultState());
+        p.set(x - 2, g + 3, z - 1, Blocks.WHITE_CONCRETE.getDefaultState());
+        p.sign(x - 2, g + 3, z - 2, Direction.NORTH, Blocks.BIRCH_WALL_SIGN.getDefaultState(), "たのはら", "バス停", "Tanohara stop");
         p.set(x + 1, g + 3, z, Blocks.LANTERN.getDefaultState().with(LanternBlock.HANGING, true));
     }
 
@@ -1047,12 +1049,6 @@ final class Hamlets {
         p.set(x, y, z, Blocks.POLISHED_DEEPSLATE.getDefaultState());
         p.set(x, y + 1, z, stone);
         if (h % 5 != 0) p.set(x, y + 2, z, Blocks.POLISHED_DEEPSLATE_SLAB.getDefaultState());
-        int bx = x - facing.getOffsetX(), bz = z - facing.getOffsetZ();
-        if (h % 3 != 1) {
-            p.set(bx, y, bz, Blocks.BAMBOO_FENCE.getDefaultState());
-            p.set(bx, y + 1, bz, Blocks.BAMBOO_FENCE.getDefaultState());
-            if (h % 2 == 0) p.set(bx, y + 2, bz, Blocks.BAMBOO_FENCE.getDefaultState());
-        }
         if (h % 7 < 3) p.set(x + facing.getOffsetX(), y, z + facing.getOffsetZ(), h % 2 == 0 ? Blocks.POTTED_WHITE_TULIP.getDefaultState() : Blocks.POTTED_RED_TULIP.getDefaultState());
     }
 
