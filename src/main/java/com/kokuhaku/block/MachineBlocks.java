@@ -172,6 +172,36 @@ public final class MachineBlocks {
         world.setBlockState(new BlockPos(x0 + 26, y + 1, z0 + 3), ModBlocks.VENDING_MACHINE_TOP.getDefaultState());
     }
 
+    /**
+     * Developer testing only: finds the machines in an area, one of each sort and a couple of drinks machines, and
+     * returns views of them for the vista stage ("x,y,z,yaw,pitch,time;..."), all by day and then all by night.
+     */
+    public static String devMachineViews(net.minecraft.server.world.ServerWorld world, int x0, int x1, int z0, int z1) {
+        java.util.Map<Block, java.util.List<BlockPos>> found = new java.util.LinkedHashMap<>();
+        BlockPos.Mutable at = new BlockPos.Mutable();
+        for (int x = x0; x <= x1; x++)
+            for (int z = z0; z <= z1; z++)
+                for (int y = 18; y <= 32; y++) {
+                    BlockState s = world.getBlockState(at.set(x, y, z));
+                    if (s.getBlock() instanceof MachineBlock) found.computeIfAbsent(s.getBlock(), k -> new java.util.ArrayList<>()).add(at.toImmutable());
+                }
+        StringBuilder day = new StringBuilder(), night = new StringBuilder();
+        found.forEach((block, list) -> {
+            Kokuhaku.LOG.info("MACHINES {} x{}: first at {}", Registries.BLOCK.getId(block), list.size(), list.get(0));
+            int n = 1;
+            for (int i = 0; i < n; i++) {
+                BlockPos p = list.get(list.size() / 2);
+                Direction f = world.getBlockState(p).get(MachineBlock.FACING);
+                double cx = p.getX() + 0.5 + f.getOffsetX() * 4.5, cz = p.getZ() + 0.5 + f.getOffsetZ() * 4.5;
+                float yaw = f.getOpposite().asRotation();
+                String v = cx + "," + p.getY() + "," + cz + "," + yaw + ",8,";
+                day.append(v).append("6000;");
+                night.append(v).append("18000;");
+            }
+        });
+        return day.append(night).toString();
+    }
+
     /** The gachapon stand, with a second set of prizes. */
     public static final class Gachapon extends MachineBlock {
         public static final BooleanProperty ALT = BooleanProperty.of("alt");

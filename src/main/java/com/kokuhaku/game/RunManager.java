@@ -3697,9 +3697,12 @@ public final class RunManager {
         later(1, () -> devPregen(p, cx + 1, cz0));
     }
 
+    /** Developer testing only: views a stage has worked out for itself, in KOKUHAKU_VISTAS's form. */
+    private static String devVistas;
+
     private static void devVista(ServerPlayerEntity p, int n) {
         double[][] vistas = VISTAS;
-        String own = System.getenv("KOKUHAKU_VISTAS");
+        String own = devVistas != null ? devVistas : System.getenv("KOKUHAKU_VISTAS");
         if (own != null) vistas = java.util.Arrays.stream(own.split(";")).map(v -> java.util.Arrays.stream(v.split(",")).mapToDouble(Double::parseDouble).toArray()).toArray(double[][]::new);
         if (n >= vistas.length || p.isRemoved()) return;
         double[] v = vistas[n];
@@ -4692,7 +4695,12 @@ public final class RunManager {
                 loseGuess(p, s);
             });
             case "vista" -> later(60, () -> devVista(p, 0));
-            case "machines" -> later(60, () -> { com.kokuhaku.block.MachineBlocks.devShowroom(p.getServerWorld()); devVista(p, 0); });
+            case "machines" -> later(60, () -> {
+                com.kokuhaku.block.MachineBlocks.devShowroom(p.getServerWorld());
+                // KOKUHAKU_MACHINE_TOUR=1: round the machines in town instead, each by day and by night.
+                if (System.getenv("KOKUHAKU_MACHINE_TOUR") != null) devVistas = com.kokuhaku.block.MachineBlocks.devMachineViews(p.getServerWorld(), Town.MIN_X - 24, Town.MAX_X + 24, Town.MIN_Z - 24, Town.MAX_Z + 24);
+                devVista(p, 0);
+            });
             case "zones" -> later(60, () -> Zones.dev(p, s));
             case "pregen" -> later(60, () -> devPregen(p, -84, -44));
             case "anim" -> later(60, () -> {
