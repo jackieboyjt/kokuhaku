@@ -741,7 +741,7 @@ final class Keepsakes {
         BlockPos foyer = town.graph.pos(town.place("foyer"));
         for (BlockPos at : BlockPos.iterateOutwards(foyer, 40, 3, 40)) {
             Vec3d v = Vec3d.ofBottomCenter(at);
-            if (v.distanceTo(Vec3d.ofBottomCenter(foyer)) > from && p.getServerWorld().isAir(at) && RunManager.standable(p.getServerWorld(), at) && p.getServerWorld().isSkyVisible(at.up())) {
+            if (v.distanceTo(Vec3d.ofBottomCenter(foyer)) > from && p.getServerWorld().isAir(at) && p.getServerWorld().isAir(at.up()) && RunManager.standable(p.getServerWorld(), at) && p.getServerWorld().isSkyVisible(at.up())) {
                 p.teleport(p.getServerWorld(), v.x, v.y, v.z, 0f, 0f);
                 return;
             }
