@@ -43,8 +43,14 @@ public final class TownMask {
     private static final int[][] KEEP = {
             // The railway's loop, the stations, the hospital, the old slope and the hut, the field the festival's on.
             {-730, -262, -425, 150},
-            // Her room, its hall, and well round it.
-            {MenuRoom.CLEAR_WEST, MenuRoom.CLEAR_NORTH, MenuRoom.CLEAR_EAST, MenuRoom.CLEAR_SOUTH},
+    };
+    /**
+     * Ground that counts as the map's for the shape of the land, but is made afresh: under her room, which hangs high
+     * over it. The land round it stays low, the way it does round the town, so nothing ever comes up into the room,
+     * but it's country, not the bare square of the map's filler that used to be kept round it. In blocks, inclusive.
+     */
+    private static final int[][] ANCHORS = {
+            {MenuRoom.CLEAR_WEST + 48, MenuRoom.CLEAR_NORTH + 48, MenuRoom.CLEAR_EAST - 48, MenuRoom.CLEAR_SOUTH - 48},
     };
     /** Kept round anywhere people walk, in chunks. */
     private static final int ROUND_PATHS = 1;
@@ -109,6 +115,12 @@ public final class TownMask {
             if (z < -48) north = true;
         }
         if (chunks.isEmpty()) x0 = z0 = x1 = z1 = 0;
+        for (int[] r : ANCHORS) {
+            x0 = Math.min(x0, r[0] >> 4);
+            z0 = Math.min(z0, r[1] >> 4);
+            x1 = Math.max(x1, r[2] >> 4);
+            z1 = Math.max(z1, r[3] >> 4);
+        }
         mountains = north;
         minX = x0 - MARGIN;
         minZ = z0 - MARGIN;
@@ -123,6 +135,16 @@ public final class TownMask {
             kept[i] = true;
             nearest[i] = i;
             queue.add(i);
+        }
+        for (int[] r : ANCHORS) {
+            for (int cx = r[0] >> 4; cx <= r[2] >> 4; cx++) {
+                for (int cz = r[1] >> 4; cz <= r[3] >> 4; cz++) {
+                    int i = index(cx, cz);
+                    if (nearest[i] == i) continue;
+                    nearest[i] = i;
+                    queue.add(i);
+                }
+            }
         }
         // Out from the kept chunks a ring at a time, each cell taking whichever of its neighbours' nearest is nearest to it.
         while (!queue.isEmpty()) {
