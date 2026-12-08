@@ -53,7 +53,7 @@ The town's four paths out each lead somewhere now, and a few country paths join 
 | Yamamiya | the west end of Tanohara's lane | up the steps to the hill shrine |
 | East | the end of the path out of town | up the hill to Koun-ji's back gate |
 | East lane | the ski ground's lodge | down the east side of town, across the east path, to Hamaura |
-| Temple path | the east lane | across the paddies to the foot of Koun-ji's steps |
+| Temple path | the east lane | across the paddies and over the corner of the pond on a plank bridge, to the foot of Koun-ji's steps |
 | Shore path | Hamaura | west along the shore to where the south path out of town comes down to the sea |
 | Station | Hamaura | to the town's edge by the halt at the railway's south-east corner |
 | North (with the mountains) | the end of the north path out of town | round the foot of the mountains to the ski ground |
