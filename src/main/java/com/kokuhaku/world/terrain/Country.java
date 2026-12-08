@@ -6,6 +6,9 @@ import net.minecraft.block.StairsBlock;
 import net.minecraft.block.WallSignBlock;
 import net.minecraft.block.entity.SignBlockEntity;
 import net.minecraft.block.entity.SignText;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.text.Text;
 import net.minecraft.util.DyeColor;
 import net.minecraft.util.math.BlockPos;
@@ -345,7 +348,7 @@ public final class Country {
 
     /** The blocks, kept apart so the plan can be worked out without the game's blocks loaded. */
     private static final class B {
-        static final BlockState STEP = Blocks.STONE_BRICK_STAIRS.getDefaultState(), DECK = Blocks.DARK_OAK_PLANKS.getDefaultState(),
+        static final BlockState STEP = Blocks.COBBLED_DEEPSLATE_STAIRS.getDefaultState(), WORN = Blocks.POLISHED_DEEPSLATE_STAIRS.getDefaultState(), DECK = Blocks.DARK_OAK_PLANKS.getDefaultState(),
                 RAIL = Blocks.DARK_OAK_FENCE.getDefaultState(), PIER = Blocks.DARK_OAK_LOG.getDefaultState();
     }
 
@@ -384,8 +387,14 @@ public final class Country {
             if (world.getBlockEntity(at) instanceof SignBlockEntity sign) {
                 SignText text = new SignText().withColor(DyeColor.BLACK);
                 for (int i = 0; i < Math.min(4, lines.length); i++) text = text.withMessage(i, Text.literal(lines[i]));
-                sign.setText(text, true);
-                sign.setText(text, false);
+                // Through its saved form: setting the text directly tells the world, and there's no world yet.
+                NbtCompound nbt = new NbtCompound();
+                NbtElement saved = SignText.CODEC.encodeStart(NbtOps.INSTANCE, text).result().orElse(null);
+                if (saved == null) return;
+                nbt.put("front_text", saved);
+                nbt.put("back_text", saved.copy());
+                nbt.putBoolean("is_waxed", true);
+                sign.readNbt(nbt);
             }
         }
     }
@@ -435,7 +444,8 @@ public final class Country {
             int top = land.top(x, z), next = land.top(x + up.getOffsetX(), z + up.getOffsetZ());
             if (next != top + 1 || land.field(x, z) != null) continue;
             if (!plot.get(x, top + 1, z).isAir()) continue;
-            plot.set(x, top + 1, z, B.STEP.with(StairsBlock.FACING, up));
+            // Rough stone, and here and there a dressed step put in later.
+            plot.set(x, top + 1, z, ((x * 31 + z * 17) & 7) == 0 ? B.WORN.with(StairsBlock.FACING, up) : B.STEP.with(StairsBlock.FACING, up));
         }
     }
 

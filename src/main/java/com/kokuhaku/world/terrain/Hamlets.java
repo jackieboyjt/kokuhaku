@@ -182,6 +182,12 @@ final class Hamlets {
             crops(p, -980, 4, -973, 12, s, 7);
             crops(p, -958, 4, -953, 10, s, 11);
             tree(p, -976, s + 1, 15, Tree.CHERRY, 4);
+            crops(p, -971, 14, -953, 20, s, 23);
+            // A newer house at the far end, a little tin-roofed bungalow with its own plot and washing.
+            house(p, -938, 5, -931, 10, s, Direction.NORTH, Roof.RED_TIN, Wall.PLASTER, false, 6);
+            crops(p, -946, 4, -941, 12, s, 17);
+            laundry(p, -937, s + 1, 13, true, 4);
+            bikes(p, -930, s + 1, 12, Direction.SOUTH, 2);
             // Rice hung to dry along the edge of the fields.
             hazakake(p, -945, s, 16, -930, true);
             hazakake(p, -945, s, 19, -932, true);

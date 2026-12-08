@@ -3701,8 +3701,14 @@ public final class RunManager {
         p.getAbilities().flying = true;
         p.sendAbilitiesUpdate();
         p.teleport(p.getServerWorld(), v[0], v[1], v[2], (float) v[3], (float) v[4]);
-        // A sixth number is the time of day to see it at.
-        if (v.length > 5) p.getServerWorld().setTimeOfDay((long) v[5]);
+        // A sixth number is the time of day to see it at. The run's clock and its weather would carry on over it, so
+        // they're held for as long as the view is up, and it's always seen dry.
+        for (int t = 0; t < 500; t += 10) {
+            later(t, () -> {
+                if (v.length > 5) p.getServerWorld().setTimeOfDay((long) v[5]);
+                p.getServerWorld().setWeather(12000, 0, false, false);
+            });
+        }
         Kokuhaku.LOG.info("VISTA {} at {} {} {}", n, v[0], v[1], v[2]);
         later(500, () -> devVista(p, n + 1));
     }
