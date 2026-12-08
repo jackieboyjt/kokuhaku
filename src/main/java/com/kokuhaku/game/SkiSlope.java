@@ -223,7 +223,8 @@ final class SkiSlope {
         // Too near curfew: the hut's shutting, and you'd still be up there when it comes.
         if (s.minute + 30 >= RunManager.curfewOf(s)) return;
         for (ServerPlayerEntity p : living) {
-            if (RunManager.inScene(p) || p.getPos().squaredDistanceTo(HIRE) > HIRE_REACH * HIRE_REACH || !asked.add(p.getUuid())) continue;
+            // Something's been written on the window: that first, and the man in the booth after.
+            if (RunManager.inScene(p) || Talk.waiting(p) || SkiGrounds.frostWaiting(s) || p.getPos().squaredDistanceTo(HIRE) > HIRE_REACH * HIRE_REACH || !asked.add(p.getUuid())) continue;
             List<Talk.Option> options = new ArrayList<>(List.of(Talk.option("Go on then.", q -> run(q, s, town))));
             if (Story.runs() >= Story.BOOK_FROM) options.add(Talk.option("Can I see the visitors' book?", q -> {
                 if (!s.notes.contains(Story.book())) s.notes.add(Story.book());
@@ -288,6 +289,12 @@ final class SkiSlope {
             devRun(p, s, town);
         });
         for (int i = 1; i <= 24; i++) RunManager.later(end + 40 + i * 50, () -> DevViews.shot(p));
+    }
+
+    /** Developer testing only: not asked at the window today. */
+    static void devAsked(ServerPlayerEntity p, RunState s) {
+        askedOn = s.day;
+        asked.add(p.getUuid());
     }
 
     /** Developer testing only. */

@@ -47,7 +47,7 @@ final class SkiGrounds extends Zones.Zone {
     /** From how far off she can be made out at the top of the lift. */
     private static final double TOP_SEEN_FROM = 55;
     /** Where the bath is, and where she stands in it, at the far end in the steam. */
-    private static final Vec3d BATH = new Vec3d(-509.5, SkiResort.FLOOR, -320.5), IN_THE_BATH = new Vec3d(-514.5, SkiResort.GROUND - 0.55, -320.5);
+    private static final Vec3d BATH = new Vec3d(-509.5, SkiResort.FLOOR, -320.5), IN_THE_BATH = new Vec3d(-515.5, SkiResort.FLOOR - 0.4, -320.5), BY_THE_BATH = new Vec3d(-516.6, 0, -320.5);
 
     private record Mark(Entity e, int until) {
     }
@@ -209,8 +209,10 @@ final class SkiGrounds extends Zones.Zone {
         ServerPlayerEntity p = c.p();
         StudentEntity her = !seen || c.s().mystery().yanderes.isEmpty() ? null : Kokuhaku.STUDENT.create(world);
         if (her != null) {
-            float facing = (float) (Math.toDegrees(Math.atan2(p.getZ() - IN_THE_BATH.z, p.getX() - IN_THE_BATH.x)) - 90);
-            her.refreshPositionAndAngles(IN_THE_BATH.x, IN_THE_BATH.y, IN_THE_BATH.z, facing, 0f);
+            // Stood on the rocks at the far edge, in the steam, just out of the water.
+            float facing = (float) (Math.toDegrees(Math.atan2(p.getZ() - BY_THE_BATH.z, p.getX() - BY_THE_BATH.x)) - 90);
+            double y = SkiResort.onTheSnow(world, BY_THE_BATH.x, BY_THE_BATH.z).getY();
+            her.refreshPositionAndAngles(BY_THE_BATH.x, y, BY_THE_BATH.z, facing, 0f);
             her.setBodyYaw(facing);
             her.setHeadYaw(facing);
             her.setSkin(c.s().freeYandere());
@@ -220,7 +222,7 @@ final class SkiGrounds extends Zones.Zone {
             her.addCommandTag(TAG);
             world.spawnEntity(her);
             marks.add(new Mark(her, ticks + 60));
-            Shadow.saw(c.s(), "She stood in the ski ground's outdoor bath after dark, behind the screen, and watched you through it.");
+            Shadow.saw(c.s(), "She stood at the far side of the ski ground's outdoor bath after dark, in the steam, and watched you.");
         }
         int out = her != null ? 50 : 0;
         RunManager.later(out, () -> {
@@ -232,7 +234,7 @@ final class SkiGrounds extends Zones.Zone {
         RunManager.later(out + 16, () -> Zones.sound(world, IN_THE_BATH.add(2, 1, 1), SoundEvents.BLOCK_STONE_STEP, 0.5f, 0.9f));
         RunManager.later(out + 26, () -> Zones.sound(world, IN_THE_BATH.add(3, 1, 2), SoundEvents.BLOCK_STONE_STEP, 0.4f, 0.9f));
         RunManager.later(out + 30, () -> Zones.murmur(p, her != null
-                ? "Someone was standing in the bath, behind the screen. Now there's water slopping over the stones, a wet foot, and just the steam."
+                ? "Someone was standing at the far side of the bath, in the steam. Now there's water slopping over the stones, a wet foot, and just the steam."
                 : "Behind the screen, someone gets out of the bath: water running off, a wet foot on the stones. Then just the steam."));
     }
 
@@ -278,6 +280,11 @@ final class SkiGrounds extends Zones.Zone {
         e.addCommandTag(TAG);
         world.spawnEntity(e);
         return e;
+    }
+
+    /** Your name's on the window and you haven't been to look: the booth doesn't ask you anything till you have. */
+    static boolean frostWaiting(RunState s) {
+        return Zones.placed(FROST) && (s.zonesSeen & FROST) == 0;
     }
 
     // ------------------------------------------------------------------ on the lift
@@ -372,6 +379,7 @@ final class SkiGrounds extends Zones.Zone {
         world.setWeather(12000, 0, false, false);
         RunManager.sendState(p, s);
         if (Talk.waiting(p)) Talk.choose(p, 0);
+        SkiSlope.devAsked(p, s);
         Kokuhaku.LOG.info("SKI SCENES start");
         // Footprints: stood looking out over the car park with the trees at your back, then turned round to see them.
         int t = 40;
@@ -421,8 +429,22 @@ final class SkiGrounds extends Zones.Zone {
         RunManager.later(t + 10, () -> {
             Kokuhaku.LOG.info("SKI SCENE frost");
             frost(Zones.devCtx(p, s, "ski ground"));
+            // Which ways round a word on glass shows from outside, side by side to the west of the booth.
+            String[] tags = {"A", "B", "C", "D"};
+            float[][] ways = {{0f, -1f}, {180f, 1f}, {0f, 1f}, {180f, -1f}};
+            for (int k = 0; k < 4; k++) {
+                String json = Text.Serializer.toJson(Text.literal(tags[k] + " Kokuhaku")).replace("\\", "\\\\").replace("'", "\\'");
+                Entity e = display(world, EntityType.TEXT_DISPLAY, new Vec3d(-449.5 - k * 1.6, SkiResort.FLOOR + 1.5, -313.5), "{text:'" + json + "',see_through:0b,"
+                        + "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[" + (ways[k][1] * 0.5f) + "f,0.5f,0.5f]}}");
+                if (e != null) {
+                    e.setYaw(ways[k][0]);
+                    marks.add(new Mark(e, ticks + 2000));
+                }
+            }
         });
         RunManager.later(t + 40, () -> shot(p));
+        RunManager.later(t + 42, () -> stand(p, -449.5, -309.5, 160f, 8f));
+        RunManager.later(t + 48, () -> shot(p));
         RunManager.later(t + 50, () -> stand(p, -445.5, -313.3, 180f, 12f));
         RunManager.later(t + 70, () -> shot(p));
         RunManager.later(t + 80, () -> stand(p, -445.5, -314.4, 180f, 14f));

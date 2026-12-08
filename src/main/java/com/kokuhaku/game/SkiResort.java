@@ -919,7 +919,8 @@ final class SkiResort {
                 double depth = 0;
                 if (open) {
                     depth = 2 + lumps(cx, cz, 7, 3) * 1.6 + lumps(cx, cz, 3, 11) * 0.9;
-                    // Banked against whatever stands, deepest just past it on the side away from the wind off the mountain.
+                    // Banked against whatever stands, deepest just past it on the side away from the wind off the
+                    // mountain: up a wall, all along a fence, but no more than a little cone round a lone post.
                     double bank = 0;
                     for (int dx = -3; dx <= 3; dx++) {
                         for (int dz = -3; dz <= 3; dz++) {
@@ -927,12 +928,12 @@ final class SkiResort {
                             if (h == 0) continue;
                             double r = Math.hypot(dx, dz);
                             double lee = dx < 0 || dz < 0 ? 1.0 : 0.0;
-                            double reach = 2.2 + Math.min(h, 3) * 0.35 + lee;
+                            double reach = 2.4 + lee;
                             if (r >= reach) continue;
-                            bank = Math.max(bank, (reach - r) / reach * (2.5 + Math.min(h, 3) * 1.2 + lee * 1.5));
+                            bank += (reach - r) / reach * h * 0.55 * (1 + lee * 0.5);
                         }
                     }
-                    depth += bank;
+                    depth += Math.min(7, bank);
                     for (double[] heap : HEAPS) {
                         double u = (cx - heap[0]) / heap[2], v = (cz - heap[1]) / heap[3], r = u * u + v * v;
                         if (r < 1) depth = Math.max(depth, 2 + (heap[4] - 2) * Math.pow(1 - r, 0.6) + lumps(cx, cz, 2, 29) * 1.2);
