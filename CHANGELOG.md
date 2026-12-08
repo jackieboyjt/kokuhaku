@@ -21,10 +21,17 @@ Versions before 1.3.0 weren't tagged at the time; their entries were written up 
 - **Tsubakizaki Lighthouse.** A new coast path runs east from Hamaura, along the shore and up over the headlands, to a white lighthouse on the far point. After dark its light turns, sweeping out over the sea. The keeper's cottage stands empty on the grass behind it, there's a fence along the top of the cliff and a bench for looking at the sea, and down below the surf breaks white on the rocks. You can climb the ladder inside the tower up to the gallery.
 - **The Inari shrine.** Partway along the coast path, a big torii marks a path up the wooded hill. It climbs through the cedars under a tunnel of red torii, gate after gate, which splits into two tunnels side by side for a while. At the top is a small vermilion shrine in a mossy clearing, with stone foxes either side of the way and little torii left in piles. Nobody lights the lanterns any more. It's best not to go up at dusk.
 - **The old hospital.** South-west of Tanohara, where the fields give way to the woods, a path with no signpost leads to a hospital that closed years ago. Someone has pulled a gap in the fence. The car park has gone to grass. Inside there are three floors to explore: the lobby and reception, wards with rusted beds, the stairwell, paper everywhere, and a wheelchair left in a corridor. Most of the lights are dead, but not all of them. Mostly it's just empty. Sometimes it isn't.
+- **The ski ground's snow has a shape to it.** It isn't a flat white pad any more. Snow drifts up against the lodge, the booth, the fences and the lamp posts, deeper on the side the wind leaves alone, and lies a little uneven everywhere else. Trodden paths run between the lodge door, the ticket booth, the lift queue, the car park and the kamakura, worn down to packed snow and gravel in the middle. Ski tracks run in from the finish to the racks and the lift, and the snow cleared off the car park and the road is heaped up at the edges.
 
 ### Changed
+- **The shrine above Tanohara has room to breathe.** Yamamiya is set back in a clearing among the cedars now. A stone-paved approach runs up from a red torii between a pair of stone komainu and two pairs of stone lanterns, past a water basin for washing your hands, to a raised stone platform with the hall on it, an offering box and a bell at its front, and lanterns under the eaves. A little hokora stands to one side.
+- **The ski ground at night.** The footprints in the snow come after you a step at a time now, toward wherever you're standing, so you can hear them coming. Whatever's at the bath is standing at the far side in the steam, where you can see her, before the water. The writing on the ticket window is your name, in the frost, the wrong way round. And at the top of the lift she's there to be seen from the chair well before you arrive, and leaves her footprints where she stood.
 
 ### Fixed
+- Snow and lantern caps no longer float above the ski ground's lamp posts and stone lanterns, and the tips of the lodge's eaves sit down on the roof instead of hanging half a block over it.
+- The ski ground's ticket window no longer offers you a run at the same moment it has something else to show you.
+- The stone lanterns along the country paths, in the hamlets and up the temple steps hang under their caps instead of floating in them.
+- The low mud-brick ring round Tanohara's well joins up all the way round instead of standing as separate posts.
 
 ## 1.7.0 — 8 December 2026
 
