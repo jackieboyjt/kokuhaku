@@ -490,6 +490,16 @@ final class Keepsakes {
     }
 
     /** Whether there's a clear line from your eyes to there. Glass, of any kind, doesn't get in the way: you can see through a window. */
+    /** Glass, or anything like it: you can see through it, you can't walk through it. */
+    private static boolean seeThrough(ServerWorld world, BlockPos pos, BlockState state) {
+        net.minecraft.block.Block block = state.getBlock();
+        if (block instanceof net.minecraft.block.AbstractGlassBlock || block instanceof net.minecraft.block.PaneBlock) return true;
+        if (block instanceof net.minecraft.block.LeavesBlock) return false;
+        String id = net.minecraft.registry.Registries.BLOCK.getId(block).getPath();
+        if (id.contains("glass") || id.contains("window") || id.contains("pane")) return true;
+        return !state.isOpaque() && net.minecraft.block.Block.isShapeFullCube(state.getCollisionShape(world, pos));
+    }
+
     private static boolean sees(ServerPlayerEntity p, Vec3d at) {
         ServerWorld world = p.getServerWorld();
         Vec3d from = p.getEyePos();
@@ -501,7 +511,7 @@ final class Keepsakes {
             if (pos.equals(last)) continue;
             last = pos;
             BlockState state = world.getBlockState(pos);
-            if (state.isAir() || state.getBlock() instanceof net.minecraft.block.AbstractGlassBlock || state.getBlock() instanceof net.minecraft.block.PaneBlock) continue;
+            if (state.isAir() || seeThrough(world, pos, state)) continue;
             if (state.isOpaqueFullCube(world, pos)) return false;
             var shape = state.getCollisionShape(world, pos);
             for (var box : shape.getBoundingBoxes()) if (box.offset(pos).expand(0.05).contains(point)) return false;
@@ -553,14 +563,17 @@ final class Keepsakes {
     private static void window(ServerPlayerEntity p, RunState s) {
         ServerWorld world = p.getServerWorld();
         Town.Home room = Radio.homeOf(p);
-        Vec3d eye = p.getEyePos();
+        Vec3d eyes = p.getEyePos();
         // Sweep the view outwards; the first ray that goes through glass and finds a floor beyond it.
         Vec3d best = null;
         boolean bestInside = false;
         int rays = 0, glassy = 0;
-        int offset = RANDOM.nextInt(72);
-        for (int k = 0; k < 72; k++) {
+        java.util.Map<String, Integer> stoppedBy = new java.util.TreeMap<>();
+        int offset = RANDOM.nextInt(144);
+        for (int k = 0; k < 144; k++) {
+            // Round once at eye height and once lower, for windows set low in the wall.
             double yaw = Math.toRadians(((k + offset) % 72) * 5);
+            Vec3d eye = ((k + offset) % 144) < 72 ? eyes : eyes.add(0, -0.7, 0);
             Vec3d dir = new Vec3d(Math.cos(yaw), 0, Math.sin(yaw));
             rays++;
             boolean glass = false;
@@ -572,11 +585,14 @@ final class Keepsakes {
                 last = pos;
                 if (!world.isChunkLoaded(pos)) break;
                 BlockState state = world.getBlockState(pos);
-                if (state.getBlock() instanceof net.minecraft.block.AbstractGlassBlock || state.getBlock() instanceof net.minecraft.block.PaneBlock) { glass = true; continue; }
-                if (!state.isAir() && state.isOpaqueFullCube(world, pos)) break;
+                if (seeThrough(world, pos, state)) { glass = true; continue; }
+                if (!state.isAir() && state.isOpaqueFullCube(world, pos)) {
+                    if (!glass) stoppedBy.merge(net.minecraft.registry.Registries.BLOCK.getId(state.getBlock()).getPath(), 1, Integer::sum);
+                    break;
+                }
                 if (!glass || t < 8) continue;
                 Vec3d feet = null;
-                for (int down = 1; down <= 3 && feet == null; down++) {
+                for (int down = 1; down <= 7 && feet == null; down++) {
                     BlockPos at = pos.down(down);
                     if (RunManager.standable(world, at)) feet = Vec3d.ofBottomCenter(at);
                 }
@@ -591,7 +607,7 @@ final class Keepsakes {
             if (best != null && bestInside) break;
         }
         if (best == null) {
-            Kokuhaku.LOG.info("Keepsakes: no window for her ({} ways looked, {} through glass)", rays, glassy);
+            Kokuhaku.LOG.info("Keepsakes: no window for her ({} ways looked, {} through glass; stopped by {})", rays, glassy, stoppedBy);
             s.scenarios.remove(Keep.WINDOW.id());
             lastDay = 0;
             return;
