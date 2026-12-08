@@ -792,7 +792,19 @@ final class Keepsakes {
                 p.getServerWorld().setTimeOfDay(Schedule.worldTime(s.day, s.minute));
                 RunManager.devGoHome(p, s);
                 if (k == Keep.WINDOW) RunManager.later(40, () -> {
+                    // Round the house until there's a window she can be seen through.
+                    Town.Home home = Radio.homeOf(p);
+                    BlockPos start = p.getBlockPos();
                     window(p, s);
+                    int tries = 0;
+                    for (BlockPos at : BlockPos.iterateOutwards(start, 12, 6, 12)) {
+                        if (figure != null || home == null || tries >= 40) break;
+                        Vec3d v = Vec3d.ofBottomCenter(at);
+                        if (!RunManager.standable(p.getServerWorld(), at) || !Interior.contains(home, v) || RANDOM.nextInt(6) != 0) continue;
+                        tries++;
+                        p.teleport(p.getServerWorld(), v.x, v.y, v.z, p.getYaw(), 0f);
+                        window(p, s);
+                    }
                     if (figure != null) {
                         Vec3d f = figure.getPos();
                         float yaw = (float) (Math.toDegrees(Math.atan2(f.z - p.getZ(), f.x - p.getX())) - 90);
