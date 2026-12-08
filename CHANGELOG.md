@@ -18,6 +18,7 @@ Versions before 1.3.0 weren't tagged at the time; their entries were written up 
 
 ### Fixed
 - In a party, coming out of your door to whoever had called for you could run the clock on twice over, once for each of you walking in, so you got to school late. The time now comes right once for everyone.
+- If there was no way to school from your front door, whoever had come to call for you was left where they stood, floating and able to walk through walls. They carry on with their day properly now.
 
 ## 1.6.1 — 7 December 2026
 

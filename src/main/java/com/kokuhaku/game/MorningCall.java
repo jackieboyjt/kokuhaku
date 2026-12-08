@@ -248,7 +248,8 @@ final class MorningCall {
         String hello = c.guest ? guestHello(who) : c.round == 0 && c.beat <= FIRST.length + 1 ? quickHello(who) : hello(who);
         Kokuhaku.LOG.info("Morning call: setting off with {} after {} rounds", who.firstName(), c.round);
         if (!WalkScene.fromDoor(c.player, s, RunManager.town(), people, hello)) {
-            for (StudentEntity e : people) e.setAiDisabled(false);
+            // Back on their feet and under their own steam: not left floating through walls where they stood.
+            for (StudentEntity e : people) Visitors.release(e);
             Kokuhaku.LOG.info("Morning call: no way to school from the door");
         }
     }
