@@ -1,0 +1,16 @@
+{
+ "variants": {
+  "failing=true,lit=true": {
+   "model": "kokuhaku:block/strip_light_on"
+  },
+  "failing=false,lit=true": {
+   "model": "kokuhaku:block/strip_light_on"
+  },
+  "failing=true,lit=false": {
+   "model": "kokuhaku:block/strip_light_off"
+  },
+  "failing=false,lit=false": {
+   "model": "kokuhaku:block/strip_light_off"
+  }
+ }
+}

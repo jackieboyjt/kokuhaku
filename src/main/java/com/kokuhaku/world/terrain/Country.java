@@ -94,6 +94,7 @@ public final class Country {
         // Nothing to join up without the map's paths out, as in a world made some other way.
         if (!mask.trails().isEmpty()) {
             Hamlets.plan(this);
+            Places.plan(this);
             for (Pad p : pads) index(padIndex, p.x0() - p.skirt() - 2, p.z0() - p.skirt() - 2, p.x1() + p.skirt() + 2, p.z1() + p.skirt() + 2, pads.indexOf(p));
             layWays();
         }
@@ -342,6 +343,7 @@ public final class Country {
 
     private void layWays() {
         Hamlets.ways(this);
+        Places.ways(this);
     }
 
     // ------------------------------------------------------------------ what's built on the land
