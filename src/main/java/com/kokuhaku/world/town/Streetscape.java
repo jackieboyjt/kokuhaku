@@ -459,7 +459,7 @@ final class Streetscape {
     // ---------------------------------------------------------------- road furniture
 
     /** The main road's two kerbs run along z between these x, and the bus waits in its lane about here. */
-    private static final int MAIN_ROAD_WEST = -656, MAIN_ROAD_EAST = -639, BUS_X = -652, BUS_Z = -113;
+    private static final int MAIN_ROAD_WEST = -656, MAIN_ROAD_EAST = -639, BUS_X = -653, BUS_Z = -128;
 
     /**
      * Curve mirrors and 止まれ signs on the corners where streets meet, a speed limit here and there along the kerbs,
@@ -493,6 +493,41 @@ final class Streetscape {
                 }
             }
         }
+        // Where the cars turn is a junction: the nearest free bit of pavement by the kerb looks across it.
+        for (double[][] lane : com.kokuhaku.game.Traffic.lanes()) {
+            for (int i = 1; i + 1 < lane.length; i++) {
+                double cx = lane[i][0], cz = lane[i][1];
+                BlockPos best = null;
+                double bestDistance = Double.MAX_VALUE;
+                for (int x = (int) Math.floor(cx) - 8; x <= cx + 8; x++) {
+                    for (int z = (int) Math.floor(cz) - 8; z <= cz + 8; z++) {
+                        if (!inside(x, z) || !free(x, z, BESIDE_THE_WAY) || !air(x, STREET + 2, z) || !air(x, STREET + 3, z)) continue;
+                        boolean byKerb = false;
+                        for (Direction d : Direction.Type.HORIZONTAL) byKerb |= kindAt(x + d.getOffsetX(), z + d.getOffsetZ()) == KERB;
+                        double distance = (x + 0.5 - cx) * (x + 0.5 - cx) + (z + 0.5 - cz) * (z + 0.5 - cz);
+                        if (byKerb && distance >= 9 && distance < bestDistance) {
+                            best = new BlockPos(x, STREET, z);
+                            bestDistance = distance;
+                        }
+                    }
+                }
+                if (best == null || crowded(placed, best.getX(), best.getZ(), 10)) continue;
+                // Which of the eight ways points at the corner: one of the four, or between one and the next anticlockwise.
+                double angle = Math.toDegrees(Math.atan2(cz - best.getZ() - 0.5, cx - best.getX() - 0.5));
+                int octant = Math.floorMod((int) Math.round(angle / 45), 8);
+                Direction facing = switch (octant) {
+                    case 0, 7 -> Direction.EAST;
+                    case 1, 2 -> Direction.SOUTH;
+                    case 3, 4 -> Direction.WEST;
+                    default -> Direction.NORTH;
+                };
+                // The odd ones are diagonals: an angled mirror looks between its facing and the next way anticlockwise,
+                // so south-east is south angled, and so on round.
+                StreetBlocks.placeCurveMirror(set, best, facing, octant % 2 == 1);
+                placed.add(best);
+                corners++;
+            }
+        }
         // Speed limits: on the pavement at the kerb, facing along the street, one to a stretch of town.
         java.util.Set<Long> stretches = new java.util.HashSet<>();
         for (int x = X0 + 1; x < X1 - 1; x++) {
@@ -515,7 +550,7 @@ final class Streetscape {
         // The bus stop: the nearest free bit of pavement at the kerb by where the bus waits.
         BlockPos stop = null;
         Direction stopFacing = null;
-        for (int r = 0; r <= 6 && stop == null; r++) {
+        for (int r = 0; r <= 12 && stop == null; r++) {
             for (int x = BUS_X - r; x <= BUS_X + r && stop == null; x++) {
                 for (int z = BUS_Z - r; z <= BUS_Z + r && stop == null; z++) {
                     if (!inside(x, z) || !free(x, z, BESIDE_THE_WAY) || !air(x, STREET + 2, z)) continue;
