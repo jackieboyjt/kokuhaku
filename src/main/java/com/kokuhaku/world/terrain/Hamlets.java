@@ -94,6 +94,9 @@ final class Hamlets {
         c.hamlets.add(new Hamaura(c));
         c.hamlets.add(new Kounji(c));
         c.hamlets.add(new Yamamiya(c));
+        Tanohara t = (Tanohara) c.hamlets.get(0);
+        org.slf4j.LoggerFactory.getLogger("Kokuhaku").info("Hamlets: Tanohara yards at {} {} {}, Hamaura at {}, Koun-ji at {} (graves {}), Yamamiya at {}",
+                t.north1, t.north2, t.south, ((Hamaura) c.hamlets.get(1)).ground, ((Kounji) c.hamlets.get(2)).precinct, ((Kounji) c.hamlets.get(2)).graves, ((Yamamiya) c.hamlets.get(3)).g);
     }
 
     /** The names on the signposts: kana, then how it reads. */
@@ -300,33 +303,79 @@ final class Hamlets {
     // ================================================================== Koun-ji
 
     /**
-     * The village's own shrine, up on the shoulder of the hill behind Tanohara: a red torii at the top of the steps, a
-     * little hall under a tiled roof, two stone lanterns, and old cedars round the clearing.
+     * The village's own shrine, up on the shoulder of the hill behind Tanohara, laid out the way a shrine is: the red
+     * torii where the steps come up, then a stone-paved approach across the gravel between a pair of komainu and two
+     * pairs of stone lanterns, the water basin to wash at on the right, and at the far end the hall, set back on its
+     * own stone platform with steps up to it, an offering box and a bell under the eaves, with old cedars all round.
      */
     static final class Yamamiya extends Hamlet {
         final int g;
+        /** The middle of the approach, where it comes in, and the front of the hall's platform. */
+        static final int MID = -1004, GATE_Z = -39, STEPS_Z = -60;
 
         Yamamiya(Country c) {
-            super("Yamamiya", c, -1010, -52, -997, -38);
-            g = yard(-1009, -51, -998, -39, 0, 3);
+            super("Yamamiya", c, -1017, -73, -991, -36);
+            g = yard(-1015, -71, -993, -37, 0, 5);
         }
 
         @Override
         void build(Country.Plot p) {
-            for (int x = -1009; x <= -998; x++) {
-                for (int z = -51; z <= -39; z++) {
-                    boolean walk = Math.abs(x + 1004) <= 1 && z >= -46;
-                    p.set(x, g, z, walk ? Blocks.POLISHED_DEEPSLATE.getDefaultState() : Blocks.GRAVEL.getDefaultState());
-                    for (int y = g + 1; y <= g + 8; y++) p.set(x, y, z, B.AIR);
+            // Raked gravel over the clearing, moss where the cedars keep it damp at the edges.
+            for (int x = -1015; x <= -993; x++) {
+                for (int z = -71; z <= -37; z++) {
+                    boolean edge = x <= -1013 || x >= -995 || z <= -69;
+                    p.set(x, g, z, edge && mix(x, z, 51) % 3 != 0 ? Blocks.MOSS_BLOCK.getDefaultState() : Blocks.GRAVEL.getDefaultState());
+                    for (int y = g + 1; y <= g + 14; y++) p.set(x, y, z, B.AIR);
                 }
             }
-            torii(p, -1004, g + 1, -40, false, 1);
-            house(p, -1006, -50, -1002, -47, g, Direction.SOUTH, Roof.TILE, Wall.TEMPLE, false, 41);
-            toro(p, -1007, g + 1, -43);
-            toro(p, -1001, g + 1, -43);
-            tree(p, -998, g + 1, -51, Tree.CEDAR, 42);
-            tree(p, -998, g + 1, -41, Tree.CEDAR, 43);
-            tree(p, -1009, g + 1, -40, Tree.MAPLE, 44);
+            // The approach: three wide, dressed stone up the middle, a kerb of tuff either side, from the torii to the steps.
+            for (int z = -37; z > STEPS_Z; z--) {
+                for (int x = MID - 2; x <= MID + 2; x++) {
+                    int side = Math.abs(x - MID);
+                    BlockState s = side == 2 ? Blocks.TUFF.getDefaultState()
+                            : mix(x, z, 52) % 6 == 0 ? Blocks.CRACKED_STONE_BRICKS.getDefaultState() : Blocks.STONE_BRICKS.getDefaultState();
+                    p.set(x, g, z, s);
+                }
+            }
+            torii(p, MID, g + 1, GATE_Z, false, 1);
+            // The shrine's name on a board under the torii's beam, read coming up the steps.
+            p.sign(MID, g + 4, GATE_Z + 1, Direction.SOUTH, Blocks.DARK_OAK_WALL_SIGN.getDefaultState(), "山宮", "やまのみや", "Yamamiya");
+            // The komainu, either side of the way, facing whoever comes in: one mouth open, one shut.
+            for (int x : new int[]{MID - 3, MID + 3}) {
+                p.set(x, g + 1, -45, Blocks.CHISELED_STONE_BRICKS.getDefaultState());
+                p.set(x, g + 2, -45, Blocks.STONE_BRICK_STAIRS.getDefaultState().with(StairsBlock.FACING, Direction.SOUTH));
+                p.set(x, g + 1, -44, Blocks.STONE_BRICK_SLAB.getDefaultState());
+                p.set(x, g + 1, -46, Blocks.STONE_BRICK_SLAB.getDefaultState());
+            }
+            // Two pairs of stone lanterns along the approach, and the water basin on the right to wash your hands at.
+            for (int z : new int[]{-41, -51}) {
+                toro(p, MID - 3, g + 1, z);
+                toro(p, MID + 3, g + 1, z);
+            }
+            basin(p, MID + 6, g, -48);
+            p.set(MID + 4, g + 1, -48, Blocks.STONE_BRICK_SLAB.getDefaultState());
+            // The hall's platform, a step up all round, with steps up the front to the approach.
+            for (int x = MID - 6; x <= MID + 6; x++) {
+                for (int z = -70; z <= STEPS_Z; z++) {
+                    p.set(x, g, z, Blocks.STONE_BRICKS.getDefaultState());
+                    boolean rim = x == MID - 6 || x == MID + 6 || z == -70 || z == STEPS_Z;
+                    p.set(x, g + 1, z, rim ? Blocks.STONE_BRICK_SLAB.getDefaultState().with(SlabBlock.TYPE, SlabType.TOP) : Blocks.STONE_BRICKS.getDefaultState());
+                }
+            }
+            for (int x = MID - 1; x <= MID + 1; x++) p.set(x, g + 1, STEPS_Z, Blocks.STONE_BRICK_STAIRS.getDefaultState().with(StairsBlock.FACING, Direction.NORTH));
+            house(p, MID - 3, -68, MID + 3, -63, g + 1, Direction.SOUTH, Roof.TILE, Wall.TEMPLE, true, 41);
+            // Before the door, the offering box, and the bell on its rope under the eaves.
+            p.set(MID, g + 2, -61, Blocks.COMPOSTER.getDefaultState());
+            p.set(MID, g + 6, -61, Blocks.BELL.getDefaultState().with(net.minecraft.block.BellBlock.ATTACHMENT, net.minecraft.block.enums.Attachment.CEILING));
+            p.set(MID, g + 7, -61, Blocks.DARK_OAK_PLANKS.getDefaultState());
+            chochin(p, MID - 2, g + 6, -62, false);
+            chochin(p, MID + 2, g + 6, -62, false);
+            // A little hokora off to the left among the trees, for the hill's own god.
+            hokora(p, -1012, g + 1, -56, Direction.EAST);
+            // Old cedars round the clearing, closest round the hall, and a maple by the torii.
+            int[][] cedars = {{-1013, -70}, {-1011, -66}, {-995, -70}, {-997, -65}, {-1004, -72}, {-1014, -61}, {-994, -60}, {-1014, -50}, {-994, -53}, {-1012, -40}};
+            for (int i = 0; i < cedars.length; i++) tree(p, cedars[i][0], g + 1, cedars[i][1], Tree.CEDAR, 42 + i);
+            tree(p, -996, g + 1, -39, Tree.MAPLE, 44);
         }
     }
 
@@ -412,7 +461,7 @@ final class Hamlets {
                         for (int yy = high + 2; yy <= high + 4; yy++) p.set(x, yy, z, B.AIR);
                         if (i % 5 == 3) {
                             p.set(x, high + 2, z, Blocks.STONE_BRICK_WALL.getDefaultState());
-                            p.set(x, high + 3, z, Blocks.LANTERN.getDefaultState());
+                            p.set(x, high + 3, z, Blocks.LANTERN.getDefaultState().with(LanternBlock.HANGING, true));
                             p.set(x, high + 4, z, Blocks.DEEPSLATE_TILE_SLAB.getDefaultState());
                         }
                         continue;
@@ -1015,7 +1064,11 @@ final class Hamlets {
                     continue;
                 }
                 for (int y = g - 4; y <= g; y++) p.set(x + dx, y, z + dz, Blocks.MUD_BRICKS.getDefaultState());
-                p.set(x + dx, g + 1, z + dz, Blocks.MUD_BRICK_WALL.getDefaultState());
+                // The ring's walls joined up all the way round, as they'd join if they'd been built by hand.
+                BlockState ring = Blocks.MUD_BRICK_WALL.getDefaultState().with(WallBlock.UP, dx != 0 && dz != 0);
+                if (dx != 0) ring = ring.with(WallBlock.NORTH_SHAPE, dz >= 0 ? WallShape.LOW : WallShape.NONE).with(WallBlock.SOUTH_SHAPE, dz <= 0 ? WallShape.LOW : WallShape.NONE);
+                if (dz != 0) ring = ring.with(WallBlock.WEST_SHAPE, dx >= 0 ? WallShape.LOW : WallShape.NONE).with(WallBlock.EAST_SHAPE, dx <= 0 ? WallShape.LOW : WallShape.NONE);
+                p.set(x + dx, g + 1, z + dz, ring);
             }
         }
         for (int dx : new int[]{-1, 1}) {
@@ -1068,7 +1121,8 @@ final class Hamlets {
     static void toro(Country.Plot p, int x, int y, int z) {
         p.set(x, y, z, Blocks.POLISHED_DEEPSLATE.getDefaultState());
         p.set(x, y + 1, z, Blocks.POLISHED_DEEPSLATE_WALL.getDefaultState());
-        p.set(x, y + 2, z, Blocks.LANTERN.getDefaultState());
+        // Hung from the cap, so the light sits on the shaft and the cap on the light with no gap.
+        p.set(x, y + 2, z, Blocks.LANTERN.getDefaultState().with(LanternBlock.HANGING, true));
         p.set(x, y + 3, z, Blocks.DEEPSLATE_TILE_SLAB.getDefaultState());
     }
 

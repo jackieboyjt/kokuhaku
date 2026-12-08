@@ -647,6 +647,18 @@ final class Zones {
 
     // ------------------------------------------------------------------ developer testing
 
+    /**
+     * Developer testing only: what an event in the named place needs, for this player, there now, with nothing else
+     * coming along on its own for a good while.
+     */
+    static Ctx devCtx(ServerPlayerEntity p, RunState s, String zone) {
+        Visit v = visits.computeIfAbsent(p.getUuid(), k -> new Visit());
+        v.zone = ZONES.stream().filter(z -> z.name.equals(zone)).findFirst().orElse(null);
+        v.next = ticks + 20 * 60 * 30;
+        v.forced.clear();
+        return new Ctx(p, s, v);
+    }
+
     /** Developer testing only: round every place in turn, with everything there happening, a few seconds apart. */
     static void dev(ServerPlayerEntity p, RunState s) {
         String only = System.getenv("KOKUHAKU_ZONE");

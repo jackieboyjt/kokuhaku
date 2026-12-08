@@ -3722,6 +3722,9 @@ public final class RunManager {
             });
         }
         Kokuhaku.LOG.info("VISTA {} at {} {} {}", n, v[0], v[1], v[2]);
+        // KOKUHAKU_VISTA_SHOTS=1: the game photographs each view itself, just before moving on.
+        if (System.getenv("KOKUHAKU_VISTA_SHOTS") != null) later(480, () -> ServerPlayNetworking.send(p, Net.SHOT, PacketByteBufs.empty()));
+        if (n + 1 >= (own != null ? vistas.length : VISTAS.length)) later(500, () -> Kokuhaku.LOG.info("VISTAS done"));
         later(500, () -> devVista(p, n + 1));
     }
 
@@ -4625,6 +4628,7 @@ public final class RunManager {
             });
             case "matsuri" -> later(60, () -> Festival.devTour(p, s, town));
             case "slopes" -> later(60, () -> SkiSlope.devTour(p, s, town));
+            case "skinight" -> later(60, () -> SkiGrounds.dev(p, s, town));
             case "festride" -> later(60, () -> {
                 s.day = Festival.DAY;
                 s.minute = 9 * 60;

@@ -518,6 +518,7 @@ public final class Country {
         plot.sign(x + face.getOffsetX(), y + 2, z + face.getOffsetZ(), face, board, arrow(face, toward) + " " + ahead[0], ahead.length > 1 ? ahead[1] : "");
         plot.sign(x + toward.getOffsetX(), y + 2, z + toward.getOffsetZ(), toward, board, arrow(toward, face) + " " + behind[0], behind.length > 1 ? behind[1] : "");
         plot.set(x, y + 3, z, Blocks.DARK_OAK_SLAB.getDefaultState());
+        LOG.info("Country: signpost for {} at {} {} {}", w.name, x, y, z);
     }
 
     /** The arrow on a board read from the side it faces, for a way that goes off in the given direction. */
