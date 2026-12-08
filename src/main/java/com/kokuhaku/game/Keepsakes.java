@@ -553,31 +553,60 @@ final class Keepsakes {
     private static void window(ServerPlayerEntity p, RunState s) {
         ServerWorld world = p.getServerWorld();
         Town.Home room = Radio.homeOf(p);
-        int indoors = 0, inSight = 0;
-        for (int i = 0; i < 600; i++) {
-            double angle = RANDOM.nextDouble() * Math.PI * 2, dist = 8 + RANDOM.nextDouble() * 32;
-            BlockPos at = BlockPos.ofFloored(p.getX() + Math.cos(angle) * dist, p.getY() - 2 + RANDOM.nextInt(8), p.getZ() + Math.sin(angle) * dist);
-            if (!world.isChunkLoaded(at) || !RunManager.standable(world, at) || world.isSkyVisible(at.up(2))) continue;
-            Vec3d feet = Vec3d.ofBottomCenter(at);
-            if (room != null && (room.contains(feet) || Interior.contains(room, feet))) continue;
-            indoors++;
-            if (!sees(p, feet.add(0, 1.5, 0))) continue;
-            inSight++;
-            // Somewhere to light her from behind.
-            Vec3d away = feet.subtract(p.getPos()).normalize();
-            BlockPos behind = BlockPos.ofFloored(feet.add(away.multiply(1.2)).add(0, 1.2, 0));
-            if (appear(p, s, feet, Keep.WINDOW, 20 * 40) == null) return;
-            if (world.isAir(behind)) {
-                world.setBlockState(behind, Blocks.LIGHT.getDefaultState().with(LightBlock.LEVEL_15, 11));
-                figureLight = behind.toImmutable();
+        Vec3d eye = p.getEyePos();
+        // Sweep the view outwards; the first ray that goes through glass and finds a floor beyond it.
+        Vec3d best = null;
+        boolean bestInside = false;
+        int rays = 0, glassy = 0;
+        int offset = RANDOM.nextInt(72);
+        for (int k = 0; k < 72; k++) {
+            double yaw = Math.toRadians(((k + offset) % 72) * 5);
+            Vec3d dir = new Vec3d(Math.cos(yaw), 0, Math.sin(yaw));
+            rays++;
+            boolean glass = false;
+            BlockPos last = null;
+            for (double t = 1; t < 44; t += 0.25) {
+                Vec3d point = eye.add(dir.multiply(t));
+                BlockPos pos = BlockPos.ofFloored(point);
+                if (pos.equals(last)) continue;
+                last = pos;
+                if (!world.isChunkLoaded(pos)) break;
+                BlockState state = world.getBlockState(pos);
+                if (state.getBlock() instanceof net.minecraft.block.AbstractGlassBlock || state.getBlock() instanceof net.minecraft.block.PaneBlock) { glass = true; continue; }
+                if (!state.isAir() && state.isOpaqueFullCube(world, pos)) break;
+                if (!glass || t < 8) continue;
+                Vec3d feet = null;
+                for (int down = 1; down <= 3 && feet == null; down++) {
+                    BlockPos at = pos.down(down);
+                    if (RunManager.standable(world, at)) feet = Vec3d.ofBottomCenter(at);
+                }
+                if (feet == null) continue;
+                if (room != null && (room.contains(feet) || Interior.contains(room, feet))) continue;
+                if (!sees(p, feet.add(0, 1.5, 0))) continue;
+                boolean inside = !world.isSkyVisible(BlockPos.ofFloored(feet).up(2));
+                if (best == null || (inside && !bestInside)) { best = feet; bestInside = inside; }
+                glassy++;
+                break;
             }
-            Shadow.saw(s, "She stood in the dark house over the road with a lamp on behind her, so you'd see her in the window.");
-            Kokuhaku.LOG.info("Keepsakes: someone in a window {} blocks away", (int) feet.distanceTo(p.getPos()));
+            if (best != null && bestInside) break;
+        }
+        if (best == null) {
+            Kokuhaku.LOG.info("Keepsakes: no window for her ({} ways looked, {} through glass)", rays, glassy);
+            s.scenarios.remove(Keep.WINDOW.id());
+            lastDay = 0;
             return;
         }
-        Kokuhaku.LOG.info("Keepsakes: no window for her ({} rooms looked at, {} in sight)", indoors, inSight);
-        s.scenarios.remove(Keep.WINDOW.id());
-        lastDay = 0;
+        Vec3d away = best.subtract(p.getPos()).multiply(1, 0, 1).normalize();
+        BlockPos behind = BlockPos.ofFloored(best.add(away.multiply(1.2)).add(0, 1.2, 0));
+        if (appear(p, s, best, Keep.WINDOW, 20 * 40) == null) return;
+        if (world.isAir(behind)) {
+            world.setBlockState(behind, Blocks.LIGHT.getDefaultState().with(LightBlock.LEVEL_15, 11));
+            figureLight = behind.toImmutable();
+        }
+        Shadow.saw(s, bestInside
+                ? "She stood in the dark house over the road with a lamp on behind her, so you'd see her in the window."
+                : "She stood across the road in the dark, looking up at your window, until you looked back.");
+        Kokuhaku.LOG.info("Keepsakes: someone {} {} blocks away", bestInside ? "in a window" : "across the road", (int) best.distanceTo(p.getPos()));
     }
 
     /** A long way behind you in the rain, under a black umbrella. She keeps the same distance. */
@@ -637,7 +666,7 @@ final class Keepsakes {
         if (lookedFor == 6 && !seen) {
             seen = true;
             RunManager.tell(p, "", switch (figureKind) {
-                case WINDOW -> "There's someone in the window across the street. Looking at yours.";
+                case WINDOW -> "There's someone across the street. Looking at your window.";
                 case UMBRELLA -> "A black umbrella, a long way back. It's been there since you came out.";
                 default -> "Someone's standing at the school gate. The school's been shut for hours.";
             });
