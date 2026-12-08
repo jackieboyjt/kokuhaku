@@ -454,6 +454,8 @@ public final class Country {
         Direction along = heading(w, i), side = along.rotateYClockwise();
         int deck = (int) Math.floor(w.level[i]);
         int cx = (int) Math.floor(w.xs[i]), cz = (int) Math.floor(w.zs[i]);
+        // Only over the water itself: where the land's been made up to the path, it's just the path.
+        if (land.top(cx, cz) >= deck - 1) return;
         for (int s = -2; s <= 2; s++) {
             int x = cx + side.getOffsetX() * s, z = cz + side.getOffsetZ() * s;
             if (!plot.in(x, z) || hamlet(x, z) != null) continue;

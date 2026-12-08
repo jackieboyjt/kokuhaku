@@ -116,10 +116,10 @@ final class Hamlets {
         // path out of town, down to Hamaura.
         c.way("east-lane-north", SKI, TOWN, true, true, p(-418, -208), p(-412, -196), p(-408, -176), p(-404, -150), p(-400, -126), c.trailPoint(1, 0, 22));
         c.way("east-lane-south", TOWN, HAMAURA, true, false, c.trailPoint(1, 0, 22), p(-398, -80), p(-401, -40), p(-397, 0), p(-399, 50), p(-397, 100), p(-397, 118), p(-397, 125));
-        // From the lane across the paddies to the foot of the temple's steps.
-        c.way("kounji-front", TOWN, KOUNJI, true, false, p(-406, -172), p(-380, -174), p(-350, -172), p(-322, -170), p(-300, -169), p(-286, -168), p(-281, -166));
+        // From the lane across the paddies, over the corner of the pond on a plank bridge, to the foot of the temple's steps.
+        c.way("kounji-front", TOWN, KOUNJI, true, false, p(-406, -172), p(-380, -174), p(-350, -172), p(-335, -166), p(-324, -161), p(-314, -163), p(-305, -167), p(-292, -168), p(-281, -166));
         // Hamaura round the shore west to where the path from town comes down to the sea, and to the railway's corner.
-        c.way("shore-path", HAMAURA, SEA_SIGN, false, true, p(-415, 168), p(-440, 172), p(-470, 175), p(-505, 176), p(-540, 176), p(-565, 175), c.trailPoint(0, 1, 18));
+        c.way("shore-path", HAMAURA, SEA_SIGN, false, true, p(-415, 168), p(-440, 169), p(-470, 168), p(-505, 168), p(-540, 168), p(-565, 170), c.trailPoint(0, 1, 18));
         c.way("hamaura-station", HAMAURA, STATION, false, true, p(-413, 140), p(-418, 140), p(-423, 141));
         // Where the mountains came in with the map: the path north out of town goes on round to the foot of the ski run.
         if (c.mask.mountains) {
@@ -386,31 +386,45 @@ final class Hamlets {
         }
 
         /** The long flight of stone steps from the paddies up to the gate, lanterns up its sides. */
+        /** Where the steps come down to the paddies, and the path from the lane comes in. */
+        static final int FOOT_Z = -166;
+
+        /**
+         * The flight of steps from the gate down to the paddies: one even slope from the precinct to the path at the foot,
+         * a step wherever it drops a block and a paved landing where it doesn't, cut into the hill or built up on stone
+         * where the hill falls away, with a low wall each side and a lantern every few steps.
+         */
         private void stairs(Country.Plot p, int g) {
-            for (int i = 1; i <= 30; i++) {
-                int z = -145 - i, y = g - i + 1;
-                int ground = Math.max(top(stairX, z), Math.max(top(stairX - 1, z), top(stairX + 1, z)));
-                if (y <= top(stairX, z) && i > 1) {
-                    // Down to the land: a few blocks of paving out from the foot.
-                    for (int x = stairX - 1; x <= stairX + 1; x++) p.set(x, top(x, z), z, Blocks.POLISHED_DEEPSLATE.getDefaultState());
-                    break;
-                }
+            int rows = -146 - FOOT_Z, foot = top(stairX, FOOT_Z), rise = Math.max(0, g - foot);
+            if (rise > rows) rise = rows;
+            for (int i = 0; i < rows; i++) {
+                int z = -146 - i;
+                int y = g - (int) Math.round(i * (double) rise / rows), below = g - (int) Math.round((i + 1) * (double) rise / rows);
                 for (int x = stairX - 2; x <= stairX + 2; x++) {
+                    int ground = top(x, z);
                     boolean side = Math.abs(x - stairX) == 2;
-                    for (int yy = Math.min(y - 1, top(x, z)); yy < y; yy++) p.set(x, yy, z, Blocks.STONE_BRICKS.getDefaultState());
-                    p.set(x, y, z, side ? Blocks.STONE_BRICKS.getDefaultState() : Blocks.STONE_BRICK_STAIRS.getDefaultState().with(StairsBlock.FACING, Direction.SOUTH));
-                    for (int yy = y + 1; yy <= y + 4; yy++) {
-                        if (yy > top(x, z)) p.set(x, yy, z, Blocks.AIR.getDefaultState());
-                        else p.set(x, yy, z, Blocks.AIR.getDefaultState());
+                    for (int yy = Math.min(y - 1, ground); yy < y; yy++) p.set(x, yy, z, Blocks.STONE_BRICKS.getDefaultState());
+                    if (side) {
+                        // The wall each side: a retaining wall where the steps are cut in, a low parapet where they stand out.
+                        int high = Math.max(y, ground);
+                        for (int yy = y; yy <= high; yy++) p.set(x, yy, z, Blocks.STONE_BRICKS.getDefaultState());
+                        p.set(x, high + 1, z, Blocks.STONE_BRICK_WALL.getDefaultState());
+                        for (int yy = high + 2; yy <= high + 4; yy++) p.set(x, yy, z, B.AIR);
+                        if (i % 5 == 3) {
+                            p.set(x, high + 2, z, Blocks.STONE_BRICK_WALL.getDefaultState());
+                            p.set(x, high + 3, z, Blocks.LANTERN.getDefaultState());
+                            p.set(x, high + 4, z, Blocks.DEEPSLATE_TILE_SLAB.getDefaultState());
+                        }
+                        continue;
                     }
-                    if (side) p.set(x, y + 1, z, Blocks.STONE_BRICK_WALL.getDefaultState());
-                    if (side && i % 5 == 3) {
-                        p.set(x, y + 2, z, Blocks.STONE_BRICK_WALL.getDefaultState());
-                        p.set(x, y + 3, z, Blocks.LANTERN.getDefaultState());
-                        p.set(x, y + 4, z, Blocks.DEEPSLATE_TILE_SLAB.getDefaultState());
-                    }
+                    p.set(x, y, z, below < y ? Blocks.STONE_BRICK_STAIRS.getDefaultState().with(StairsBlock.FACING, Direction.SOUTH)
+                            : Blocks.POLISHED_DEEPSLATE.getDefaultState());
+                    for (int yy = y + 1; yy <= Math.max(y + 4, ground); yy++) p.set(x, yy, z, B.AIR);
                 }
-                if (ground > y + 3) break;
+            }
+            // Paving at the foot, where the path comes in.
+            for (int z = FOOT_Z; z >= FOOT_Z - 1; z--) {
+                for (int x = stairX - 1; x <= stairX + 1; x++) p.set(x, top(x, z), z, Blocks.POLISHED_DEEPSLATE.getDefaultState());
             }
         }
 
