@@ -600,9 +600,13 @@ public final class Visitors {
         return RunManager.standable(world, pos) && world.getBlockState(pos).isAir();
     }
 
-    /** The visitor nearest to being this one: whoever it is in the world, whatever they were doing. */
+    /**
+     * The visitor nearest to being this one: the girl herself, out going about her day. Not a stand-in
+     * somebody else's scene put there (by a hospital bed, say), and not anyone a scene already has hold of.
+     */
     static StudentEntity find(net.minecraft.server.MinecraftServer server, int skin) {
-        for (StudentEntity e : server.getOverworld().getEntitiesByType(com.kokuhaku.Kokuhaku.STUDENT, x -> x.getSkin() == skin && !com.kokuhaku.world.MenuRoom.holds(x) && x.getPeek() == 0 && !x.hasVehicle())) return e;
+        for (StudentEntity e : server.getOverworld().getEntitiesByType(com.kokuhaku.Kokuhaku.STUDENT, x -> x.getSkin() == skin && !com.kokuhaku.world.MenuRoom.holds(x) && x.getPeek() == 0 && !x.hasVehicle()
+                && !x.isAiDisabled() && !held.containsKey(x) && !Townsfolk.isOne(x))) return e;
         return null;
     }
 

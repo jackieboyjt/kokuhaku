@@ -19,6 +19,8 @@ Versions before 1.3.0 weren't tagged at the time; their entries were written up 
 ### Fixed
 - In a party, coming out of your door to whoever had called for you could run the clock on twice over, once for each of you walking in, so you got to school late. The time now comes right once for everyone.
 - If there was no way to school from your front door, whoever had come to call for you was left where they stood, floating and able to walk through walls. They carry on with their day properly now.
+- A girl who wasn't in the run at all (a smaller party has fewer of them), or one who'd been taken away, could knock at your door as a voice with nobody there, and talk about girls like that on your sofa. And a knock could borrow a girl from someone else's scene, like a visitor at a hospital bed. Only girls who are really about come knocking now.
+- What a girl told you while she sheltered at yours or sat on your sofa went in your bag even when it was only someone's club or street. Like everything else you overhear, only the odd things go in now.
 
 ## 1.6.1 — 7 December 2026
 

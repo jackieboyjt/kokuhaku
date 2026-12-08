@@ -537,11 +537,16 @@ final class Overnight {
     private static String gossip(RunState s, Student who) {
         if (who.personality() != Personality.GOSSIP && RANDOM.nextBoolean()) return "";
         List<Integer> others = new ArrayList<>();
-        for (int g = 0; g < Roster.GIRLS; g++) if (g != who.id() && Roster.get(g).female() && !s.dead.contains(g)) others.add(g);
+        for (int g = 0; g < Roster.girlsFor(Math.max(1, s.party.size())); g++) {
+            if (g != who.id() && Roster.get(g).female() && !s.dead.contains(g) && !s.caught.contains(g)) others.add(g);
+        }
         if (others.isEmpty()) return "";
         String heard = Gossip.fragment(s, others.get(RANDOM.nextInt(others.size())), RANDOM);
-        s.notes.add(who.firstName() + ", on your sofa: \"" + heard + "\"");
-        s.markDirty();
+        // Only something odd goes in the bag: who's in which club, you'll have to remember.
+        if (!Gossip.isFact(s, heard)) {
+            s.notes.add(who.firstName() + ", on your sofa: \"" + heard + "\"");
+            s.markDirty();
+        }
         return " Then she leans in close: \"" + heard + "\"";
     }
 

@@ -124,7 +124,10 @@ final class Knock {
             }
         }
         List<Integer> girls = new ArrayList<>();
-        for (int g = 0; g < Roster.GIRLS; g++) if (Roster.get(g).female() && !s.dead.contains(g) && !s.mystery().isYandere(g)) girls.add(g);
+        // Only the girls in this run (a smaller party has fewer), and none of them dead or taken away.
+        for (int g = 0; g < Roster.girlsFor(Math.max(1, s.party.size())); g++) {
+            if (Roster.get(g).female() && !s.dead.contains(g) && !s.caught.contains(g) && !s.mystery().isYandere(g)) girls.add(g);
+        }
         // Someone who's about, so it's really her on your step and not only a voice.
         List<Integer> about = new ArrayList<>();
         for (int g : girls) if (Visitors.find(p.server, g) != null) about.add(g);
@@ -473,11 +476,16 @@ final class Knock {
     private static String gossip(RunState s, Student who) {
         if (who.personality() != Personality.GOSSIP && RANDOM.nextBoolean()) return "";
         List<Integer> others = new ArrayList<>();
-        for (int g = 0; g < Roster.GIRLS; g++) if (g != who.id() && Roster.get(g).female() && !s.dead.contains(g)) others.add(g);
+        for (int g = 0; g < Roster.girlsFor(Math.max(1, s.party.size())); g++) {
+            if (g != who.id() && Roster.get(g).female() && !s.dead.contains(g) && !s.caught.contains(g)) others.add(g);
+        }
         if (others.isEmpty()) return "";
         String heard = Gossip.fragment(s, others.get(RANDOM.nextInt(others.size())), RANDOM);
-        s.notes.add(who.firstName() + ", sheltering at yours: \"" + heard + "\"");
-        s.markDirty();
+        // Only something odd goes in the bag: who's in which club, you'll have to remember.
+        if (!Gossip.isFact(s, heard)) {
+            s.notes.add(who.firstName() + ", sheltering at yours: \"" + heard + "\"");
+            s.markDirty();
+        }
         return "\n\nBefore she goes, she leans in: \"" + heard + "\"";
     }
 
