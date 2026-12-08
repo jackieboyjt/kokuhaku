@@ -86,6 +86,8 @@ public final class StreetBlocks {
     public static final BooleanProperty ANGLED = BooleanProperty.of("angled");
     public static final BooleanProperty STRIPED = BooleanProperty.of("striped");
     public static final BooleanProperty DOWN = BooleanProperty.of("down");
+    /** A sign clamped to a signal post rather than on its own thin pole. */
+    public static final BooleanProperty POST = BooleanProperty.of("post");
     public static final BooleanProperty LIT = Properties.LIT;
     /** A wire's height at its north end (east end, along x) in 2px steps from 1px, and how it slopes: 3 is level. */
     public static final IntProperty LEVEL = IntProperty.of("level", 0, 7), TILT = IntProperty.of("tilt", 0, 6);
@@ -135,15 +137,14 @@ public final class StreetBlocks {
 
     /** The thin pole a road sign stands on. */
     public static final Block SIGN_POLE = register("sign_pole", new Furniture(metal(), THIN_POLE, THIN_POLE));
-    private static final double[] PLATE = {7, 0, 7, 9, 16, 9, 1.5, 2, 6, 14.5, 15, 7.5};
     /** 止まれ: the red inverted triangle. */
-    public static final Block SIGN_STOP = register("sign_stop", new Facing(metal().nonOpaque(), THIN_POLE, PLATE));
+    public static final Block SIGN_STOP = register("sign_stop", new SignBlock(metal().nonOpaque()));
     /** No entry for vehicles: red disc, white bar. */
-    public static final Block SIGN_NO_ENTRY = register("sign_no_entry", new Facing(metal().nonOpaque(), THIN_POLE, PLATE));
+    public static final Block SIGN_NO_ENTRY = register("sign_no_entry", new SignBlock(metal().nonOpaque()));
     /** Speed limit 40. */
-    public static final Block SIGN_SPEED_LIMIT = register("sign_speed_limit", new Facing(metal().nonOpaque(), THIN_POLE, PLATE));
+    public static final Block SIGN_SPEED_LIMIT = register("sign_speed_limit", new SignBlock(metal().nonOpaque()));
     /** Pedestrian crossing: blue square, white triangle, someone walking over the stripes. */
-    public static final Block SIGN_CROSSING = register("sign_crossing", new Facing(metal().nonOpaque(), THIN_POLE, PLATE));
+    public static final Block SIGN_CROSSING = register("sign_crossing", new SignBlock(metal().nonOpaque()));
     /** A bus stop: concrete foot, timetable, and the round sign on top. Two blocks tall. */
     public static final Block BUS_STOP = register("bus_stop", new Facing(metal().nonOpaque(), new double[]{7, 0, 7, 9, 24, 9}, new double[]{4.5, 0, 4.5, 11.5, 32, 11.5}));
 
@@ -202,7 +203,8 @@ public final class StreetBlocks {
 
     /**
      * A curve mirror on its post, standing on the ground at foot (the first block above it), looking the way facing
-     * says; angled turns it 45 degrees, clockwise seen from above, to look across a corner. Three blocks tall.
+     * says; angled turns it 45 degrees anticlockwise seen from above (facing north, it looks north-west), to look
+     * across a corner. Three blocks tall.
      */
     public static void placeCurveMirror(Setter set, BlockPos foot, Direction facing, boolean angled) {
         set.set(foot, MIRROR_POLE.getDefaultState());
@@ -367,6 +369,31 @@ public final class StreetBlocks {
         @Override
         public VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
             return state.get(AXIS) == Direction.Axis.X ? alongX : alongZ;
+        }
+    }
+
+    static class SignBlock extends Facing {
+        private static final double[] PLATE = {7, 0, 7, 9, 16, 9, 1.5, 2, 6, 14.5, 15, 7.5}, ON_POST = {6, 0, 6, 10, 16, 10, 1.5, 2, 4.5, 14.5, 15, 6};
+        private final Map<Direction, VoxelShape> postCollision = allFacings(POLE), postOutline = allFacings(ON_POST);
+
+        SignBlock(Settings settings) {
+            super(settings, THIN_POLE, PLATE);
+            setDefaultState(getDefaultState().with(POST, false));
+        }
+
+        @Override
+        protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
+            builder.add(FACING, POST);
+        }
+
+        @Override
+        public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
+            return state.get(POST) ? postOutline.get(state.get(FACING)) : super.getOutlineShape(state, world, pos, context);
+        }
+
+        @Override
+        public VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
+            return state.get(POST) ? postCollision.get(state.get(FACING)) : super.getCollisionShape(state, world, pos, context);
         }
     }
 

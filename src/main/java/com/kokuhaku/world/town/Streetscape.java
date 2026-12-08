@@ -81,6 +81,8 @@ final class Streetscape {
         Streetscape s = new Streetscape(world);
         s.survey();
         int[] poles = s.poles();
+        int[] furniture = s.roadFurniture();
+        com.kokuhaku.Kokuhaku.LOG.info("Road furniture: {} curve mirrors, {} stop signs and bus stops, {} speed limits, {} blocks of guardrail", furniture[0], furniture[1], furniture[2], furniture[3]);
         int trees = s.streetTrees();
         int roofs = s.roofs();
         int vending = s.vendingMachines(), bikes = s.bicycles(), doorsteps = s.doorsteps(), walls = s.walls(), shops = s.shopfronts(), covers = s.manholes(), shrines = s.shrines();
@@ -452,6 +454,123 @@ final class Streetscape {
             // From insulator to insulator: the blocks the insulators stand over get half a length each.
             for (int i = 0; i <= gap; i++) layWire(a.x() + ox * wireSide(k), a.z() + oz * wireSide(k), sx, sz, i, t -> wireHeight(wire, Math.max(0, Math.min(gap, t)), gap));
         }
+    }
+
+    // ---------------------------------------------------------------- road furniture
+
+    /** The main road's two kerbs run along z between these x, and the bus waits in its lane about here. */
+    private static final int MAIN_ROAD_WEST = -656, MAIN_ROAD_EAST = -639, BUS_X = -652, BUS_Z = -113;
+
+    /**
+     * Curve mirrors and 止まれ signs on the corners where streets meet, a speed limit here and there along the kerbs,
+     * a bus stop by the bus, and runs of white guardrail along the main road's kerbs. Returns how many of each.
+     */
+    private int[] roadFurniture() {
+        int corners = 0, limits = 0, rails = 0, stops = 0;
+        List<BlockPos> placed = new ArrayList<>();
+        StreetBlocks.Setter set = (pos, state) -> put(pos.getX(), pos.getY(), pos.getZ(), state);
+        // Corners: pavement with kerb on two sides and the junction across the diagonal.
+        for (int x = X0 + 2; x < X1 - 2; x++) {
+            for (int z = Z0 + 2; z < Z1 - 2; z++) {
+                if (!free(x, z, BESIDE_THE_WAY) || !air(x, STREET + 2, z) || !air(x, STREET + 3, z)) continue;
+                for (Direction d1 : Direction.Type.HORIZONTAL) {
+                    Direction d2 = d1.rotateYClockwise();
+                    int ax = d1.getOffsetX() + d2.getOffsetX(), az = d1.getOffsetZ() + d2.getOffsetZ();
+                    if (kindAt(x + d1.getOffsetX(), z + d1.getOffsetZ()) != KERB || kindAt(x + d2.getOffsetX(), z + d2.getOffsetZ()) != KERB) continue;
+                    if (kindAt(x + 2 * ax, z + 2 * az) != ROAD || kindAt(x + 3 * ax, z + 3 * az) != ROAD) continue;
+                    if (crowded(placed, x, z, 14)) break;
+                    // The mirror looks across the corner, between the two roads; the sign faces the traffic on one of them.
+                    BlockPos foot = new BlockPos(x, STREET, z);
+                    if (hash(x, z, 61) % 3 != 0) {
+                        StreetBlocks.placeCurveMirror(set, foot, d2, true);
+                        corners++;
+                    } else {
+                        StreetBlocks.placeSign(set, foot, StreetBlocks.Sign.STOP, hash(x, z, 62) % 2 == 0 ? d1 : d2);
+                        stops++;
+                    }
+                    placed.add(foot);
+                    break;
+                }
+            }
+        }
+        // Speed limits: on the pavement at the kerb, facing along the street, one to a stretch of town.
+        java.util.Set<Long> stretches = new java.util.HashSet<>();
+        for (int x = X0 + 1; x < X1 - 1; x++) {
+            for (int z = Z0 + 1; z < Z1 - 1; z++) {
+                if (hash(x, z, 63) % 5 != 0 || !free(x, z, BESIDE_THE_WAY) || !air(x, STREET + 2, z) || !air(x, STREET + 3, z)) continue;
+                long stretch = (long) Math.floorDiv(x, 56) << 32 | (Math.floorDiv(z, 56) & 0xffffffffL);
+                if (stretches.contains(stretch) || crowded(placed, x, z, 8)) continue;
+                for (Direction out : Direction.Type.HORIZONTAL) {
+                    if (kindAt(x + out.getOffsetX(), z + out.getOffsetZ()) != KERB || kindAt(x + 2 * out.getOffsetX(), z + 2 * out.getOffsetZ()) != ROAD) continue;
+                    if (kindAt(x - out.getOffsetX(), z - out.getOffsetZ()) == KERB) continue;
+                    // Facing the traffic on this side, which keeps left: it comes from the right as you look at the road.
+                    StreetBlocks.placeSign(set, new BlockPos(x, STREET, z), StreetBlocks.Sign.SPEED_LIMIT, out.rotateYClockwise());
+                    stretches.add(stretch);
+                    placed.add(new BlockPos(x, STREET, z));
+                    limits++;
+                    break;
+                }
+            }
+        }
+        // The bus stop: the nearest free bit of pavement at the kerb by where the bus waits.
+        BlockPos stop = null;
+        Direction stopFacing = null;
+        for (int r = 0; r <= 6 && stop == null; r++) {
+            for (int x = BUS_X - r; x <= BUS_X + r && stop == null; x++) {
+                for (int z = BUS_Z - r; z <= BUS_Z + r && stop == null; z++) {
+                    if (!inside(x, z) || !free(x, z, BESIDE_THE_WAY) || !air(x, STREET + 2, z)) continue;
+                    for (Direction out : Direction.Type.HORIZONTAL) {
+                        if (kindAt(x + out.getOffsetX(), z + out.getOffsetZ()) == KERB) {
+                            stop = new BlockPos(x, STREET, z);
+                            stopFacing = out;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        if (stop != null) {
+            StreetBlocks.placeBusStop(set, stop, stopFacing);
+            stops++;
+        }
+        // Guardrail along the main road's kerbs, a few blocks at a time, never where the kerb's wanted.
+        for (int x = MAIN_ROAD_WEST; x <= MAIN_ROAD_EAST; x++) {
+            int run = 0;
+            for (int z = Z0 + 1; z < Z1 - 1; z++) {
+                boolean ok = railFits(x, z) && Math.floorMod(z, 13) < 7;
+                if (ok) run++;
+                // Lay a run once it ends, if it came to four or more.
+                if (!ok || z == Z1 - 2) {
+                    int end = ok ? z : z - 1;
+                    if (run >= 4) {
+                        StreetBlocks.placeGuardrail(set, new BlockPos(x, STREET, end - run + 1), new BlockPos(x, STREET, end));
+                        rails += run;
+                    }
+                    run = 0;
+                }
+            }
+        }
+        if (!placed.isEmpty()) com.kokuhaku.Kokuhaku.LOG.info("Road furniture at {}{}", placed.subList(0, Math.min(6, placed.size())), stop == null ? "" : ", bus stop " + stop.toShortString());
+        return new int[]{corners, stops, limits, rails};
+    }
+
+    private static boolean crowded(List<BlockPos> placed, int x, int z, int room) {
+        for (BlockPos p : placed) if (Math.abs(p.getX() - x) < room && Math.abs(p.getZ() - z) < room) return true;
+        return false;
+    }
+
+    /** A kerb of the main road along z, between it and the pavement, with nothing on it or near it that needs the way. */
+    private boolean railFits(int x, int z) {
+        if (kindAt(x, z) != KERB || keepClear[at(x, z)] || taken[at(x, z)] || !air(x, STREET, z) || !air(x, STREET + 1, z)) return false;
+        boolean roadSide = kindAt(x - 1, z) == ROAD || kindAt(x + 1, z) == ROAD, paveSide = pavement(x - 1, z) || pavement(x + 1, z);
+        if (!roadSide || !paveSide || way[at(x, z)] < 1.5) return false;
+        for (int dz = -2; dz <= 2; dz++) if (inside(x, z + dz) && keepClear[at(x, z + dz)]) return false;
+        for (double[][] lane : com.kokuhaku.game.Traffic.lanes()) {
+            for (int i = 0; i + 1 < lane.length; i++) {
+                if (segmentDistance(x + 0.5, z + 0.5, lane[i][0], lane[i][1], lane[i + 1][0], lane[i + 1][1]) < 1.6) return false;
+            }
+        }
+        return true;
     }
 
     // ---------------------------------------------------------------- street trees

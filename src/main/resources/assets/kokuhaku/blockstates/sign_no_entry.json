@@ -1,18 +1,33 @@
 {
  "variants": {
-  "facing=north": {
+  "facing=north,post=false": {
    "model": "kokuhaku:block/street/sign_no_entry"
   },
-  "facing=east": {
+  "facing=east,post=false": {
    "model": "kokuhaku:block/street/sign_no_entry",
    "y": 90
   },
-  "facing=south": {
+  "facing=south,post=false": {
    "model": "kokuhaku:block/street/sign_no_entry",
    "y": 180
   },
-  "facing=west": {
+  "facing=west,post=false": {
    "model": "kokuhaku:block/street/sign_no_entry",
+   "y": 270
+  },
+  "facing=north,post=true": {
+   "model": "kokuhaku:block/street/sign_no_entry_on_post"
+  },
+  "facing=east,post=true": {
+   "model": "kokuhaku:block/street/sign_no_entry_on_post",
+   "y": 90
+  },
+  "facing=south,post=true": {
+   "model": "kokuhaku:block/street/sign_no_entry_on_post",
+   "y": 180
+  },
+  "facing=west,post=true": {
+   "model": "kokuhaku:block/street/sign_no_entry_on_post",
    "y": 270
   }
  }

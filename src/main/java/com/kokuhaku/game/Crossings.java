@@ -155,7 +155,9 @@ public final class Crossings {
         BlockPos walk = new BlockPos(x, POLE + 2, z);
         put(walk, StreetBlocks.PED_SIGNAL.getDefaultState().with(StreetBlocks.FACING, over));
         crossing.walkHeads.add(walk);
-        for (int y = POLE + 3; y < ARM; y++) put(new BlockPos(x, y, z), pole);
+        // The blue crossing sign, clamped to the post over the walkers' head, facing the traffic coming this way.
+        put(new BlockPos(x, POLE + 3, z), StreetBlocks.SIGN_CROSSING.getDefaultState().with(StreetBlocks.FACING, over.rotateYClockwise()).with(StreetBlocks.POST, true));
+        for (int y = POLE + 4; y < ARM; y++) put(new BlockPos(x, y, z), pole);
         BlockPos top = new BlockPos(x, ARM, z);
         crossing.heads.add(top);
         // As far out as there's room for, up to three blocks.
