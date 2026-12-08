@@ -3,6 +3,12 @@
 Kokuhaku runs on Minecraft 1.20.1 (Fabric), launched through Prism Launcher.
 Versions before 1.3.0 weren't tagged at the time; their entries were written up afterwards.
 
+## 1.7.0 — unreleased
+
+### New
+
+### Fixed
+
 ## 1.6.1 — 7 December 2026
 
 ### New
