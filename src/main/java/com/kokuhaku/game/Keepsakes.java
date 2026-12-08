@@ -635,6 +635,7 @@ final class Keepsakes {
             Shadow.saw(s, "She waited at the school gate after dark, in case you came back for something.");
             return;
         }
+        Kokuhaku.LOG.info("Keepsakes: nowhere at the gate you could see");
     }
 
     /** Somewhere behind you, out in the open, that you could see if you turned round. */
@@ -670,8 +671,8 @@ final class Keepsakes {
             seen = true;
             RunManager.tell(p, "", switch (figureKind) {
                 case WINDOW -> "There's someone across the street. Looking at your window.";
-                case UMBRELLA -> "A black umbrella, a long way back. It's been there since you came out.";
-                default -> "Someone's standing at the school gate. The school's been shut for hours.";
+                case UMBRELLA -> "A black umbrella, a long way back. It's been there a while.";
+                default -> "Someone at the school gate. It shut hours ago.";
             });
         }
         if (seen) seenFor++;
@@ -723,7 +724,7 @@ final class Keepsakes {
         BlockPos foyer = town.graph.pos(town.place("foyer"));
         for (BlockPos at : BlockPos.iterateOutwards(foyer, 40, 3, 40)) {
             Vec3d v = Vec3d.ofBottomCenter(at);
-            if (v.distanceTo(Vec3d.ofBottomCenter(foyer)) > from && RunManager.standable(p.getServerWorld(), at) && p.getServerWorld().isSkyVisible(at.up())) {
+            if (v.distanceTo(Vec3d.ofBottomCenter(foyer)) > from && p.getServerWorld().isAir(at) && RunManager.standable(p.getServerWorld(), at) && p.getServerWorld().isSkyVisible(at.up())) {
                 p.teleport(p.getServerWorld(), v.x, v.y, v.z, 0f, 0f);
                 return;
             }
