@@ -545,6 +545,7 @@ final class Keepsakes {
         lookedFor = seenFor = 0;
         seen = false;
         mark(s, kind);
+        Kokuhaku.LOG.info("Keepsakes: {} appears {} blocks away", kind, (int) at.distanceTo(p.getPos()));
         return e;
     }
 
