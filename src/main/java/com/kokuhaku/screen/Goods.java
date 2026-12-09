@@ -10,7 +10,7 @@ public final class Goods {
     private static final int COLS = 8, ROWS = 4;
     public static final int MELON_BREAD = 0, ONIGIRI = 1, GREEN_TEA = 2, RAMEN = 3, MILK = 4, EGGS = 5, RICE = 6, CURRY = 7,
             POCKY = 8, TOFU = 9, NATTO = 10, SOY_SAUCE = 11, TICKET = 12, GUM = 13, NEWSPAPER = 14, COFFEE = 15,
-            UMBRELLA = 16, BOOK = 17, BOOKS = 8, COLA = 25;
+            UMBRELLA = 16, BOOK = 17, BOOKS = 8, COLA = 25, TICKET_MINAMI = 26, TICKET_RETURN = 27;
 
     private Goods() {
     }

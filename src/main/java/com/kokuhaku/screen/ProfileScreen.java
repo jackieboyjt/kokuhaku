@@ -10,13 +10,17 @@ import net.minecraft.client.gui.screen.ingame.InventoryScreen;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.text.Text;
 
-/** Someone's record: wins in green, losses in red, the ratio in yellow, their badges underneath, and them on the right. */
+/**
+ * Someone's record, on a panel: wins in green, losses in red and the ratio in yellow on
+ * tiles across the top, their badges in a grid underneath, and them standing on the right.
+ */
 public class ProfileScreen extends Screen {
-    private static final int GREEN = 0xFF55D66B, RED = 0xFFE0283C, YELLOW = 0xFFF4C430, COLUMN = 80, BADGE_W = 176, BADGE_H = 27, PER_ROW = 2;
-    private static final int WIDE = 510, FIGURE_SIZE = 56, FIGURE_FROM_EDGE = 44, GLOW = 40;
+    private static final int GREEN = 0xFF55D66B, RED = 0xFFE0283C, YELLOW = 0xFFF4C430, TILE_W = 74, TILE_H = 32, BADGE_H = 25, PER_ROW = 2;
+    private static final int WIDE = 520, FIGURE_SIZE = 50, FIGURE_ROOM = 84;
 
     private final Screen parent;
     private final Party.Member member;
+    private final long opened = System.currentTimeMillis();
 
     public ProfileScreen(Screen parent, Party.Member member) {
         super(KokuhakuClient.menuText("Profile"));
@@ -24,9 +28,19 @@ public class ProfileScreen extends Screen {
         this.member = member;
     }
 
+    private int left() {
+        return Math.max(18, width / 2 - WIDE / 2);
+    }
+
+    private int right() {
+        return Math.min(width - 18, width / 2 + WIDE / 2);
+    }
+
     @Override
     protected void init() {
-        addDrawableChild(new MenuButton(width / 2 - 20, height - 26, 60, 18, KokuhakuClient.menuText("Back"), b -> close()));
+        Text back = KokuhakuClient.menuText("Back");
+        int w = textRenderer.getWidth(back) + 16;
+        addDrawableChild(new MenuButton(width / 2 - w / 2, height - 24, w, 16, back, b -> close()).appearAt(System.currentTimeMillis() + 200));
     }
 
     @Override
@@ -39,14 +53,17 @@ public class ProfileScreen extends Screen {
         return false;
     }
 
-    private void stat(DrawContext context, int x, int y, String label, String value, int colour) {
+    /** One figure on a dark tile: the number large, what it counts small underneath. */
+    private void stat(DrawContext context, int x, int y, String label, String value, int colour, float in) {
+        context.fill(x, y, x + TILE_W, y + TILE_H, Ui.fade(0x50000000, in));
+        context.fill(x, y, x + TILE_W, y + 1, Ui.fade(colour & 0xFFFFFF | 0x90000000, in));
         var m = context.getMatrices();
         m.push();
-        m.translate(x, y, 0);
-        m.scale(2.5f, 2.5f, 1f);
-        context.drawCenteredTextWithShadow(textRenderer, KokuhakuClient.menuText(value), 0, 0, colour);
+        m.translate(x + TILE_W / 2f, y + 4, 0);
+        m.scale(2f, 2f, 1f);
+        context.drawCenteredTextWithShadow(textRenderer, KokuhakuClient.menuText(value), 0, 0, Ui.fade(colour, in));
         m.pop();
-        context.drawCenteredTextWithShadow(textRenderer, KokuhakuClient.menuText(label), x, y + 26, colour);
+        Ui.small(context, textRenderer, label.toUpperCase(java.util.Locale.ROOT), x + TILE_W / 2, y + TILE_H - 9, Ui.fade(Ui.MUTED, in), true);
     }
 
     private static String ratio(int wins, int losses) {
@@ -56,39 +73,62 @@ public class ProfileScreen extends Screen {
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         Ui.backdrop(context, this);
-        int left = Math.max(16, width / 2 - WIDE / 2), right = Math.min(width - 16, width / 2 + WIDE / 2);
-        int y = 20;
+        float in = Ui.easeOut(Ui.progress(opened, 260));
+        int left = left(), right = right(), top = 6, bottom = height - 30;
+        Ui.panel(context, left - 10, top, right + 10, bottom, in);
+        // Their name, larger, with a line that trails off under it.
+        int y = top + 8;
         context.getMatrices().push();
-        context.getMatrices().translate(left, y - 4, 0);
+        context.getMatrices().translate(left, y, 0);
         context.getMatrices().scale(1.5f, 1.5f, 1f);
-        context.drawTextWithShadow(textRenderer, Text.literal(member.name()), 0, 0, 0xFFE8E2E4);
+        context.drawTextWithShadow(textRenderer, Text.literal(member.name()), 0, 0, Ui.fade(Ui.INK, in));
         context.getMatrices().pop();
-        Ui.trailLine(context, left, Math.min(right, left + 220), y + 11, 0xC0E0283C);
+        Text tag = KokuhakuClient.menuText(member.host() ? "Host" : member.spectator() ? "Watching" : "Profile");
+        Ui.small(context, textRenderer, tag.getString(), right - (int) (textRenderer.getWidth(tag) * 0.75f), y + 3, Ui.fade(Ui.FAINT, in), false);
+        Ui.trailLine(context, left, Math.min(right, left + 220), y + 15, Ui.fade(0xC0E0283C, in));
         y += 22;
-        stat(context, left + COLUMN / 2, y, "Wins", Integer.toString(member.wins()), GREEN);
-        stat(context, left + COLUMN * 3 / 2, y, "Losses", Integer.toString(member.losses()), RED);
-        stat(context, left + COLUMN * 5 / 2, y, "W/L", ratio(member.wins(), member.losses()), YELLOW);
 
-        y += 50;
-        context.drawTextWithShadow(textRenderer, KokuhakuClient.menuText("Badges"), left, y, 0xFFD8D0D4);
-        y += 14;
+        boolean figure = right - left >= 2 * 150 + FIGURE_ROOM;
+        int room = right - left - (figure ? FIGURE_ROOM : 0);
+        int gap = 8;
+        stat(context, left, y, "Wins", Integer.toString(member.wins()), GREEN, in);
+        stat(context, left + TILE_W + gap, y, "Losses", Integer.toString(member.losses()), RED, in);
+        stat(context, left + (TILE_W + gap) * 2, y, "W/L", ratio(member.wins(), member.losses()), YELLOW, in);
+        y += TILE_H + 8;
+
         Profile.Badge[] badges = Profile.Badge.values();
+        int earnedCount = 0;
+        for (Profile.Badge b : badges) if (b.in(member.badges())) earnedCount++;
+        context.drawTextWithShadow(textRenderer, KokuhakuClient.menuText("Badges"), left, y, Ui.fade(0xFFD8D0D4, in));
+        Ui.small(context, textRenderer, earnedCount + " of " + badges.length, left + textRenderer.getWidth(KokuhakuClient.menuText("Badges")) + 6, y + 2, Ui.fade(Ui.MUTED, in), false);
+        y += 12;
+        int cellW = (room - 4) / PER_ROW;
         for (int i = 0; i < badges.length; i++) {
             Profile.Badge b = badges[i];
             boolean earned = b.in(member.badges());
-            int x = left + i % PER_ROW * BADGE_W, top = y + i / PER_ROW * BADGE_H;
-            if (!earned) RenderSystem.setShaderColor(0.3f, 0.3f, 0.3f, 1f);
-            Icons.draw(context, b.icon, x, top + 2, 1);
+            int x = left + i % PER_ROW * (cellW + 4), cellTop = y + i / PER_ROW * (BADGE_H + 3);
+            // Each one on a cell of its own, the earned ones warmer.
+            float pop = Ui.easeOut(Ui.progress(opened + 60 + i * 35L, 260)) * in;
+            context.fill(x, cellTop, x + cellW, cellTop + BADGE_H, Ui.fade(earned ? 0x2AE0283C : 0x30000000, pop));
+            if (earned) context.fill(x, cellTop, x + 1, cellTop + BADGE_H, Ui.fade(Ui.ACCENT, pop));
+            RenderSystem.enableBlend();
+            if (earned) RenderSystem.setShaderColor(1f, 1f, 1f, pop);
+            else RenderSystem.setShaderColor(0.3f, 0.3f, 0.3f, pop);
+            Icons.draw(context, b.icon, x + 4, cellTop + (BADGE_H - 16) / 2, 1);
             RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-            context.drawTextWithShadow(textRenderer, Text.literal(b.label), x + 20, top + 1, earned ? 0xFFF2D6DA : 0xFF5A5A62);
-            context.drawTextWithShadow(textRenderer, Text.literal(b.how), x + 20, top + 12, earned ? 0xFF9A9AA2 : 0xFF4A4A52);
+            int textW = cellW - 26;
+            Text label = Text.literal(textRenderer.trimToWidth(b.label, textW));
+            context.drawTextWithShadow(textRenderer, label, x + 24, cellTop + 4, Ui.fade(earned ? 0xFFF2D6DA : 0xFF5A5A62, pop));
+            String how = textRenderer.trimToWidth(b.how, (int) (textW / 0.75f));
+            Ui.small(context, textRenderer, how, x + 24, cellTop + 15, Ui.fade(earned ? 0xFF9A9AA2 : 0xFF4A4A52, pop), false);
         }
         // Them, stood there, turning to look at the mouse.
         PlayerEntity who = client.world == null ? null : client.world.getPlayerByUuid(member.id());
-        if (who != null) {
-            int x = right - FIGURE_FROM_EDGE, feet = height - 34;
+        if (who != null && figure) {
+            int x = right - FIGURE_ROOM / 2, feet = bottom - 12;
             // Enough light to stand in: dark trousers would vanish against black.
-            context.fillGradient(x - GLOW, feet - FIGURE_SIZE * 2, x + GLOW, feet + 8, 0x00000000, 0x12FFFFFF);
+            Ui.glow(context, x, feet - FIGURE_SIZE, FIGURE_ROOM / 2f, FIGURE_SIZE * 1.3f, Ui.fade(0x16FFFFFF, in));
+            Ui.glow(context, x, feet, 26, 5, Ui.fade(0x70000000, in));
             // Everyone's invisible in the menu room, so only for this picture.
             boolean hidden = who.isInvisible();
             who.setInvisible(false);

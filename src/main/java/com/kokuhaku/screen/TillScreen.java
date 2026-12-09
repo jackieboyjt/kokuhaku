@@ -42,8 +42,8 @@ public class TillScreen extends Screen {
             new Item("Green Tea", Goods.GREEN_TEA), new Item("Instant Ramen", Goods.RAMEN), new Item("Milk", Goods.MILK),
             new Item("Eggs", Goods.EGGS), new Item("Rice 5kg", Goods.RICE), new Item("Curry Roux", Goods.CURRY),
             new Item("Pocky", Goods.POCKY), new Item("Tofu", Goods.TOFU), new Item("Natto", Goods.NATTO), new Item("Soy Sauce", Goods.SOY_SAUCE)};
-    private static final Item[] KIOSK = {new Item("Ticket to Chinetsu", Goods.TICKET), new Item("Ticket to Minami", Goods.TICKET),
-            new Item("Return to Kita", Goods.TICKET), new Item("Gum", Goods.GUM), new Item("Newspaper", Goods.NEWSPAPER),
+    private static final Item[] KIOSK = {new Item("Ticket to Chinetsu", Goods.TICKET), new Item("Ticket to Minami", Goods.TICKET_MINAMI),
+            new Item("Return to Kita", Goods.TICKET_RETURN), new Item("Gum", Goods.GUM), new Item("Newspaper", Goods.NEWSPAPER),
             new Item("Rice Ball", Goods.ONIGIRI), new Item("Canned Coffee", Goods.COFFEE), new Item("Umbrella", Goods.UMBRELLA)};
     private static final String[] TITLES = {"Kokoro", "Snow Country", "Rashomon", "Botchan", "No Longer Human", "The Gate", "Kusamakura", "The Pillow Book"};
     private static final Item[] LIBRARY = new Item[TITLES.length];

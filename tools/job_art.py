@@ -201,13 +201,23 @@ def soy():
     return finish(im)
 
 
-def ticket():
+def ticket(paper=0xF2E6C8, mark=0xD02838, corner=0x3060B0, back=False):
+    """A train ticket: the stop's colour across the top, the fare printed under it, a magnetic stripe.
+    A return has a second half, torn along a perforation."""
     im, d = new()
-    rect(d, 1, 4, 14, 11, c(0xF2E6C8))
-    rect(d, 1, 9, 14, 10, c(0x3A3438))
-    rect(d, 3, 5, 7, 5, c(0xD02838))
-    rect(d, 3, 7, 11, 7, c(0x8A7A6A))
-    px(d, 13, 5, c(0x3060B0))
+    if back:
+        rect(d, 1, 2, 12, 8, shade(c(paper), 0.9))
+        rect(d, 1, 7, 12, 7, c(0x3A3438))
+        rect(d, 3, 3, 6, 3, c(mark))
+    rect(d, 1, 5 if back else 4, 14, 12 if back else 11, c(paper))
+    top = 5 if back else 4
+    rect(d, 1, top + 5, 14, top + 6, c(0x3A3438))
+    rect(d, 3, top + 1, 7, top + 1, c(mark))
+    rect(d, 3, top + 3, 11, top + 3, c(0x8A7A6A))
+    px(d, 13, top + 1, c(corner))
+    if back:
+        for x in range(2, 14, 2):
+            px(d, x, top, c(0xC8BCA4))
     return finish(im)
 
 
@@ -270,6 +280,7 @@ def main():
         umbrella(), book(0x8A2030, 0xE8D8A8), book(0x2A4A7A, 0xF0E8D8), book(0x3A6A40, 0xE8C860),
         book(0xC8B898, 0x2A2428), book(0x404458, 0xD02838), book(0x7A5A9A, 0xF0E8D8), book(0xC86A30, 0x2A2428),
         book(0x4A7A8A, 0xF4F0EA), can(0xD02030, 0xF4F0EA, 0xD02030),
+        ticket(0xE4F0DC, 0x2E8A48, 0xD02838), ticket(0xE8E4F2, 0x3060B0, 0xE8C030, back=True),
     ]
     rows = (len(goods) + COLS - 1) // COLS
     sheet = Image.new("RGBA", (COLS * S, rows * S), (0, 0, 0, 0))

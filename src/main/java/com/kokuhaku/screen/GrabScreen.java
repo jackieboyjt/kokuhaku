@@ -43,6 +43,8 @@ public class GrabScreen extends CutsceneScreen {
     private final float drainPerMs;
     private final long opened = System.currentTimeMillis();
     private float air = 1f;
+    /** Where the bar was a moment ago, trailing down after it. */
+    private float lostAir = 1f;
     private int done = 0, letter;
     private long last = opened, flash = 0, nextGasp = 0, nextAuto = 0;
     private boolean over = false, wrong = false;
@@ -216,14 +218,32 @@ public class GrabScreen extends CutsceneScreen {
         Text text = shown.charAt(0) < 128 ? KokuhakuClient.menuText(shown) : Text.literal(shown);
         context.drawCenteredTextWithShadow(textRenderer, text, 0, -4, Ui.fade(justMissed ? 0xFFFF2030 : Ui.INK, alpha));
         m.pop();
-        int barWidth = 160, x = width / 2 - barWidth / 2, y = (int) (height * 0.4f) + 28;
+        int barWidth = 160, x = width / 2 - barWidth / 2, y = (int) (height * 0.4f) + 30;
         float left = Math.max(0f, air);
-        context.fill(x - 1, y - 1, x + barWidth + 1, y + 4, Ui.fade(0xA0000000, alpha));
+        boolean low = air < WARNING;
+        // What you've just lost lingers a moment as a pale stretch before it goes, so a wrong key is felt.
+        lostAir = left >= lostAir ? left : lostAir + (left - lostAir) * 0.08f;
+        // Low, the whole bar labours in and out like breathing.
+        float gasp = low ? 0.75f + 0.25f * (float) Math.sin(now / 140.0) : 1f;
+        Ui.shadow(context, x - 2, y - 2, x + barWidth + 2, y + 6, alpha);
+        context.fill(x - 2, y - 2, x + barWidth + 2, y + 6, Ui.fade(0xE0060406, alpha));
+        int frame = Ui.fade(low ? 0x90E0283C : 0x30FFFFFF, alpha * gasp);
+        context.fill(x - 2, y - 2, x + barWidth + 2, y - 1, frame);
+        context.fill(x - 2, y + 5, x + barWidth + 2, y + 6, Ui.fade(frame, 0.5f));
+        context.fill(x - 2, y - 2, x - 1, y + 6, frame);
+        context.fill(x + barWidth + 1, y - 2, x + barWidth + 2, y + 6, frame);
+        if (lostAir > left) context.fill(x + (int) (barWidth * left), y, x + (int) (barWidth * lostAir), y + 4, Ui.fade(0xC0F0C0C8, alpha));
         if (left > 0f) {
-            boolean low = air < WARNING;
-            Ui.hGradient(context, x, y, x + barWidth * left, y + 3, Ui.fade(low ? 0xFF901828 : 0xFF6A6266, alpha), Ui.fade(low ? Ui.ACCENT : Ui.INK, alpha));
+            Ui.hGradient(context, x, y, x + barWidth * left, y + 4, Ui.fade(low ? 0xFF901828 : 0xFF5A5258, alpha * gasp), Ui.fade(low ? Ui.ACCENT : Ui.INK, alpha * gasp));
+            // A bright edge where it ends.
+            context.fill(x + (int) (barWidth * left) - 1, y, x + (int) (barWidth * left), y + 4, Ui.fade(0xFFFFFFFF, alpha * 0.8f));
         }
-        Ui.small(context, textRenderer, "air", x - 14, y - 1, Ui.fade(air < WARNING ? Ui.ACCENT : Ui.MUTED, alpha), false);
+        // Notches every tenth, and a red one where it starts to get dangerous.
+        for (int i = 1; i < 10; i++) context.fill(x + barWidth * i / 10, y + 3, x + barWidth * i / 10 + 1, y + 4, Ui.fade(0x50000000, alpha));
+        context.fill(x + (int) (barWidth * WARNING), y - 1, x + (int) (barWidth * WARNING) + 1, y + 5, Ui.fade(0xA0E0283C, alpha));
+        Ui.small(context, textRenderer, "AIR", x - 2, y - 9, Ui.fade(low ? Ui.ACCENT : Ui.MUTED, alpha * gasp), false);
+        if (low) Ui.small(context, textRenderer, "Breathe", x + barWidth + 2 - (int) (textRenderer.getWidth("Breathe") * 0.75f), y - 9, Ui.fade(Ui.ACCENT, alpha * (gasp - 0.5f) * 2f), false);
+        y += 2;
         for (int i = 0; i < keysNeeded; i++) {
             int dot = width / 2 - (keysNeeded - 1) * 4 + i * 8;
             Ui.diamond(context, dot, y + 12, Ui.fade(i < done ? Ui.ACCENT : 0x50FFFFFF, alpha));

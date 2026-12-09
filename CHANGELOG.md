@@ -32,7 +32,7 @@ Versions before 1.3.0 weren't tagged at the time; their entries were written up 
 ### Changed
 - **Part-time work feels like work.** The job notice is a proper staff notice now: what you'll be handling, the hours, the pay, and the rule that four mistakes sends you home. At the till the shopping comes up the counter, drawn, with its barcode, its ticket number or the label on its spine, and you ring it up on real keys (click them, or press 1 to 6). The scanner beeps when you're right and buzzes when you're not, the right key shows itself when you miss, and your pay ticks down where you can see it. At the end the till prints your slip, and you clock out.
 - The vending machine shows its drinks behind the glass, with the price lit green under each one you can afford.
-- Your bag, leaving a note, the diary, the party screen and the talk on the walk to school all match the rest of the menus now. In a practical you can hold Space to pour, as well as the mouse button.
+- Your bag, a player's profile, leaving a note, the diary, the party screen and the talk on the walk to school all match the rest of the menus now. When she has you, the air bar shows what each wrong key cost you, and labours like breathing when it runs low. In a practical you can hold Space to pour, as well as the mouse button.
 - On the night the town goes dark near the end of the month, it's the real dark now: every light out, the signals dead, and the substation the only way to get it back.
 
 ### Changed

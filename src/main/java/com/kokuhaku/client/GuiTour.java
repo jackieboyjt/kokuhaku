@@ -52,7 +52,18 @@ public final class GuiTour {
                 var r = new java.util.Random(7);
                 yield new com.kokuhaku.screen.LessonScreen(com.kokuhaku.game.Lessons.toNbt("History", com.kokuhaku.game.Lessons.intro("History", r), com.kokuhaku.game.Lessons.make("History", r, List.of(0, 1, 2), 0), true));
             }
-            case "party" -> new com.kokuhaku.screen.PartyScreen(null);
+            case "party" -> {
+                Party.code = "";
+                yield new com.kokuhaku.screen.PartyScreen(null);
+            }
+            case "partycode" -> {
+                Party.code = "KK7-Q2XF-M9WD";
+                yield new com.kokuhaku.screen.PartyScreen(null);
+            }
+            case "profile" -> {
+                var me = MinecraftClient.getInstance().player;
+                yield new com.kokuhaku.screen.ProfileScreen(null, new Party.Member(me.getUuid(), me.getName().getString(), true, false, 7, 3, 1 | 2 | 16));
+            }
             case "quit" -> new com.kokuhaku.screen.QuitScreen(null);
             case "settings" -> new com.kokuhaku.screen.SettingsScreen(null);
             case "howto" -> new com.kokuhaku.screen.HowToPlayScreen(null);
