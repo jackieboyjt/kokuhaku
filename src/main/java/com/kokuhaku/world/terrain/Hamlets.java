@@ -926,7 +926,7 @@ final class Hamlets {
         house(p, x0, z0, x1, z1, g, Direction.NORTH, Roof.TILE, Wall.PLASTER, false, 41);
         if (!p.overlaps(x0 - 4, z0 - 4, x1 + 4, z1 + 4)) return;
         vending(p, x1 + 1, g + 1, z0 - 1, Direction.NORTH);
-        vending(p, x1, g + 1, z0 - 1, Direction.NORTH);
+        vending(p, x1, g + 1, z0 - 1, Direction.NORTH, com.kokuhaku.block.MachineBlocks.CIGARETTE);
         p.set(x0 + 1, g + 1, z0 - 1, Blocks.RED_CONCRETE.getDefaultState());
         p.set(x0 + 1, g + 2, z0 - 1, Blocks.RED_CONCRETE.getDefaultState());
         p.sign(x0 + 1, g + 2, z0 - 2, Direction.NORTH, Blocks.DARK_OAK_WALL_SIGN.getDefaultState(), "たばこ", "やまだ商店", "Yamada's");
@@ -977,8 +977,12 @@ final class Hamlets {
 
     /** A drinks machine with its back to whatever's behind it, lit. */
     static void vending(Country.Plot p, int x, int y, int z, Direction facing) {
-        p.set(x, y, z, ModBlocks.VENDING_MACHINE.getDefaultState());
-        p.set(x, y + 1, z, ModBlocks.VENDING_MACHINE_TOP.getDefaultState());
+        vending(p, x, y, z, facing, com.kokuhaku.block.MachineBlocks.drinkFor(x, z));
+    }
+
+    static void vending(Country.Plot p, int x, int y, int z, Direction facing, net.minecraft.block.Block machine) {
+        p.set(x, y, z, com.kokuhaku.block.MachineBlocks.facing(machine, facing));
+        p.set(x, y + 1, z, com.kokuhaku.block.MachineBlocks.top(facing, true));
     }
 
     /** Bicycles against a wall, nose in. */

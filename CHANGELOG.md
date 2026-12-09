@@ -28,6 +28,7 @@ Versions before 1.3.0 weren't tagged at the time; their entries were written up 
 - **The ski ground at night.** The footprints in the snow come after you a step at a time now, toward wherever you're standing, so you can hear them coming. Whatever's at the bath is standing at the far side in the steam, where you can see her, before the water. The writing on the ticket window is your name, in the frost, the wrong way round. And at the top of the lift she's there to be seen from the chair well before you arrive, and leaves her footprints where she stood.
 
 ### Fixed
+- The vending machines in the hamlets were the old kind and all faced the same way. They're the new machines now, facing the lane, and the tobacco shop has a cigarette machine.
 - Snow and lantern caps no longer float above the ski ground's lamp posts and stone lanterns, and the tips of the lodge's eaves sit down on the roof instead of hanging half a block over it.
 - The ski ground's ticket window no longer offers you a run at the same moment it has something else to show you.
 - The stone lanterns along the country paths, in the hamlets and up the temple steps hang under their caps instead of floating in them.
