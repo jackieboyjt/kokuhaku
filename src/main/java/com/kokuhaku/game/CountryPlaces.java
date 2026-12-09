@@ -36,7 +36,7 @@ final class CountryPlaces {
      */
     enum Fit { GROUND, SEAT, TOP, PADDY, AIR }
 
-    enum Kind { PERSON, CAT, DOG, CROW, HERON, GULL }
+    enum Kind { PERSON, CAT, DOG, FOX, CROW, HERON, GULL }
 
     record Spot(String name, double x, double y, double z, float yaw, Fit fit) {
     }
@@ -225,7 +225,7 @@ final class CountryPlaces {
     }
 
     static List<Place> all() {
-        return List.of(tanohara(), yamamiya(), hamaura(), kounji());
+        return List.of(tanohara(), yamamiya(), hamaura(), kounji(), yunotani(), tsubakizaki(), inari(), yamane());
     }
 
     // ================================================================== Tanohara
@@ -456,5 +456,133 @@ final class CountryPlaces {
         k.animal("crow-tower", Kind.CROW, "").at("05:00", "17:30", Act.PERCH, "tower").at("17:30", "18:30", Act.CAW, "tower")
                 .at("18:30", "05:00", Act.PERCH, "tower").away("roost");
         return k.check();
+    }
+
+    /**
+     * The onsen town up the valley: the innkeeper sweeps his doorway morning and evening and stands in it to see the
+     * guests out; the woman at the souvenir shop keeps her counter; guests in yukata soak their feet in the afternoon
+     * and walk the river street after dinner, over the red bridge and back. A cat has the bridge rail; crows the roofs.
+     * Terraces stand at about y 30, 27 and 24, top to bottom.
+     */
+    private static Place yunotani() {
+        Place o = new Place("Yunotani", -980, -230);
+        // The streets either side of the river, top to bottom, and the bridges across.
+        o.ground("w-top", -984, 31, -256).ground("w-up", -984, 31, -245).ground("w-mid", -984, 28, -233).ground("w-br", -984, 28, -229)
+                .ground("w-fb", -986, 28, -223).ground("w-low", -984, 25, -214).ground("w-end", -984, 25, -203)
+                .ground("e-top", -976, 31, -256).ground("e-up", -976, 31, -245).ground("e-mid", -976, 28, -233).ground("e-br", -976, 28, -229)
+                .ground("e-low", -976, 25, -214).ground("e-end", -976, 25, -203)
+                .ground("bridge", -980, 29, -229).ground("low-br", -980, 25, -213).ground("up-br", -980, 31, -251);
+        o.way("w-top", "w-up", "w-mid", "w-br", "w-fb", "w-low", "w-end").way("e-top", "e-up", "e-mid", "e-br", "e-low", "e-end")
+                .way("w-br", "bridge", "e-br").way("w-low", "low-br", "e-low").way("w-up", "up-br", "e-up");
+        // The inns' doors.
+        o.ground("tsuki-door", -986, 31, -253).ground("tsuki-in", -990, 31, -253).ground("matsu-door", -975, 31, -254).ground("matsu-in", -971, 31, -254)
+                .ground("kawa-door", -986, 28, -233).ground("kawa-in", -990, 28, -233).ground("kikyo-door", -975, 28, -233).ground("kikyo-in", -971, 28, -233)
+                .ground("yukimi-door", -986, 25, -214).ground("yukimi-in", -990, 25, -214);
+        o.way("w-top", "tsuki-door", "tsuki-in").way("e-top", "matsu-door", "matsu-in").way("w-mid", "kawa-door", "kawa-in")
+                .way("e-mid", "kikyo-door", "kikyo-in").way("w-low", "yukimi-door", "yukimi-in");
+        // In front of the Kikyoya; the foot bath's rim; the shop's counter.
+        o.ground("kikyo-1", -976, 28, -235, -90f).ground("kikyo-2", -976, 28, -230, -90f).ground("kikyo-stand", -976, 28, -232, 90f);
+        o.ground("fb-in", -989, 28, -223).seat("fb-1", -991.5, 28, -224.7, 0f).seat("fb-3", -990.5, 28, -220.3, 180f);
+        o.way("w-fb", "fb-in", "fb-1").way("fb-in", "fb-3").way("e-mid", "kikyo-1").way("e-br", "kikyo-2").way("e-mid", "kikyo-stand");
+        o.ground("shop-front", -986, 25, -204).ground("counter", -989, 26, -204, -90f).ground("shop-back", -991, 26, -205);
+        o.way("w-end", "shop-front", "counter", "shop-back");
+        o.top("bridge-rail", -979, -228, 180f).top("roof-tsuki", -991, -252).top("roof-kikyo", -969, -233).air("hills", -1010, 80, -285);
+
+        o.person("innkeeper", "Innkeeper", 13, "innkeeper", "kikyo-door", "kikyo-in")
+                .at("06:30", "08:30", Act.SWEEP, "kikyo-1", "kikyo-2").every(10)
+                .at("16:30", "19:30", Act.STAND, "kikyo-stand")
+                .at("19:30", "20:00", Act.SWEEP, "kikyo-2", "kikyo-1").every(15)
+                .at("20:00", "22:00", Act.STAND, "kikyo-stand");
+        o.person("shopwoman", "Shop woman", 14, "shopwoman", "shop-back", null)
+                .at("09:00", "12:30", Act.STAND, "counter")
+                .at("13:30", "20:00", Act.STAND, "counter");
+        o.person("bather", "Guest", 11, "guest", "kawa-door", "kawa-in")
+                .at("14:30", "17:00", Act.SIT, "fb-1")
+                .at("17:30", "20:30", Act.WALK, "w-mid", "w-br", "bridge", "e-br", "e-mid", "e-up", "up-br", "w-up");
+        o.person("guest", "Guest", 10, "guest", "tsuki-door", "tsuki-in")
+                .at("15:30", "16:30", Act.SIT, "fb-3")
+                .at("17:00", "21:00", Act.WALK, "w-top", "w-up", "w-mid", "w-br", "bridge", "e-br", "e-low", "low-br", "w-low", "w-fb", "w-mid", "w-up");
+        o.person("late-guest", "Guest", 12, "guest", "yukimi-door", "yukimi-in")
+                .at("18:00", "21:30", Act.WALK, "w-low", "low-br", "e-low", "e-br", "bridge", "w-br", "w-fb")
+                .at("21:30", "22:30", Act.SIT, "fb-1");
+        o.animal("bridge-cat", Kind.CAT, "jellie").at("07:00", "20:00", Act.SIT, "bridge-rail");
+        o.animal("crow-tsuki", Kind.CROW, "").at("05:00", "17:30", Act.PERCH, "roof-tsuki").at("17:30", "18:30", Act.CAW, "roof-tsuki").away("hills");
+        o.animal("crow-kikyo", Kind.CROW, "").at("05:20", "17:30", Act.PERCH, "roof-kikyo").at("17:30", "18:35", Act.CAW, "roof-kikyo").away("hills");
+        return o.check();
+    }
+
+    /**
+     * The lighthouse on the point: the light's been automatic for years, but the old keeper still lives in the cottage,
+     * works his garden by day and goes up to walk the gallery at dusk. Gulls on the rail.
+     */
+    private static Place tsubakizaki() {
+        Place l = new Place("Tsubakizaki", 16, 190);
+        l.ground("path-end", 6, 69, 188).ground("yard", 16, 69, 189).ground("c-door", 7, 69, 182).ground("c-in", 10, 69, 182)
+                .ground("garden-1", 11, 69, 187, 180f).ground("garden-2", 14, 69, 187, 180f).seat("bench", 11.5, 69, 192.6, 0f)
+                .ground("tower-door", 24, 69, 191, 180f);
+        l.way("c-door", "path-end", "yard", "tower-door").way("path-end", "garden-1", "garden-2").way("yard", "bench").way("c-door", "c-in");
+        // The gallery, round the lamp room: up the ladder and through the hatch on the seaward side.
+        l.ground("g-s", 24, 88, 198, 0f).ground("g-sw", 22, 88, 197).ground("g-w", 21, 88, 195).ground("g-nw", 22, 88, 193)
+                .ground("g-n", 24, 88, 192).ground("g-ne", 26, 88, 193).ground("g-e", 27, 88, 195).ground("g-se", 26, 88, 197);
+        l.way("g-s", "g-sw", "g-w", "g-nw", "g-n", "g-ne", "g-e", "g-se", "g-s");
+        l.top("rail-s", 24, 199).top("rail-e", 28, 195).top("cottage-roof", 11, 182).air("point", 20, 78, 212).air("far", 40, 95, 260);
+
+        l.person("lkeeper", "Lighthouse keeper", 15, "lkeeper", "c-door", "c-in")
+                .at("08:00", "11:30", Act.STOOP, "garden-1", "garden-2").every(25)
+                .at("11:30", "12:30", Act.SIT, "bench")
+                .at("13:30", "16:00", Act.STOOP, "garden-2", "garden-1").every(25)
+                .at("16:00", "17:00", Act.SIT, "bench")
+                .at("17:00", "17:20", Act.STAND, "tower-door");
+        // The same man, up top: he went in at the tower's door, and he comes out through the hatch.
+        l.person("lkeeper-up", "Lighthouse keeper", 15, "lkeeper", "g-s", null)
+                .at("17:30", "18:30", Act.WALK, "g-s", "g-sw", "g-w", "g-nw", "g-n", "g-ne", "g-e", "g-se")
+                .at("18:30", "19:30", Act.STAND, "g-s");
+        l.animal("gull-rail", Kind.GULL, "").at("06:00", "19:00", Act.PERCH, "rail-s", "rail-e", "cottage-roof").every(30).away("far");
+        l.animal("gull-point", Kind.GULL, "").at("05:30", "19:00", Act.CIRCLE, "point").away("far");
+        l.animal("gull-point-2", Kind.GULL, "").at("07:00", "18:30", Act.CIRCLE, "point").away("far");
+        return l.check();
+    }
+
+    /**
+     * The Inari shrine up through the gates: an attendant keeps the inner shrine by day, sweeping, and goes down the
+     * gates before evening. At dusk a fox sits on the steps now and then, and isn't there when you look again. Crows.
+     */
+    private static Place inari() {
+        Place n = new Place("Inari", -262, 80);
+        // The way up through the gates, shore to the inner shrine's last torii.
+        n.ground("shore", -262, 23, 133).ground("gate", -260, 25, 122).ground("p9", -256, 28, 110).ground("p8", -249, 25, 99)
+                .ground("p7", -240, 28, 89).ground("p6", -235, 36, 79).ground("p5", -239, 40, 68).ground("p4", -250, 37, 59)
+                .ground("p3", -263, 45, 51).ground("p2", -272, 52, 45).ground("p1", -276, 66, 40);
+        n.way("shore", "gate", "p9", "p8", "p7", "p6", "p5", "p4", "p3", "p2", "p1");
+        // The inner shrine's yard: the way up to the hall, the foxes, the lanterns.
+        n.ground("yard", -276, 68, 36).ground("hall-front", -276, 68, 30, 180f)
+                .ground("s1", -279, 68, 35, 90f).ground("s2", -273, 68, 35, -90f).ground("s3", -279, 68, 31, 90f).ground("s4", -273, 68, 31, -90f)
+                .ground("s5", -276, 68, 33, 180f);
+        n.way("p1", "yard", "s5", "hall-front").way("yard", "s1", "s3").way("yard", "s2", "s4");
+        // Where the fox sits, now and then: a step, looking down the gates at you.
+        n.ground("fox-1", -263, 45, 51, 30f).ground("fox-2", -250, 37, 59, 60f).ground("fox-3", -239, 40, 68, 0f);
+        n.top("hall-roof", -276, 25).top("torii-top", -276, 37).top("gate-top", -260, 122).air("woods", -300, 92, 10);
+
+        n.person("miko", "Shrine attendant", 16, "miko", "p2", null)
+                .at("07:00", "10:30", Act.SWEEP, "s1", "s3", "s5", "s4", "s2").every(6)
+                .at("10:30", "11:00", Act.STAND, "hall-front")
+                .at("13:00", "15:30", Act.SWEEP, "s2", "s4", "s5", "s3", "s1").every(6)
+                .at("15:30", "16:00", Act.PRAY, "hall-front");
+        n.animal("fox", Kind.FOX, "").at("17:00", "19:30", Act.SIT, "fox-1", "fox-2", "fox-3").every(25);
+        n.animal("crow-hall", Kind.CROW, "").at("05:00", "17:30", Act.PERCH, "hall-roof", "torii-top").every(40).at("17:30", "18:30", Act.CAW, "hall-roof").away("woods");
+        n.animal("crow-gate", Kind.CROW, "").at("05:30", "17:30", Act.PERCH, "gate-top").at("17:30", "18:30", Act.CAW, "gate-top").away("woods");
+        return n.check();
+    }
+
+    /** The old hospital: nobody. A stray cat in the car park by day, and crows on the roof, one of which stays the night. */
+    private static Place yamane() {
+        Place y = new Place("Yamane", -1060, 105);
+        y.ground("car-1", -1055, 23, 115, 160f).ground("car-2", -1066, 23, 104, 200f);
+        y.top("roof-1", -1070, 85).top("roof-2", -1052, 82).top("roof-3", -1062, 90).air("hills", -1100, 70, 140);
+        y.animal("stray", Kind.CAT, "tabby").at("08:00", "12:00", Act.SIT, "car-1").at("12:00", "17:00", Act.LIE, "car-2");
+        y.animal("crow-1", Kind.CROW, "").at("05:00", "17:30", Act.PERCH, "roof-1", "roof-3").every(45).at("17:30", "18:30", Act.CAW, "roof-1").away("hills");
+        y.animal("crow-2", Kind.CROW, "").at("05:00", "17:30", Act.PERCH, "roof-2").at("17:30", "18:30", Act.CAW, "roof-2")
+                .at("18:30", "05:00", Act.PERCH, "roof-2").away("hills");
+        return y.check();
     }
 }

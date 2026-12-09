@@ -211,6 +211,15 @@ public final class Countryside {
         for (String one : all.split(";")) {
             if (probed.contains(one)) continue;
             int[] v = java.util.Arrays.stream(one.split(",")).mapToInt(Integer::parseInt).toArray();
+            if (v.length == 3) {
+                // One column: every height you could stand at in it, from the top down.
+                if (!world.isChunkLoaded(v[0] >> 4, v[1] >> 4)) continue;
+                probed.add(one);
+                StringBuilder ys = new StringBuilder();
+                for (int y = v[2]; y > v[2] - 70; y--) if (RunManager.standable(world, new BlockPos(v[0], y, v[1]))) ys.append(' ').append(y);
+                Kokuhaku.LOG.info("PROBE column {} {}:{}", v[0], v[1], ys);
+                continue;
+            }
             if (!world.isChunkLoaded(v[0] >> 4, v[1] >> 4) || !world.isChunkLoaded(v[2] >> 4, v[3] >> 4)) continue;
             probed.add(one);
             Kokuhaku.LOG.info("PROBE {} (x {}.., rows z)", one, v[0]);
@@ -302,7 +311,7 @@ public final class Countryside {
             for (Resident r : place.residents) {
                 Actor a = switch (r.kind) {
                     case PERSON -> new Person(this, r);
-                    case CAT, DOG -> new Animal(this, r);
+                    case CAT, DOG, FOX -> new Animal(this, r);
                     case CROW, HERON, GULL -> new Bird(this, r);
                 };
                 actors.add(a);
@@ -619,7 +628,8 @@ public final class Countryside {
             Vec3d at = live.spot(want);
             if (at == null) return;
             if (!settled) {
-                if (!e.hasRoute() && close(at)) {
+                if (!e.hasRoute() && (close(at) || (act == Act.SIT || act == Act.MEND) && within(at, 4.0))) {
+                    // A seat's often over a rim or a rail from where you can walk: near enough, they step over and sit.
                     settle(act, want, at);
                 } else if (!e.hasRoute()) {
                     // Got nowhere: try again, and with nobody looking, just be there.
@@ -636,6 +646,11 @@ public final class Countryside {
                 leave(act);
                 walkTo(next);
             }
+        }
+
+        private boolean within(Vec3d at, double d) {
+            double dx = e.getX() - at.x, dz = e.getZ() - at.z;
+            return dx * dx + dz * dz < d * d && Math.abs(e.getY() - at.y) < 2;
         }
 
         private boolean close(Vec3d at) {
@@ -958,6 +973,9 @@ public final class Countryside {
         net.minecraft.entity.mob.PathAwareEntity e;
         String at;
         Act doing;
+        /** The fox: whether it's been seen since it came, and when it might come again. */
+        boolean seen;
+        int awayUntil = -1;
 
         Animal(Live live, Resident r) {
             super(live, r);
@@ -985,10 +1003,24 @@ public final class Countryside {
             String want = live.spotFor(sh, minute);
             Vec3d to = live.spot(want);
             if (to == null) return;
+            if (r.kind == Kind.FOX) {
+                // Seen on the steps, and gone when you look back; then not again for a while.
+                if (e != null) {
+                    if (watched(live.world, e.getPos(), 40)) seen = true;
+                    else if (seen) {
+                        remove();
+                        seen = false;
+                        awayUntil = minute + 20 + RANDOM.nextInt(30);
+                    }
+                    return;
+                }
+                if (awayUntil >= 0 && minute < awayUntil && minute + 600 > awayUntil) return;
+                if (RANDOM.nextInt(4) != 0 || watched(live.world, to, 40)) return;
+            }
             if (e == null) {
                 // Cats don't pop out of nowhere in front of you: they were somewhere you weren't looking.
                 if (!live.waking && watched(live.world, to, 24)) return;
-                e = r.kind == Kind.DOG ? dog() : cat();
+                e = r.kind == Kind.DOG ? dog() : r.kind == Kind.FOX ? fox() : cat();
                 if (e == null) return;
                 e.refreshPositionAndAngles(to.x, to.y, to.z, live.yaw(want), 0f);
                 e.setHeadYaw(live.yaw(want));
@@ -1043,6 +1075,16 @@ public final class Countryside {
             cat.setInvulnerable(true);
             cat.setPersistent();
             return cat;
+        }
+
+        private net.minecraft.entity.passive.FoxEntity fox() {
+            var fox = EntityType.FOX.create(live.world);
+            if (fox == null) return null;
+            fox.setAiDisabled(true);
+            fox.setInvulnerable(true);
+            fox.setPersistent();
+            fox.setSitting(true);
+            return fox;
         }
 
         private WolfEntity dog() {

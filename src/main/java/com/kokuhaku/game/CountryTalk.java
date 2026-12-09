@@ -67,7 +67,28 @@ final class CountryTalk {
             Map.entry("walker", new String[]{
                     "The tobacco shop opens when she feels like it.",
                     "Town folk come down here for the quiet. Then they complain about the quiet.",
-                    "I don't go out on the boat now. My knees went before the boat did."}));
+                    "I don't go out on the boat now. My knees went before the boat did."}),
+            Map.entry("guest", new String[]{
+                    "Second night. The water's meant to be good for the nerves. Mine haven't noticed yet.",
+                    "They lock the bath at eleven. I've been told twice, so I expect I'll be told again.",
+                    "You're not staying here? Then you've a long walk back. The last train's not as late as you'd think.",
+                    "The manju are better at the shop by the bridge. Don't tell the inn."}),
+            Map.entry("innkeeper", new String[]{
+                    "Evening. If you're after a room we've one left, on the river side. It's noisy. People like it.",
+                    "Sweep it in the morning, sweep it at night. The steam brings the leaves down.",
+                    "Dinner's at seven. Bath until eleven. After that the town goes to bed, and so should you."}),
+            Map.entry("shopwoman", new String[]{
+                    "Onsen manju, ten to a box. They keep three days. They won't last one.",
+                    "Everyone buys the same thing. I stopped putting the other things out.",
+                    "The eggs are boiled in the spring up top. They taste of it. That's the point."}),
+            Map.entry("lkeeper", new String[]{
+                    "The light's been automatic since before you were born. I still go up of an evening. Somebody ought to.",
+                    "Cabbages, mostly. The wind takes everything else.",
+                    "You can see the whole coast from the gallery. Your town, the shrine, all of it. I don't let people up."}),
+            Map.entry("miko", new String[]{
+                    "Please don't climb on the foxes.",
+                    "We sweep it every day and the cedars drop it all again by evening. That's the job.",
+                    "If you've a wish, the box is there. If it comes true, people bring a little torii. You'll have seen them."}));
 
     /** About her. Nobody's sure who she is, and nobody says anything that would narrow it down. */
     private static final Map<String, String[]> HER = Map.ofEntries(
@@ -99,7 +120,22 @@ final class CountryTalk {
                     "The cats won't go down the jetty after dark any more. Cats know things."}),
             Map.entry("walker", new String[]{
                     "I walk the lanes in the morning because I don't walk them at night. Not now.",
-                    "There's a girl from the town walks the shore path after dark. If you're on it too, she'll wait for you to pass. She'll wait as long as it takes."}));
+                    "There's a girl from the town walks the shore path after dark. If you're on it too, she'll wait for you to pass. She'll wait as long as it takes."}),
+            Map.entry("guest", new String[]{
+                    "There's a girl comes up on the last train. Every night we've been here. No bag. Walks up the street, looks in at the inns, and goes back down for the first one in the morning.",
+                    "My wife says the girl off the last train was in the bath last night. On her own, at midnight. They lock it at eleven.",
+                    "The girl from the last train asked the shop which inn the student from town was staying at. As if one would be."}),
+            Map.entry("innkeeper", new String[]{
+                    "A girl from the town comes up on the last train some nights. Never takes a room. Sits on the bridge till the first train down.",
+                    "Someone asked after you. I didn't say. I don't know you, so it was easy."}),
+            Map.entry("shopwoman", new String[]{
+                    "The girl off the last train buys one manju. Always one. Then she stands on the bridge and doesn't eat it."}),
+            Map.entry("lkeeper", new String[]{
+                    "Somebody stands on the point at night, at the edge, where the bench is. I've watched from the gallery. She doesn't look at the sea. She looks back along the coast.",
+                    "A girl came up the path last week and asked if the light could be turned to shine on the town. I said it doesn't work like that. She said that was a shame."}),
+            Map.entry("miko", new String[]{
+                    "Somebody's been leaving little torii with no names on them. A lot of them. All at once.",
+                    "A girl from the town comes up the gates at dusk. I've never seen her come back down."}));
 
     /** The old man at the end of the lane, at night. */
     private static final String[] WATCHING = {
@@ -133,6 +169,7 @@ final class CountryTalk {
                     : pick("It lets you scratch behind its ears, then looks away as if you weren't there.", "It purrs, briefly, and goes back to sleep.", "It yawns at you.");
             case DOG -> dark ? pick("It won't look at you. It's watching the end of the lane, and its hackles are up.", "It whines, low, and leans against your leg.")
                     : pick("It wags at you, then goes back to watching the lane.", "It sniffs your hand very thoroughly and seems satisfied.");
+            case FOX -> "";
             default -> "";
         };
     }

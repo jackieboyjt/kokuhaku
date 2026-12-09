@@ -27,7 +27,14 @@ public class CountrySkins {
             new Look("priest", 55, 0x1C1C20, 0x1C1C20, 0xE8E4D8, -1, Head.SHAVED),
             new Look("shrine keeper", 55, 0xECEAE2, 0x7C9CCC, 0xE8E4D8, -1, Head.NONE),
             new Look("woman at the graves", 54, 0x1E1E22, 0x1E1E22, 0x1A1A1A, 0xA8A8AE, Head.NONE),
-            new Look("old man", 59, 0x5C4A36, 0x3A3A3C, 0x262220, 0x9C9CA0, Head.NONE)};
+            new Look("old man", 59, 0x5C4A36, 0x3A3A3C, 0x262220, 0x9C9CA0, Head.NONE),
+            new Look("guest, yukata", 53, 0x2B3E6E, 0x2B3E6E, 0xC8A878, -1, Head.NONE),
+            new Look("guest, pale yukata", 58, 0xD8D4E8, 0xD8D4E8, 0xC8A878, -1, Head.NONE),
+            new Look("guest, red yukata", 54, 0x9C3A4A, 0x9C3A4A, 0xC8A878, -1, Head.NONE),
+            new Look("innkeeper", 61, 0x2A2E3A, 0x2A2A2C, 0x1E1E1E, -1, Head.TOWEL),
+            new Look("shop woman", 58, 0xC86A4A, 0x3A3A44, 0x2A2626, -1, Head.SCARF),
+            new Look("lighthouse keeper", 59, 0x22304A, 0x3A3A3C, 0x262220, 0x8A8A8E, Head.NONE),
+            new Look("shrine attendant", 54, 0xF0EEE8, 0xB0262A, 0xF0EEE8, 0x1A1A1A, Head.NONE)};
 
     public static void main(String[] args) throws Exception {
         for (int i = 0; i < LOOKS.length; i++) {

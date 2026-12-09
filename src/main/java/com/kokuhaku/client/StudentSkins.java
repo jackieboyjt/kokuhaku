@@ -33,7 +33,7 @@ public final class StudentSkins {
     }
 
     /** The people out in the hamlets: tools/CountrySkins.java. */
-    private static final Identifier[] COUNTRY = new Identifier[10];
+    private static final Identifier[] COUNTRY = new Identifier[17];
 
     static {
         for (int i = 0; i < COUNTRY.length; i++) {
