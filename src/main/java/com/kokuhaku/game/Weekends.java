@@ -1115,12 +1115,12 @@ final class Weekends {
     // ------------------------------------------------------------------ developer testing
 
     /**
-     * Developer testing only (KOKUHAKU_STAGE=weekend): a Saturday (KOKUHAKU_DAY), a girl who likes you, the morning's
+     * Developer testing only (KOKUHAKU_STAGE=weekend): a Sunday (KOKUHAKU_DAY, 7 if not set; 6 is the festival), a girl who likes you, the morning's
      * texts, then out to wherever she said (KOKUHAKU_WEEKEND_VENUE), and her afternoon, with screenshots on the way.
      */
     static void dev(ServerPlayerEntity p, RunState s) {
         String day = System.getenv("KOKUHAKU_DAY");
-        s.day = day == null ? 6 : Integer.parseInt(day.trim());
+        s.day = day == null ? 7 : Integer.parseInt(day.trim());
         int girl = 0;
         while (s.mystery().isYandere(girl) == !"her".equals(System.getenv("KOKUHAKU_WEEKEND_WHO"))) girl++;
         s.fondness[girl] = 3;
@@ -1137,6 +1137,19 @@ final class Weekends {
             if (forced != null && !plans.isEmpty()) {
                 Plan old = plans.get(0);
                 plans.set(0, new Plan(0, old.girl, Venue.valueOf(forced), old.kind, old.textAt));
+                plans.removeIf(q -> q.index != 0 && q.venue == Venue.valueOf(forced));
+            }
+            // KOKUHAKU_WEEKEND_BUS=n: the weekend bus n from the Tanohara platform's machine instead, and a look at the machine.
+            String bus = System.getenv("KOKUHAKU_WEEKEND_BUS");
+            if (bus != null) {
+                for (int i = 0; i < 20; i++) RunManager.hurryMinute(p.server, s);
+                Stations.devBus(p, s, 2, Stations.STOPS.size() + Integer.parseInt(bus));
+                RunManager.later(20, () -> ServerPlayNetworking.send(p, Net.SHOT, PacketByteBufs.empty()));
+                RunManager.later(20 * 25, () -> {
+                    ServerPlayNetworking.send(p, Net.SHOT, PacketByteBufs.empty());
+                    Kokuhaku.LOG.info("WEEKEND dev: off the bus at {}", p.getBlockPos());
+                });
+                return;
             }
             for (int i = 0; i < 20; i++) RunManager.hurryMinute(p.server, s);
             RunManager.later(20 * 4, () -> {

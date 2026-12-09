@@ -431,6 +431,13 @@ public final class Stations {
 
     // ------------------------------------------------------------------ developer testing
 
+    /** Developer testing only: stood at a platform's ticket machine, with the machine open and a ticket picked. */
+    static void devBus(ServerPlayerEntity p, RunState s, int from, int pick) {
+        Vec3d at = Vec3d.ofBottomCenter(STOPS.get(from).frame.at(LENGTH - 2, WIDTH - 3, TOP + 1));
+        p.teleport(p.getServerWorld(), at.x, at.y, at.z, STOPS.get(from).facing(), 0f);
+        RunManager.later(10, () -> open(p, s, from, pick));
+    }
+
     private static void devShot(ServerPlayerEntity p) {
         ServerPlayNetworking.send(p, Net.SHOT, PacketByteBufs.empty());
     }
