@@ -3,9 +3,12 @@
 Kokuhaku runs on Minecraft 1.20.1 (Fabric), launched through Prism Launcher.
 Versions before 1.3.0 weren't tagged at the time; their entries were written up afterwards.
 
-## 1.7.2 — unreleased
+## 1.7.2 — 9 December 2026
+
+This release also brings everything from 1.7.1, which never went out on its own.
 
 ### New
+
 - **Too far out.** Swim or row out past the islands and the sea decides for you. A roar comes up out of the haze behind you, a wall of spray rolling in, you look round, and it's over you: under, turning over, no way up, and then nothing. You come round on your side with your cheek in the sand, the sea going in and out in front of you, coughing up salt water. You get yourself up onto your hands, then your knees, and stand. The boat's gone. On land, the push back from the mountains now holds whatever you're riding as well.
 - **The ski trip.** In the second week the whole of your year goes up Mt. Chinetsu for the day, 2-A and 2-B together, with Coach Iwata and Ms. Kuroda; the first and third years stay behind. Two chartered coaches leave the school gate at twenty past eight, and you're in the yard by ten, walking over from the car park with the boys either side of you to stand in your class's lines while Coach Iwata tells everyone where to go and Ms. Kuroda says she'll count every head. Then the lift, four to a chair, the class strung out on the chairs ahead and somebody beside you with something to say on the way up. Then down the long run in a pack: tucked low on their poles, leaning into the turns, snow spraying off the edges, talking to you as they go and looking round at whoever's speaking. Someone fast goes past you, someone loud won't stop talking, and someone catches an edge and goes down in a cloud of snow, and sits up laughing and waving you on. At the bottom they count heads. One's missing. Lunch, an afternoon on the snow, and the coaches home half asleep.
 - **A mountain big enough for a class.** The run down Mt. Chinetsu is as wide as a class abreast wherever the mountain gives it room, narrowing only on the switchbacks at the top, with orange snow fence round the outside of the hard turns and signs down the way telling you how far's left. A second, easy run, the Family Course, leaves it at the foot of the mountain and swings out west through the trees in two long lazy turns, with its own boards and a slow-down where the two join above the yard. The chairlift's a four-seater now, the chairs closer together. Behind the inn there's a new annex for school parties, joined on by a covered corridor: a great hall downstairs with two long rows of low tables and the teachers' table across the end, and rooms upstairs with the futons laid out.
@@ -41,26 +44,6 @@ Versions before 1.3.0 weren't tagged at the time; their entries were written up 
 - **Every year has its own trip.** The third years go to Kyoto for four days in the third week, and the first years to outdoor school for two in the fourth. You don't go on either. Their rooms are empty while they're away, and Ms. Kuroda mentions it at homeroom.
 - At the festival the first and third years are up on the field in yukata too.
 
-### Changed
-- School finishes ten minutes later, at 15:50, to make room for homeroom at the end of the day. Second years sit with their own form for homeroom now, 2-A in Room 09 and 2-B next door.
-- **Part-time work feels like work.** The job notice is a proper staff notice now: what you'll be handling, the hours, the pay, and the rule that four mistakes sends you home. At the till the shopping comes up the counter, drawn, with its barcode, its ticket number or the label on its spine, and you ring it up on real keys (click them, or press 1 to 6). The scanner beeps when you're right and buzzes when you're not, the right key shows itself when you miss, and your pay ticks down where you can see it. At the end the till prints your slip, and you clock out.
-- The vending machine shows its drinks behind the glass, with the price lit green under each one you can afford.
-- Your bag, a player's profile, leaving a note, the diary, the party screen and the talk on the walk to school all match the rest of the menus now. When she has you, the air bar shows what each wrong key cost you, and labours like breathing when it runs low. In a practical you can hold Space to pour, as well as the mouse button.
-- On the night the town goes dark near the end of the month, it's the real dark now: every light out, the signals dead, and the substation the only way to get it back.
-- **Dragged down the hall.** When she takes you, it looks like what it is now. She's bent over your legs with your ankle in both hands, and she leans back and heaves, steps back, sets her feet and heaves again, getting her breath between. Your hips come up off the floor when she pulls. Your other leg and your arms trail behind on the carpet, and your head lolls with every pull. Through your eyes you see her over your feet, the lanterns going over one at a time, and now and then your own hand reaching up at her.
-- **People in the light they're standing in.** Your classmates, and she, are lit like the blocks round them. The side towards a lamp is the bright side, the side away from it falls into shade, and it's darker under the arms, round the feet and against a wall. In daylight the sunny side is the bright one. Everyone has a soft shadow on the ground under them. Nobody glows in the dark any more, and nobody's face goes black when they turn away from you. With a shader pack on, the pack does the lighting instead.
-- Your own arm, when you see it, is in the same light you are.
-
-### Changed
-- **A month, not two weeks.** A run lasts thirty days now: four weeks, and the Monday and Tuesday after. The first week is nearly quiet, and it gets worse from there, a little every night. What people know comes out across the whole month, and so do the notes in your locker, the things she leaves for you and the things she takes. The figure in the street starts walking at the start of the third week. Your spare key goes in the fourth, and that Thursday the power goes. There's pocket money on the kitchen table every Monday. A run you'd already started carries on to day 30, and its clues still come when they would have.
-
-### Fixed
-- The long, square-edged strip of water round the town's west and north sides is gone. It was left over from the map; it's grass and trees now, level with the land round it.
-- You could find yourself sharing a house with a classmate, who came home every evening to the other bedroom. You live on your own now: nobody else is given a room in your house.
-
-## 1.7.1 — 9 December 2026
-
-### New
 - **Proper vending machines.** The drinks machines round town are real machines now, two blocks tall and built in detail: a lit window with three shelves of sample cans and bottles, each with its price, a blue つめた～い or red あたたか～い label and a button with its little lamp; a lit brand header and poster; the coin and note slots, the red counter, the e-money pad, the change lever, the change cup and the take-out flap at the bottom. They come in four liveries, white, red, blue and green, and stay lit all night. They stand in pairs against shop walls, now and then with a cigarette machine, and often with the can and bottle bins beside them. Right-click either half to buy a drink, as before.
 - **The station ticket machine.** Every platform has a proper ticket machine: a sloping lit touch screen of fares, the note, coin and IC card slots, the ticket and change outlet, and a lit きっぷうりば sign on top.
 - **Street props.** Red 〒 post boxes with their two slots and collection times, green public phones on their stands beside some of them, a row of gachapon capsule machines, and a galvanised bike rack.
@@ -85,6 +68,18 @@ Versions before 1.3.0 weren't tagged at the time; their entries were written up 
 - **The way back.** If you walk too far into the wild, you'll be told so ("The path's gone. You should go back."), and the land gently turns you round after that.
 
 ### Changed
+
+- School finishes ten minutes later, at 15:50, to make room for homeroom at the end of the day. Second years sit with their own form for homeroom now, 2-A in Room 09 and 2-B next door.
+- **Part-time work feels like work.** The job notice is a proper staff notice now: what you'll be handling, the hours, the pay, and the rule that four mistakes sends you home. At the till the shopping comes up the counter, drawn, with its barcode, its ticket number or the label on its spine, and you ring it up on real keys (click them, or press 1 to 6). The scanner beeps when you're right and buzzes when you're not, the right key shows itself when you miss, and your pay ticks down where you can see it. At the end the till prints your slip, and you clock out.
+- The vending machine shows its drinks behind the glass, with the price lit green under each one you can afford.
+- Your bag, a player's profile, leaving a note, the diary, the party screen and the talk on the walk to school all match the rest of the menus now. When she has you, the air bar shows what each wrong key cost you, and labours like breathing when it runs low. In a practical you can hold Space to pour, as well as the mouse button.
+- On the night the town goes dark near the end of the month, it's the real dark now: every light out, the signals dead, and the substation the only way to get it back.
+- **Dragged down the hall.** When she takes you, it looks like what it is now. She's bent over your legs with your ankle in both hands, and she leans back and heaves, steps back, sets her feet and heaves again, getting her breath between. Your hips come up off the floor when she pulls. Your other leg and your arms trail behind on the carpet, and your head lolls with every pull. Through your eyes you see her over your feet, the lanterns going over one at a time, and now and then your own hand reaching up at her.
+- **People in the light they're standing in.** Your classmates, and she, are lit like the blocks round them. The side towards a lamp is the bright side, the side away from it falls into shade, and it's darker under the arms, round the feet and against a wall. In daylight the sunny side is the bright one. Everyone has a soft shadow on the ground under them. Nobody glows in the dark any more, and nobody's face goes black when they turn away from you. With a shader pack on, the pack does the lighting instead.
+- Your own arm, when you see it, is in the same light you are.
+
+- **A month, not two weeks.** A run lasts thirty days now: four weeks, and the Monday and Tuesday after. The first week is nearly quiet, and it gets worse from there, a little every night. What people know comes out across the whole month, and so do the notes in your locker, the things she leaves for you and the things she takes. The figure in the street starts walking at the start of the third week. Your spare key goes in the fourth, and that Thursday the power goes. There's pocket money on the kitchen table every Monday. A run you'd already started carries on to day 30, and its clues still come when they would have.
+
 - **The shrine above Tanohara has room to breathe.** Yamamiya is set back in a clearing among the cedars now. A stone-paved approach runs up from a red torii between a pair of stone komainu and two pairs of stone lanterns, past a water basin for washing your hands, to a raised stone platform with the hall on it, an offering box and a bell at its front, and lanterns under the eaves. A little hokora stands to one side.
 - **The ski ground at night.** The footprints in the snow come after you a step at a time now, toward wherever you're standing, so you can hear them coming. Whatever's at the bath is standing at the far side in the steam, where you can see her, before the water. The writing on the ticket window is your name, in the frost, the wrong way round. And at the top of the lift she's there to be seen from the chair well before you arrive, and leaves her footprints where she stood.
 - The shrine at the festival is built of old stone: weathered stone-block paving and a stone plinth and steps under the hall.
@@ -92,6 +87,10 @@ Versions before 1.3.0 weren't tagged at the time; their entries were written up 
 - The ground under her room is country now, like the land round it, instead of a big flat bare square.
 
 ### Fixed
+
+- The long, square-edged strip of water round the town's west and north sides is gone. It was left over from the map; it's grass and trees now, level with the land round it.
+- You could find yourself sharing a house with a classmate, who came home every evening to the other bedroom. You live on your own now: nobody else is given a room in your house.
+
 - The vending machines in the hamlets were the old kind and all faced the same way. They're the new machines now, facing the lane, and the tobacco shop has a cigarette machine.
 - Snow and lantern caps no longer float above the ski ground's lamp posts and stone lanterns, and the tips of the lodge's eaves sit down on the roof instead of hanging half a block over it.
 - The ski ground's ticket window no longer offers you a run at the same moment it has something else to show you.
