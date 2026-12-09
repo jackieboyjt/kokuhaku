@@ -1973,7 +1973,7 @@ public final class RunManager {
     }
 
     /** You walk to bed, the camera fades out, and the night happens in the dark. */
-    private static void goToSleep(MinecraftServer server, RunState s) {
+    static void goToSleep(MinecraftServer server, RunState s) {
         waitedAwake.clear();
         if (transitioning) return;
         s.bedtime = s.minute;

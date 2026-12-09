@@ -747,7 +747,41 @@ final class Keepsakes {
         }
     }
 
-    /** Developer testing only: KOKUHAKU_STAGE=keep_<name> sets up one of these (keep_fixation: the stares; keep_day: start on KOKUHAKU_DAY, default 9, and play on). */
+    /**
+     * Developer testing only (keep_nights): a day at a time from KOKUHAKU_DAY (default 21), each one an evening at home
+     * (past seven, for the blackout) and then bed, so the end of the month goes by in a few minutes. step: 0 morning, 1 evening.
+     */
+    private static void devNights(ServerPlayerEntity p, RunState s, int step) {
+        if (p.isRemoved() || s.status != RunState.Status.PLAYING) {
+            Kokuhaku.LOG.info("NIGHTS dev: over on day {}, {}", s.day, s.status);
+            return;
+        }
+        if (RunManager.inBedScene() || Talk.waiting(p)) {
+            // Whatever's being asked, the first answer.
+            if (Talk.waiting(p)) RunManager.later(60, () -> {
+                if (Talk.waiting(p)) {
+                    Kokuhaku.LOG.info("NIGHTS dev: answering the first of {} on day {}", Talk.answers(p), s.day);
+                    Talk.choose(p, 0);
+                }
+            });
+            RunManager.later(80, () -> devNights(p, s, step));
+            return;
+        }
+        if (step == 0) {
+            long students = p.getServerWorld().getEntitiesByClass(StudentEntity.class, p.getBoundingBox().expand(1000), e -> e.getSkin() < Roster.TOTAL).size();
+            Kokuhaku.LOG.info("NIGHTS dev: day {} {}{}, dead {} of {}, students about {}, notes {}, shadow {}", s.day, Schedule.WEEKDAYS[Schedule.weekday(s.day)],
+                    Schedule.isSnowDay(s.day) ? " (snow)" : "", s.dead.size(), Roster.active(Math.max(1, s.party.size())).size(), students, s.notes.size(), s.shadow.size());
+            RunManager.devShot(p);
+            s.minute = Schedule.EVENING + 50;
+            RunManager.later(700, () -> devNights(p, s, 1));
+        } else {
+            s.minute = Math.max(s.minute, Schedule.AFTER_SCHOOL + 10);
+            RunManager.goToSleep(p.server, s);
+            RunManager.later(200, () -> devNights(p, s, 0));
+        }
+    }
+
+    /** Developer testing only: KOKUHAKU_STAGE=keep_<name> sets up one of these (keep_fixation: the stares; keep_day: start on KOKUHAKU_DAY, default 9, and play on; keep_nights: see devNights). */
     static boolean dev(ServerPlayerEntity p, RunState s, String stage) {
         if (stage == null || !stage.startsWith("keep_")) return false;
         String what = stage.substring(5).toUpperCase();
@@ -757,6 +791,14 @@ final class Keepsakes {
             String day = System.getenv("KOKUHAKU_DAY");
             s.day = day == null ? 9 : Integer.parseInt(day.trim());
             RunManager.sendState(p, s);
+            return true;
+        }
+        if (what.equals("NIGHTS")) {
+            String day = System.getenv("KOKUHAKU_DAY");
+            s.day = day == null ? 21 : Integer.parseInt(day.trim());
+            s.chains = 99;
+            RunManager.sendState(p, s);
+            RunManager.later(300, () -> devNights(p, s, 0));
             return true;
         }
         if (what.equals("FIXATION")) {
