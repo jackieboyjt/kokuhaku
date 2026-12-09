@@ -33,7 +33,7 @@ import java.util.Map;
  */
 public final class SkiParty {
     /** Your seat on the chair: a little left of the rope, so whoever's beside you is on the middle of it. */
-    public static final double MY_SEAT = -0.34;
+    public static final double MY_SEAT = -1.01;
     /** The chair hangs this far under the rope: the grip, the seat and the footrest. */
     private static final double SEAT_UNDER_ROPE = 2.2, RIDER_EYE_OVER_SEAT = 1.05;
     private static final double CHAIR_WIDE = 2.7;
@@ -229,6 +229,8 @@ public final class SkiParty {
     /** Your own eyes on the chair: in your seat, beside them, rather than on the rope. */
     static Vec3d seat(Vec3d rope, Vec3d heading) {
         Vec3d right = new Vec3d(-heading.z, 0, heading.x);
-        return rope.add(right.multiply(MY_SEAT)).add(0, -SEAT_UNDER_ROPE + RIDER_EYE_OVER_SEAT, 0);
+        Vec3d forward = new Vec3d(heading.x, 0, heading.z).normalize();
+        // Leant forward on the bar, so whoever's beside you is at your shoulder rather than in front of your face.
+        return rope.add(right.multiply(MY_SEAT)).add(forward.multiply(0.3)).add(0, -SEAT_UNDER_ROPE + RIDER_EYE_OVER_SEAT, 0);
     }
 }

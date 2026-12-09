@@ -352,16 +352,15 @@ final class SkiPiste {
                 Point a = run.get(i - 8), p = run.get(i), b = run.get(i + 8);
                 double h0 = Math.atan2(p.z - a.z, p.x - a.x), h1 = Math.atan2(b.z - p.z, b.x - p.x);
                 double turn = MathHelper.wrapDegrees(Math.toDegrees(h1 - h0));
-                if (Math.abs(turn) < 28) continue;
+                if (Math.abs(turn) < 18) continue;
                 // Turning towards +side means the outside's the other way.
                 int out = turn > 0 ? -1 : 1;
                 Point q = run.get(i + 2);
                 double off = p.half + 2.2;
                 Vec3d from = new Vec3d(p.x + p.sx * off * out, 0, p.z + p.sz * off * out), to = new Vec3d(q.x + q.sx * off * out, 0, q.z + q.sz * off * out);
-                if (offPiste(from.x, from.z) < 1.2 || distanceToLift(from.x, from.z) < 4 || restArea((int) from.x, (int) from.z)) continue;
-                BlockPos foot = SkiResort.onTheSnow(world, from.x, from.z), end = SkiResort.onTheSnow(world, to.x, to.z);
+                if (offPiste(from.x, from.z) < 0.8 || distanceToLift(from.x, from.z) < 4 || restArea((int) from.x, (int) from.z)) continue;
                 double y0 = SkiGrounds.snowTop(world, from.x, from.z), y1 = SkiGrounds.snowTop(world, to.x, to.z);
-                if (Math.abs(y1 - y0) > 2.5 || Math.abs(foot.getY() - end.getY()) > 3) continue;
+                if (Math.abs(y1 - y0) > 3.5) continue;
                 Vec3d mid = new Vec3d((from.x + to.x) / 2, (y0 + y1) / 2 + 0.55, (from.z + to.z) / 2);
                 Vec3d d = new Vec3d(to.x - from.x, y1 - y0, to.z - from.z);
                 float len = (float) d.length() + 0.05f;

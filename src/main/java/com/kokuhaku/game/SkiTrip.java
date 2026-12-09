@@ -488,14 +488,14 @@ final class SkiTrip {
         List<StudentEntity> others = new ArrayList<>(going);
         if (with != null) others.remove(with);
         java.util.Collections.shuffle(others, random);
-        // Your chair: you, them beside you, and two more on the end. Then the chairs ahead, full of the class.
+        // Your chair: you on the end, them beside you, and two more on the far side. Then the chairs ahead, full of the class.
         int k = 0;
-        if (with != null) addCrew(with, SkiCrew.RIDER, 0.34, 0);
+        if (with != null) addCrew(with, SkiCrew.RIDER, -0.34, 0);
         double[] seats = {-1.01, -0.34, 0.34, 1.01};
         for (int c = 0; c < 6 && k < others.size(); c++) {
             double ahead = c == 0 ? 0 : c * CHAIR_APART;
             for (double seat : seats) {
-                if (c == 0 && (seat == -0.34 || seat == 0.34)) continue;
+                if (c == 0 && (seat == -1.01 || seat == -0.34)) continue;
                 if (k >= others.size()) break;
                 // Nobody on the near end of every other chair: they come up in threes as well as fours.
                 if (c > 0 && seat == -1.01 && c % 2 == 0) continue;
