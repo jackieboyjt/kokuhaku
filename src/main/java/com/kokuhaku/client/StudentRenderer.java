@@ -64,7 +64,7 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
     /** Once you've gone over you're nowhere near your own hitbox, and you still need to be drawn. */
     @Override
     public boolean shouldRender(StudentEntity entity, net.minecraft.client.render.Frustum frustum, double x, double y, double z) {
-        return JumpscareScreen.youFall > 0f && entity.getPeek() == StudentEntity.TIED || super.shouldRender(entity, frustum, x, y, z);
+        return JumpscareScreen.youFall > 0f && entity.getPeek() == StudentEntity.TIED || SkiParty.pose(entity) != null || super.shouldRender(entity, frustum, x, y, z);
     }
 
     public StudentRenderer(EntityRendererFactory.Context ctx) {
@@ -393,6 +393,13 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
         if (inTown) Mannerisms.frame(entity, exactly);
         float seated = inTown ? Mannerisms.sat(entity) : sitting ? 1f : 0f;
         model.riding = sitting || seated > 0.01f; // the vanilla riding pose is a seated pose
+        // On the mountain with the class: on skis, in the snow or on the chairlift, and drawn where your scene has them.
+        SkiParty.Pose ski = inTown ? SkiPoses.of(entity) : null;
+        if (ski != null) {
+            SkiPoses.before(model, ski);
+            if (ski.feet() != null) exactly = ski.feet();
+            bodyYaw = ski.yaw();
+        }
         model.setAngles(entity, limbPos, limbSpeed, age, MathHelper.wrapDegrees(headYaw - bodyYaw), pitch);
         // Everyone shares this model, and nothing else clears a tilted head, or a body she bent at the waist.
         model.head.roll = 0f;
@@ -410,7 +417,7 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
             bodyYaw = Dragging.yawOf(Dragging.way()) + (hauling ? 180f : 0f);
         }
         // The dispatcher puts a shadow where the entity is, which down the hall isn't quite where she's drawn.
-        shadowRadius = hall ? 0f : SHADOW;
+        shadowRadius = hall || ski != null && ski.feet() != null ? 0f : SHADOW;
         if (hauling) HerPoses.hauling(model, age, Cutscene.heaveLook());
         if (dragged) HerPoses.dragged(model, age);
         if (tiedUp) HerPoses.tied(model);
@@ -428,7 +435,7 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
             model.head.yaw = MathHelper.lerp(w, model.head.yaw, MathHelper.sin(age * 0.45f) * 0.16f);
         }
         if (pose != Pose.NONE) plead(age);
-        boolean humanNow = pose == Pose.NONE && !MenuScene.isMenuGirl(entity) && !com.kokuhaku.world.MenuRoom.holds(entity) && entity.getPeek() == 0
+        boolean humanNow = ski == null && pose == Pose.NONE && !MenuScene.isMenuGirl(entity) && !com.kokuhaku.world.MenuRoom.holds(entity) && entity.getPeek() == 0
                 && (entity.getMainHandStack().isEmpty() || entity.getMainHandStack().isOf(ModItems.CHALK));
         if (humanNow) Mannerisms.apply(model, entity, age, limbPos, limbSpeed, sitting);
         // Up as they step out into it and down again under cover, rather than there and gone.
@@ -440,6 +447,7 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
         }
         model.hat.copyTransform(model.head);
         FolkPoses.pose(model, entity, age, limbSpeed);
+        if (ski != null) SkiPoses.angles(model, entity, ski, age, exactly.add(0, 1.5, 0));
         ItemStack held = entity.getMainHandStack();
         // In the room at the end, the last scene drives her head and the bat.
         boolean endRoom = com.kokuhaku.world.MenuRoom.holds(entity) && !MenuScene.isActive() && who < StudentEntity.DRAGGED;
@@ -561,10 +569,10 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
         if (tiedUp) light = LightmapTextureManager.pack(11, 0);
         boolean shaded = lit && !glitch && !shape && CharacterShade.on();
         float lyingNow = inTown ? Mannerisms.lying(entity) : 0f;
-        if (lit && !glitch && hold <= 0f && lyingNow < 0.05f && seated < 0.5f && CharacterShade.on()) contactShadow(entity, matrices, consumers, handed, exactly, bodyYaw, dragged, light);
+        if (lit && !glitch && hold <= 0f && lyingNow < 0.05f && seated < 0.5f && (ski == null || !ski.rider() && ski.down() < 1f) && CharacterShade.on()) contactShadow(entity, matrices, consumers, handed, exactly, bodyYaw, dragged, light);
 
         matrices.push();
-        if (hall) {
+        if (hall || ski != null && ski.feet() != null) {
             Vec3d off = exactly.subtract(entity.getLerpedPos(tickDelta));
             matrices.translate(off.x, off.y, off.z);
         }
@@ -602,6 +610,7 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
         }
         matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180f - bodyYaw + spin + (pose == Pose.NONE ? 0f : eased[TURN])));
         if (leaning) matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-side * 13f * leanIn));
+        if (ski != null) SkiPoses.body(matrices, ski);
         float lying = inTown ? Mannerisms.lying(entity) : 0f;
         if (lying > 0f) {
             // Sat up in bed, she lies back from the hips until she's flat, and the covers come up over her.
@@ -660,6 +669,8 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
         } else {
             model.render(matrices, vc, light, OverlayTexture.DEFAULT_UV, r, g, b, 1f);
         }
+        if (ski != null) SkiPoses.gear(matrices, consumers, light, model, entity, ski, age);
+        model.sneaking = false;
         if (tiedUp) {
             matrices.push();
             model.body.rotate(matrices);

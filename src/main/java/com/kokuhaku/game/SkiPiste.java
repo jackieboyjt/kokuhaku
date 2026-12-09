@@ -45,7 +45,7 @@ import static com.kokuhaku.game.SkiResort.words;
  */
 final class SkiPiste {
     /** The groomed width either side of the line, and how far beyond that it's blended back into the mountain. */
-    static final double HALF = 5.5, BLEND = 5, SKI_HEIGHT = 1.5, MOST_TILT = 0.3;
+    static final double HALF = 9.5, NARROW = 5.5, BLEND = 6, SKI_HEIGHT = 1.5, MOST_TILT = 0.3;
     /** Where the line goes: off the summit, the switchbacks, along the foot, and in to the finish. */
     private static final int[][] LINE = {{-282, -618}, {-271, -613}, {-272, -601}, {-287, -590}, {-303, -584}, {-301, -569}, {-285, -555}, {-271, -548},
             {-274, -534}, {-286, -515}, {-302, -502}, {-295, -487}, {-280, -474}, {-289, -459}, {-311, -447}, {-345, -443}, {-380, -444}, {-405, -437},
@@ -54,18 +54,18 @@ final class SkiPiste {
     private static final int REST_X = -302, REST_Z = -502;
     /** Above this, the mountain's bare rock and snow; trees only below. */
     private static final int TREELINE = 212;
-    private static final double GATE_HALF = 2.3, MARKER_EVERY = 16, LAMP_EVERY = 38, LIGHT_EVERY = 11;
+    private static final double GATE_HALF = 3.5, MARKER_EVERY = 16, LAMP_EVERY = 38, LIGHT_EVERY = 11;
 
     private SkiPiste() {
     }
 
     // ------------------------------------------------------------------ the line
 
-    /** The centre line, a point every block or so, round the corners. */
-    private static List<double[]> centre() {
+    /** A line laid out by hand, as a point every block or so, round the corners. */
+    private static List<double[]> centre(int[][] hand) {
         List<double[]> dense = new ArrayList<>();
-        for (int i = 0; i + 1 < LINE.length; i++) {
-            int[] p0 = LINE[Math.max(0, i - 1)], p1 = LINE[i], p2 = LINE[i + 1], p3 = LINE[Math.min(LINE.length - 1, i + 2)];
+        for (int i = 0; i + 1 < hand.length; i++) {
+            int[] p0 = hand[Math.max(0, i - 1)], p1 = hand[i], p2 = hand[i + 1], p3 = hand[Math.min(hand.length - 1, i + 2)];
             for (double t = 0; t < 1; t += 0.02) {
                 double t2 = t * t, t3 = t2 * t;
                 double x = 0.5 * (2 * p1[0] + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3);
@@ -73,7 +73,7 @@ final class SkiPiste {
                 dense.add(new double[]{x + 0.5, z + 0.5});
             }
         }
-        int[] last = LINE[LINE.length - 1];
+        int[] last = hand[hand.length - 1];
         dense.add(new double[]{last[0] + 0.5, last[1] + 0.5});
         List<double[]> out = new ArrayList<>();
         out.add(dense.get(0));
@@ -105,10 +105,55 @@ final class SkiPiste {
     }
 
     /** One of the line's points: where, which way across, how high the snow's laid, and how much it leans. */
-    private record Point(double x, double z, double sx, double sz, double y, double tilt) {
+    private record Point(double x, double z, double sx, double sz, double y, double tilt, double half) {
     }
 
-    private static List<Point> points = List.of();
+    private static List<Point> points = List.of(), family = List.of();
+    /** The family course, off the main run at the mountain's foot and round to the west, back in above the plaza. */
+    private static final int[][] FAMILY = {{-372, -444}, {-398, -452}, {-428, -454}, {-456, -442}, {-476, -418}, {-485, -392}, {-480, -370}, {-468, -356},
+            {-458, -347}};
+    private static final double FAMILY_HALF = 8;
+
+    /**
+     * How wide the run's groomed either side, all the way down: as wide as a whole class abreast wherever the
+     * mountain gives it room, narrowing only on the switchbacks where the traverse below comes back close under the
+     * one above, so the two never run into each other.
+     */
+    private static double[] widths(List<double[]> line) {
+        int n = line.size();
+        double[] half = new double[n];
+        for (int i = 0; i < n; i++) {
+            double clear = Double.MAX_VALUE;
+            for (int j = 0; j < n; j++) {
+                if (Math.abs(i - j) < 40) continue;
+                clear = Math.min(clear, Math.hypot(line.get(i)[0] - line.get(j)[0], line.get(i)[1] - line.get(j)[1]));
+            }
+            half[i] = MathHelper.clamp(clear / 2 - BLEND / 2, NARROW, HALF);
+        }
+        double[] eased = smooth(half, 12);
+        for (int i = 0; i < n; i++) eased[i] = Math.min(eased[i], half[i] + 1.5);
+        return eased;
+    }
+
+    /** How wide the run's groomed either side at the point of it nearest here. */
+    static double halfNear(double x, double z) {
+        double best = Double.MAX_VALUE, half = HALF;
+        for (Point p : points) {
+            double d = (p.x - x) * (p.x - x) + (p.z - z) * (p.z - z);
+            if (d < best) {
+                best = d;
+                half = p.half;
+            }
+        }
+        return half;
+    }
+
+    /** How far a spot is out past the groomed edge of the run, nearest; less than nothing on it. */
+    static double offPiste(double x, double z) {
+        double best = Double.MAX_VALUE;
+        for (Point p : points) best = Math.min(best, Math.hypot(p.x - x, p.z - z) - p.half);
+        return best;
+    }
 
     /**
      * Lays the run: works out the height of the snow all the way down, grooms it in, and gives back the way down
@@ -116,7 +161,7 @@ final class SkiPiste {
      */
     static List<Vec3d> lay(ServerWorld world) {
         long started = System.currentTimeMillis();
-        List<double[]> line = centre();
+        List<double[]> line = centre(LINE);
         int n = line.size();
         double[] nat = new double[n], tilt = new double[n], sx = new double[n], sz = new double[n];
         for (int i = 0; i < n; i++) {
@@ -142,10 +187,15 @@ final class SkiPiste {
         tilt = smooth(tilt, 10);
         // Level across where it comes in to the plaza.
         for (int i = 0; i < n; i++) tilt[i] *= MathHelper.clamp((prof[i] - FLOOR) / 6, 0, 1);
+        double[] half = widths(line);
         List<Point> pts = new ArrayList<>();
-        for (int i = 0; i < n; i++) pts.add(new Point(line.get(i)[0], line.get(i)[1], sx[i], sz[i], prof[i], tilt[i]));
+        for (int i = 0; i < n; i++) pts.add(new Point(line.get(i)[0], line.get(i)[1], sx[i], sz[i], prof[i], tilt[i], half[i]));
         points = pts;
-        int columns = groom(world, pts);
+        int columns = groom(world, pts, List.of());
+        columns += family(world, pts);
+        List<Point> both = new ArrayList<>(pts);
+        both.addAll(family);
+        points = both;
         List<Vec3d> way = new ArrayList<>();
         for (int i = 0; i < n; i += 2) way.add(new Vec3d(pts.get(i).x, pts.get(i).y + SKI_HEIGHT, pts.get(i).z));
         if ((n - 1) % 2 != 0) way.add(new Vec3d(pts.get(n - 1).x, pts.get(n - 1).y + SKI_HEIGHT, pts.get(n - 1).z));
@@ -156,7 +206,7 @@ final class SkiPiste {
     }
 
     /** Which point of the line each column's nearest, and the snow's height there. */
-    private static int groom(ServerWorld world, List<Point> pts) {
+    private static int groom(ServerWorld world, List<Point> pts, List<Point> keep) {
         double reach = HALF + BLEND;
         int r = (int) Math.ceil(reach) + 1;
         Map<Long, int[]> nearest = new HashMap<>();
@@ -178,15 +228,69 @@ final class SkiPiste {
             }
         }
         for (int[] c : nearest.values()) {
+            if (onIt(keep, c[0] + 0.5, c[1] + 0.5)) continue;
             Point p = pts.get(c[2]);
             double dx = c[0] + 0.5 - p.x, dz = c[1] + 0.5 - p.z;
             double across = dx * p.sx + dz * p.sz, away = Math.sqrt(dx * dx + dz * dz);
             int natural = terrain(world, c[0], c[1]);
             double target = p.y + p.tilt * across;
-            if (away > HALF) target = MathHelper.lerp(smoothstep((away - HALF) / BLEND), target, natural);
-            column(world, c[0], c[1], natural, target, away <= HALF + 1.5);
+            if (away > p.half) target = MathHelper.lerp(smoothstep((away - p.half) / BLEND), target, natural);
+            column(world, c[0], c[1], natural, target, away <= p.half + 1.5);
         }
         return nearest.size();
+    }
+
+    /** Whether a spot's on the groomed part of any of these points' run. */
+    private static boolean onIt(List<Point> run, double x, double z) {
+        for (Point q : run) if (Math.hypot(q.x - x, q.z - z) < q.half + 1.5) return true;
+        return false;
+    }
+
+    /**
+     * The family course: a broad, easy way down for beginners, leaving the main run where it comes off the
+     * mountain's foot and swinging out west through the trees in two long lazy turns before it comes back in above
+     * the plaza. Never steep, and wide enough for a class learning to snowplough all at once.
+     */
+    private static int family(ServerWorld world, List<Point> main) {
+        List<double[]> line = centre(FAMILY);
+        int n = line.size();
+        double[] nat = new double[n], sx = new double[n], sz = new double[n];
+        for (int i = 0; i < n; i++) {
+            double[] a = line.get(Math.max(0, i - 2)), b = line.get(Math.min(n - 1, i + 2));
+            double dx = b[0] - a[0], dz = b[1] - a[1], len = Math.max(1e-6, Math.hypot(dx, dz));
+            sx[i] = -dz / len;
+            sz[i] = dx / len;
+            nat[i] = terrain(world, (int) Math.floor(line.get(i)[0]), (int) Math.floor(line.get(i)[1]));
+        }
+        double top = nearestOn(main, line.get(0)), bottom = nearestOn(main, line.get(n - 1));
+        double[] prof = smooth(nat, 9);
+        for (int pass = 0; pass < 4; pass++) {
+            prof[0] = top;
+            for (int i = 1; i < n; i++) prof[i] = Math.min(prof[i], prof[i - 1] - 0.03);
+            prof[n - 1] = bottom;
+            for (int i = n - 2; i >= 0; i--) prof[i] = Math.max(prof[i], prof[i + 1] + 0.03);
+            prof = smooth(prof, 6);
+        }
+        prof[0] = top;
+        prof[n - 1] = bottom;
+        for (int i = 1; i < n; i++) prof[i] = Math.min(prof[i], prof[i - 1] - 0.01);
+        List<Point> pts = new ArrayList<>();
+        double steepest = 0;
+        for (int i = 0; i < n; i++) {
+            pts.add(new Point(line.get(i)[0], line.get(i)[1], sx[i], sz[i], prof[i], 0, FAMILY_HALF));
+            if (i >= 6) steepest = Math.max(steepest, (prof[i - 6] - prof[i]) / 6);
+        }
+        family = pts;
+        int columns = groom(world, pts, main);
+        Kokuhaku.LOG.info("Family course laid: {} blocks long, from {} down to {}, steepest {} in 10, {} columns groomed", n, (int) top, (int) bottom, Math.round(steepest * 100) / 10.0, columns);
+        return columns;
+    }
+
+    /** The snow's height on a run at the point of it nearest here. */
+    private static double nearestOn(List<Point> run, double[] here) {
+        Point best = run.get(0);
+        for (Point p : run) if (Math.hypot(p.x - here[0], p.z - here[1]) < Math.hypot(best.x - here[0], best.z - here[1])) best = p;
+        return best.y;
     }
 
     /** One column of the run: trees and bushes off it, made up or cut down to the height, and snow on top. */
@@ -226,7 +330,97 @@ final class SkiPiste {
         int[] marks = markers(world, way, gateEvery);
         finish(world, way);
         start(world, way);
-        Kokuhaku.LOG.info("Ski run dressed: {} trees, {} floodlights, {} gates, {} piste flags", trees, lamps, marks[0], marks[1]);
+        int fenced = fences(world);
+        int boards = boards(world);
+        Kokuhaku.LOG.info("Ski run dressed: {} trees, {} floodlights, {} gates, {} piste flags, {} blocks of snow fence on the turns, {} signs along the runs", trees, lamps, marks[0], marks[1], fenced, boards);
+    }
+
+    /** The main run's points, without the family course's. */
+    private static List<Point> mainRun() {
+        return points.subList(0, points.size() - family.size());
+    }
+
+    /**
+     * Orange snow fence round the outside of every hard turn, a little past the groomed edge, on its stakes: what
+     * stops a class of beginners who've lost it from going off into the trees.
+     */
+    private static int fences(ServerWorld world) {
+        int built = 0;
+        for (List<Point> run : List.of(mainRun(), family)) {
+            int n = run.size();
+            for (int i = 8; i + 10 < n; i += 2) {
+                Point a = run.get(i - 8), p = run.get(i), b = run.get(i + 8);
+                double h0 = Math.atan2(p.z - a.z, p.x - a.x), h1 = Math.atan2(b.z - p.z, b.x - p.x);
+                double turn = MathHelper.wrapDegrees(Math.toDegrees(h1 - h0));
+                if (Math.abs(turn) < 28) continue;
+                // Turning towards +side means the outside's the other way.
+                int out = turn > 0 ? -1 : 1;
+                Point q = run.get(i + 2);
+                double off = p.half + 2.2;
+                Vec3d from = new Vec3d(p.x + p.sx * off * out, 0, p.z + p.sz * off * out), to = new Vec3d(q.x + q.sx * off * out, 0, q.z + q.sz * off * out);
+                if (offPiste(from.x, from.z) < 1.2 || distanceToLift(from.x, from.z) < 4 || restArea((int) from.x, (int) from.z)) continue;
+                BlockPos foot = SkiResort.onTheSnow(world, from.x, from.z), end = SkiResort.onTheSnow(world, to.x, to.z);
+                double y0 = SkiGrounds.snowTop(world, from.x, from.z), y1 = SkiGrounds.snowTop(world, to.x, to.z);
+                if (Math.abs(y1 - y0) > 2.5 || Math.abs(foot.getY() - end.getY()) > 3) continue;
+                Vec3d mid = new Vec3d((from.x + to.x) / 2, (y0 + y1) / 2 + 0.55, (from.z + to.z) / 2);
+                Vec3d d = new Vec3d(to.x - from.x, y1 - y0, to.z - from.z);
+                float len = (float) d.length() + 0.05f;
+                String key = "fence:" + (run == family ? "f" : "m") + ":" + i;
+                box(world, key, mid, "minecraft:orange_stained_glass", SkiResort.along(d), new Vector3f(0.05f, 1.0f, len), new Vector3f());
+                box(world, key + ":stake", new Vec3d(from.x, y0 + 0.6, from.z), "minecraft:stripped_spruce_log", new Quaternionf(), new Vector3f(0.1f, 1.3f, 0.1f), new Vector3f());
+                built++;
+            }
+        }
+        return built;
+    }
+
+    /** One sign along a run: on its post at the edge, facing whoever's coming down. */
+    private static boolean board(ServerWorld world, List<Point> run, int i, int side, String... lines) {
+        if (i < 0 || i >= run.size() - 3) return false;
+        Point p = run.get(i), q = run.get(i + 3);
+        double off = p.half + 1.4;
+        BlockPos at = SkiResort.onTheSnow(world, p.x + p.sx * off * side, p.z + p.sz * off * side);
+        if (!world.isAir(at) && !world.getBlockState(at).isOf(Blocks.SNOW)) return false;
+        Vec3d facing = new Vec3d(p.x - q.x, 0, p.z - q.z);
+        sign(world, at, Blocks.SPRUCE_SIGN.getDefaultState().with(Properties.ROTATION, SkiResort.facing(facing)), lines);
+        return true;
+    }
+
+    /**
+     * Signs along the runs: the distance left every couple of hundred metres, slow-down boards above the hard turns
+     * and where the two courses meet, the family course's own boards, and the way to it off the main run.
+     */
+    private static int boards(ServerWorld world) {
+        List<Point> main = mainRun();
+        int put = 0, n = main.size();
+        double along = 0;
+        int next = 100;
+        for (int i = 1; i < n; i++) {
+            along += Math.hypot(main.get(i).x - main.get(i - 1).x, main.get(i).z - main.get(i - 1).z);
+            if (along < next) continue;
+            next += 150;
+            int left = (int) Math.round((totalLength(main) - along) / 10) * 10;
+            if (left < 60) break;
+            if (board(world, main, i, i % 2 == 0 ? 1 : -1, "山頂コース", "Summit Course", "ゴールまで " + left + "m", left + " m to the finish")) put++;
+        }
+        if (!family.isEmpty()) {
+            int branch = 0;
+            for (int i = 0; i < n; i++) if (Math.hypot(main.get(i).x - family.get(0).x, main.get(i).z - family.get(0).z) < Math.hypot(main.get(branch).x - family.get(0).x, main.get(branch).z - family.get(0).z)) branch = i;
+            if (board(world, main, branch - 30, -1, "← ファミリーコース", "Family Course", "初級 · Beginners", "ゆっくり · Slow")) put++;
+            if (board(world, main, branch - 30, 1, "山頂コース →", "Summit Course", "上級 · Experts", "")) put++;
+            int f = family.size();
+            if (board(world, family, 12, 1, "● ファミリーコース", "Family Course", "初級 · " + (int) totalLength(family) + "m", "ゆっくり滑ろう")) put++;
+            if (board(world, family, f / 2, -1, "スピード注意", "Slow down", "初心者が", "Beginners about")) put++;
+            if (board(world, family, f - 28, 1, "合流注意", "Runs join", "ゆっくり", "Slow")) put++;
+            if (board(world, main, n - 60, -1, "合流注意 ←", "Family Course", "joins here", "ゆっくり")) put++;
+        }
+        return put;
+    }
+
+    private static double totalLength(List<Point> run) {
+        double length = 0;
+        for (int i = 1; i < run.size(); i++) length += Math.hypot(run.get(i).x - run.get(i - 1).x, run.get(i).z - run.get(i - 1).z);
+        return length;
     }
 
     private static double distanceToLift(double x, double z) {
@@ -259,9 +453,9 @@ final class SkiPiste {
                 for (int row = 0; row < 2; row++) {
                     int h = hash(i * 7 + row, s + 3);
                     if (row == 0 && h % 2 == 0 || row == 1 && h % 3 != 0) continue;
-                    double off = HALF + BLEND + 1.5 + (row == 0 ? h % 3 : 5 + h % 6);
+                    double off = p.half + BLEND + 1.5 + (row == 0 ? h % 3 : 5 + h % 6);
                     int x = (int) Math.floor(p.x + p.sx * off * s), z = (int) Math.floor(p.z + p.sz * off * s);
-                    if (fromLine(x + 0.5, z + 0.5) < HALF + BLEND + 1 || distanceToLift(x + 0.5, z + 0.5) < 6 || restArea(x, z)) continue;
+                    if (offPiste(x + 0.5, z + 0.5) < BLEND + 1 || distanceToLift(x + 0.5, z + 0.5) < 6 || restArea(x, z)) continue;
                     if (x >= SkiResort.PAD_WEST - 2 && x <= SkiResort.PAD_EAST + 2 && z >= SkiResort.PAD_NORTH - 2) continue;
                     int foot = terrain(world, x, z);
                     if (Math.abs(terrain(world, x + 2, z) - foot) > 3 || Math.abs(terrain(world, x, z + 2) - foot) > 3) continue;
@@ -283,7 +477,7 @@ final class SkiPiste {
         int snowed = 0;
         for (int i = 0; i < points.size(); i += 4) {
             Point p = points.get(i);
-            for (double off = HALF + BLEND; off <= 24; off += 1.5) {
+            for (double off = p.half + BLEND; off <= p.half + 18; off += 1.5) {
                 for (int s : new int[]{-1, 1}) {
                     for (int along = -2; along <= 2; along += 2) {
                         double x = p.x + p.sx * off * s - p.sz * along, z = p.z + p.sz * off * s + p.sx * along;
@@ -335,7 +529,7 @@ final class SkiPiste {
         double ox = p.x - (a.x + b.x) / 2, oz = p.z - (a.z + b.z) / 2, len = Math.max(1e-6, Math.hypot(ox, oz));
         ox /= len;
         oz /= len;
-        int cx = (int) Math.floor(p.x + ox * (HALF + 7)), cz = (int) Math.floor(p.z + oz * (HALF + 7));
+        int cx = (int) Math.floor(p.x + ox * (p.half + 7)), cz = (int) Math.floor(p.z + oz * (p.half + 7));
         int floor = (int) Math.round(p.y);
         rest = new BlockPos(cx, floor, cz);
         // Facing the run: the door on whichever side looks back at the line.
@@ -427,7 +621,7 @@ final class SkiPiste {
             if (along < nextPole) continue;
             nextPole += LAMP_EVERY;
             int s = poles % 2 == 0 ? 1 : -1;
-            double off = HALF + BLEND - 0.5;
+            double off = p.half + BLEND - 0.5;
             int x = (int) Math.floor(p.x + p.sx * off * s), z = (int) Math.floor(p.z + p.sz * off * s);
             if (distanceToLift(x, z) < 4 || restArea(x, z)) continue;
             int foot = terrain(world, x, z);
@@ -464,7 +658,7 @@ final class SkiPiste {
             if (along >= nextFlag) {
                 nextFlag += MARKER_EVERY;
                 for (int s : new int[]{-1, 1}) {
-                    BlockPos flag = SkiResort.onTheSnow(world, here.x + side.x * (HALF + 0.6) * s, here.z + side.z * (HALF + 0.6) * s);
+                    BlockPos flag = SkiResort.onTheSnow(world, here.x + side.x * (halfNear(here.x, here.z) + 0.6) * s, here.z + side.z * (halfNear(here.x, here.z) + 0.6) * s);
                     if (!world.getBlockState(flag).isAir() && !world.getBlockState(flag).isOf(Blocks.SNOW)) continue;
                     set(world, flag, (flags % 2 == 0 ? Blocks.ORANGE_BANNER : Blocks.BLACK_BANNER).getDefaultState().with(Properties.ROTATION, SkiResort.facing(side.multiply(-s))));
                     flags++;
@@ -498,7 +692,7 @@ final class SkiPiste {
         Vec3d start = way.get(0), next = way.get(Math.min(way.size() - 1, 3));
         Vec3d heading = new Vec3d(next.x - start.x, 0, next.z - start.z).normalize(), side = new Vec3d(-heading.z, 0, heading.x);
         BlockPos at = SkiResort.onTheSnow(world, start.x + side.x * 4.5, start.z + side.z * 4.5);
-        sign(world, at, Blocks.DARK_OAK_SIGN.getDefaultState().with(Properties.ROTATION, SkiResort.facing(heading.multiply(-1))), "上級 山頂コース", "Summit Course", "Expert · 1.2 km", "↓ スタート");
+        sign(world, at, Blocks.DARK_OAK_SIGN.getDefaultState().with(Properties.ROTATION, SkiResort.facing(heading.multiply(-1))), "上級 山頂コース", "Summit Course", "Expert · " + (int) totalLength(mainRun()) + " m", "↓ スタート");
         for (int s : new int[]{-1, 1}) {
             BlockPos pole = SkiResort.onTheSnow(world, start.x + side.x * 2.5 * s, start.z + side.z * 2.5 * s);
             set(world, pole, Blocks.DARK_OAK_FENCE.getDefaultState());

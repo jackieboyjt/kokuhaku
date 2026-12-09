@@ -269,6 +269,7 @@ public final class RunManager {
         Noticed.clear();
         Noticeboard.clear();
         SkiSlope.clear();
+        SkiTrip.clear();
         People.reset();
         Chatter.reset();
         Romance.clear();
@@ -607,6 +608,7 @@ public final class RunManager {
         // Off the train or the mountain first, so they're saved standing somewhere and not busy.
         TrainRide.leave(player);
         SkiSlope.leave(player);
+        SkiTrip.leave(player);
         // What they had on them goes in the next save, even though they won't be here for it.
         if (s.party.contains(player.getUuid())) savedBags.put(player.getUuid().toString(), player.getInventory().writeNbt(new net.minecraft.nbt.NbtList()));
         lessonPending.remove(player.getUuid());
@@ -808,6 +810,11 @@ public final class RunManager {
 
     static void holdClock(boolean held) {
         if (held) transitioning = true;
+    }
+
+    /** Whatever held the clock on your own is over. In a party, someone else's night may still be holding it. */
+    static void releaseClock(RunState s) {
+        if (s.party.size() <= 1) transitioning = false;
     }
 
     static void setBusy(ServerPlayerEntity p, boolean scene) {
@@ -1223,6 +1230,7 @@ public final class RunManager {
         SchoolLife.tick(server, s, living(server), town);
         TrainRide.tick(s, living(server), town);
         if (ticks % 20 == 0) SkiSlope.tick(s, living(server), town);
+        SkiTrip.tick(server, s);
         Festival.tick(server, s, town);
         Pe.tick(s);
         Chase.tick(s);
@@ -1344,7 +1352,8 @@ public final class RunManager {
         }
         boolean school = Schedule.isSchoolDay(s.day);
 
-        if (school) {
+        // The second years' ski trip: once the coaches have gone, there's nobody to teach and nobody to teach them.
+        if (school && !SkiTrip.schoolOff(s)) {
             if (m == Schedule.HOMEROOM) announceAll(server, "Homeroom", "Room " + Schedule.roomKey(Schedule.HOMEROOM_2A));
             if (m == Schedule.HOMEROOM + 3 && !Festival.on(s) && !Living.active(s) && !Kept.on(s)) register(server, s);
             List<String> subjects = Schedule.subjects(s.seed, Schedule.weekday(s.day));
@@ -1385,6 +1394,7 @@ public final class RunManager {
         Knock.minute(s, living(server));
         Teachers.update(server, s, town);
         Festival.minute(server, s, living(server), town);
+        SkiTrip.minute(server, s, living(server), town);
         Phone.minute(server, s, living(server), town);
         Outings.minute(server, s, living(server));
         Weekends.minute(server, s, living(server));
@@ -4712,6 +4722,7 @@ public final class RunManager {
             });
             case "matsuri" -> later(60, () -> Festival.devTour(p, s, town));
             case "slopes" -> later(60, () -> SkiSlope.devTour(p, s, town));
+            case "skitrip" -> later(60, () -> SkiTrip.dev(p, s, town));
             case "skinight" -> later(60, () -> SkiGrounds.dev(p, s, town));
             case "trail" -> later(60, () -> NightTrail.dev(p, s));
             case "outage" -> later(60, () -> Outage.dev(p, s, true));

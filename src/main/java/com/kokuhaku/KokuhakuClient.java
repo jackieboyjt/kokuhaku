@@ -126,6 +126,7 @@ public class KokuhakuClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(com.kokuhaku.client.Snowfall::tick);
         ClientTickEvents.END_CLIENT_TICK.register(com.kokuhaku.client.TrailScene::tick);
         ClientTickEvents.END_CLIENT_TICK.register(com.kokuhaku.client.Mannerisms::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(com.kokuhaku.client.SkiParty::tick);
         ClientTickEvents.END_CLIENT_TICK.register(com.kokuhaku.client.VoicePlayer::tick);
         WorldRenderEvents.END.register(context -> com.kokuhaku.client.PhotoAlbum.frameDrawn());
         WorldRenderEvents.END.register(context -> com.kokuhaku.client.FilmLook.worldDrawn());
@@ -265,6 +266,7 @@ public class KokuhakuClient implements ClientModInitializer {
             client.execute(() -> Cutscene.start(type, cam, look, head, foot, ticks, text));
         });
         net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.AFTER_ENTITIES.register(com.kokuhaku.client.ChalkBoard::render);
+        net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.AFTER_ENTITIES.register(com.kokuhaku.client.SkiParty::renderChairs);
         BlockRenderLayerMap.INSTANCE.putBlocks(RenderLayer.getCutout(), ModBlocks.EVIDENCE, ModBlocks.PHOTOS);
         com.kokuhaku.client.MachineModels.init();
         BlockRenderLayerMap.INSTANCE.putBlocks(RenderLayer.getCutout(), com.kokuhaku.block.StreetBlocks.CUTOUT);

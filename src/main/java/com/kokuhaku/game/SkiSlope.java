@@ -168,6 +168,11 @@ final class SkiSlope {
         return Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z));
     }
 
+    /** The way down the long run, for the class going down it together (SkiTrip). */
+    static List<Vec3d> runWay(ServerWorld world) {
+        return way(world);
+    }
+
     /** The way down, worked out once. */
     private static List<Vec3d> way(ServerWorld world) {
         if (way == null) way = mountains() ? carved(world, SkiPiste.lay(world)) : route();

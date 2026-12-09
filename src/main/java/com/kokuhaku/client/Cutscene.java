@@ -164,7 +164,11 @@ public final class Cutscene {
         bedFoot = foot;
         lightsOut = LIGHTS_OUT.equals(news);
         masked = t == Type.DRAG && MASKED.equals(news);
-        glide = SKI.equals(news) || LIFT.equals(news) ? news : "";
+        // "ski|..." or "lift|...": the glide, and who's going down or up with you (SkiParty).
+        String[] gliding = news.split("\\|", 2);
+        glide = SKI.equals(gliding[0]) || LIFT.equals(gliding[0]) ? gliding[0] : "";
+        if (t == Type.WALK && !glide.isEmpty()) SkiParty.start(glide, gliding.length > 1 ? gliding[1] : "");
+        else SkiParty.stop();
         fromDoor = t == Type.WALK && FROM_DOOR.equals(news);
         skippable = !NO_SKIP.equals(news) && glide.isEmpty();
         text = lightsOut || masked || !skippable || fromDoor ? "" : news;
@@ -214,6 +218,15 @@ public final class Cutscene {
         } else if (t != Type.WARD || !(client.currentScreen instanceof CutsceneScreen)) {
             client.setScreen(new CutsceneScreen());
         }
+    }
+
+    /** Skiing down or riding up, and the line it goes along. */
+    public static boolean gliding() {
+        return type == Type.WALK && !glide.isEmpty() && walker != null;
+    }
+
+    public static PathWalker glideWalker() {
+        return gliding() ? walker : null;
     }
 
     /** Stood at the line, waiting: the scene's clock stops with you. */
@@ -339,6 +352,7 @@ public final class Cutscene {
         Type ended = type;
         type = null;
         if (ended == Type.JOURNEY) Journey.stop();
+        if (ended == Type.WALK) SkiParty.stop();
         roll = 0f;
         MinecraftClient client = MinecraftClient.getInstance();
         if (ended == Type.PEEK && client.player != null) {
@@ -816,6 +830,18 @@ public final class Cutscene {
         double ahead = Math.min(1, q + 4 / Math.max(4, walker.length()));
         bend = MathHelper.wrapDegrees(yawOf(walker.heading(ahead)) - wanted);
         float pitch = ski ? 7f + (float) Math.toDegrees(Math.atan(Math.max(0, walker.drop(q)))) * 0.6f : LIFT_PITCH;
+        // With the class: a glance across at whoever's talking, and on the chair, your own seat beside them.
+        // With the class below you on the run, eyes up a little to keep them in sight over whoever's talking.
+        if (ski && SkiParty.on()) pitch = 2f + (float) Math.toDegrees(Math.atan(Math.max(0, walker.drop(q)))) * 0.4f;
+        Vec3d talker = SkiParty.on() ? SkiParty.speakerAt() : null;
+        if (talker != null) {
+            wanted += MathHelper.wrapDegrees(yawOf(talker.subtract(at)) - wanted) * (ski ? 0.3f : 0.35f);
+            if (!ski) pitch = 7f;
+        }
+        if (SkiParty.riding()) {
+            Vec3d eye = SkiParty.seat(at, walker.heading(q));
+            at = eye.add(0, -LIFT_EYE, 0);
+        }
         long now = System.currentTimeMillis();
         float turn = 1f - (float) Math.exp(-(now - lastFrame) / (ski ? 150.0 : 400.0));
         lastFrame = now;
@@ -856,12 +882,11 @@ public final class Cutscene {
         Vec3d out = right.multiply(bend > 0 ? -1 : 1);
         Vec3d feet = at.add(heading.multiply(2.4)).add(0, -1.5, 0);
         int count = 1 + (int) (hard * 5);
-        net.minecraft.particle.ParticleEffect snow = new net.minecraft.particle.BlockStateParticleEffect(net.minecraft.particle.ParticleTypes.BLOCK, net.minecraft.block.Blocks.SNOW_BLOCK.getDefaultState());
         for (int i = 0; i < count; i++) {
             double spread = (client.world.random.nextDouble() - 0.5) * 0.6;
             Vec3d from = feet.add(out.multiply(0.4 + client.world.random.nextDouble() * 0.3)).add(heading.multiply(spread));
             Vec3d v = out.multiply(0.12 + hard * 0.2).add(0, 0.06 + client.world.random.nextDouble() * 0.08, 0);
-            client.world.addParticle(i % 3 != 0 ? net.minecraft.particle.ParticleTypes.SNOWFLAKE : snow, from.x, from.y, from.z, v.x, v.y, v.z);
+            client.world.addParticle(net.minecraft.particle.ParticleTypes.SNOWFLAKE, from.x, from.y, from.z, v.x, v.y, v.z);
         }
     }
 

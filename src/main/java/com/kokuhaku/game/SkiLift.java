@@ -23,17 +23,17 @@ import static com.kokuhaku.game.SkiResort.snow;
 import static com.kokuhaku.game.SkiResort.words;
 
 /**
- * The chairlift up Mt. Chinetsu, built like a real fixed-grip double: a terminal at each end with the bull wheel
+ * The chairlift up Mt. Chinetsu, built like a real fixed-grip quad: a terminal at each end with the bull wheel
  * the haul rope turns round under a canopy, a loading deck and an operator's hut with its window lit; between
  * them tapered steel towers with a crossarm, a train of sheaves under each rope, a ladder and a lamp; two ropes,
- * one up and one down, and double chairs with a footrest and a safety bar, coming back down empty.
+ * one up and one down, and four-seater chairs with a footrest and a safety bar, coming back down empty.
  * <p>
  * The ropes and the chairs are display entities, so they hang dead straight between the towers; each has a name
  * worked out from where it is, so building again on a Continue doesn't hang a second set.
  */
 final class SkiLift {
     /** Towers every so far, how high they hold the rope, and how far it must keep over the snow and the trees. */
-    private static final double TOWER_EVERY = 32, TOWER = 10, STATION = 5.5, CLEAR = 6, CABLES_APART = 1.6, CHAIR_EVERY = 10;
+    private static final double TOWER_EVERY = 32, TOWER = 10, STATION = 5.5, CLEAR = 6, CABLES_APART = 2.2, CHAIR_EVERY = 8;
 
     /** The chairlift as built: the rope on the side going up, station to station, for riding. */
     private static List<Vec3d> upLine = List.of();
@@ -120,16 +120,16 @@ final class SkiLift {
         box(world, key, at.add(0, 1, 0), block, turn, size, new Vector3f(centre).sub(0, 1, 0));
     }
 
-    /** A chair for two, hanging on its arm under the rope, facing the way it's going. */
+    /** A chair for four, hanging on its arm under the rope, facing the way it's going. */
     static void chair(ServerWorld world, String key, Vec3d grip, Vec3d going) {
         Quaternionf turn = new Quaternionf().rotateY((float) Math.atan2(going.x, going.z));
         box(world, key + ":grip", grip, "minecraft:light_gray_concrete", turn, new Vector3f(0.22f, 0.3f, 0.5f), new Vector3f(0, -0.1f, 0));
         box(world, key + ":arm", grip, "minecraft:gray_concrete", turn, new Vector3f(0.09f, 1.6f, 0.09f), new Vector3f(0, -0.8f, -0.3f));
-        box(world, key + ":back", grip, "minecraft:red_concrete", turn, new Vector3f(1.4f, 0.7f, 0.12f), new Vector3f(0, -1.85f, -0.3f));
-        box(world, key + ":seat", grip, "minecraft:red_concrete", turn, new Vector3f(1.4f, 0.14f, 0.62f), new Vector3f(0, -2.2f, 0f));
-        box(world, key + ":bar", grip, "minecraft:gray_concrete", turn, new Vector3f(1.4f, 0.06f, 0.06f), new Vector3f(0, -1.7f, 0.45f));
-        box(world, key + ":foot", grip, "minecraft:gray_concrete", turn, new Vector3f(1.2f, 0.05f, 0.25f), new Vector3f(0, -2.75f, 0.55f));
-        for (int s : new int[]{-1, 1}) box(world, key + ":rest:" + s, grip, "minecraft:gray_concrete", turn, new Vector3f(0.05f, 0.05f, 0.6f), new Vector3f(s * 0.72f, -1.8f, 0.05f));
+        box(world, key + ":back", grip, "minecraft:red_concrete", turn, new Vector3f(2.7f, 0.7f, 0.12f), new Vector3f(0, -1.85f, -0.3f));
+        box(world, key + ":seat", grip, "minecraft:red_concrete", turn, new Vector3f(2.7f, 0.14f, 0.62f), new Vector3f(0, -2.2f, 0f));
+        box(world, key + ":bar", grip, "minecraft:gray_concrete", turn, new Vector3f(2.7f, 0.06f, 0.06f), new Vector3f(0, -1.7f, 0.45f));
+        box(world, key + ":foot", grip, "minecraft:gray_concrete", turn, new Vector3f(2.5f, 0.05f, 0.25f), new Vector3f(0, -2.75f, 0.55f));
+        for (int s : new int[]{-1, 1}) box(world, key + ":rest:" + s, grip, "minecraft:gray_concrete", turn, new Vector3f(0.05f, 0.05f, 0.6f), new Vector3f(s * 1.37f, -1.8f, 0.05f));
     }
 
     /**
@@ -218,7 +218,7 @@ final class SkiLift {
         }
         BlockPos board = BlockPos.ofFloored(rope.x - dir.x * 5 - side.x * 4, floor, rope.z - dir.z * 5 - side.z * 4);
         if (bottom) {
-            sign(world, board, Blocks.DARK_OAK_SIGN.getDefaultState().with(Properties.ROTATION, SkiResort.facing(dir.multiply(-1))), "第1リフト 乗り場", "No.1 Chairlift", "to the summit", "Bar down · 2 per chair");
+            sign(world, board, Blocks.DARK_OAK_SIGN.getDefaultState().with(Properties.ROTATION, SkiResort.facing(dir.multiply(-1))), "第1リフト 乗り場", "No.1 Chairlift", "to the summit", "Bar down · 4 per chair");
         } else {
             topDeck = new Vec3d(rope.x + dir.x * 1.5, floor, rope.z + dir.z * 1.5);
             BlockPos summit = BlockPos.ofFloored(rope.x + dir.x * 2 + side.x * 5, floor, rope.z + dir.z * 2 + side.z * 5);

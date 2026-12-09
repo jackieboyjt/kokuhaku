@@ -180,6 +180,15 @@ public class StudentEntity extends PathAwareEntity {
     public static final int UNDER_UMBRELLA = 14;
     /** The last of everything above, for anything that keeps one of something per kind. */
     public static final int LAST_DOING = UNDER_UMBRELLA;
+    /**
+     * On the class ski trip: on their skis going down, over in the snow, or sat on the chairlift. Drawn their own
+     * way (SkiPoses), so they're kept out of the visitor's things above.
+     */
+    public static final int SKIING = 40, SKI_FALLEN = 41, ON_THE_CHAIR = 42;
+
+    public static boolean onSkis(int what) {
+        return what >= SKIING && what <= ON_THE_CHAIR;
+    }
 
     public static boolean isFixed(int what) {
         return what >= STILL && what <= TWITCHING;

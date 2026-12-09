@@ -59,6 +59,8 @@ final class SkiResort {
     static final int PAD_WEST = -522, PAD_EAST = -412, PAD_NORTH = -352, PAD_SOUTH = -262;
     /** The ryokan: front (east) wall, back wall, the ends, and the middle of the front where the door is. */
     private static final int R_WEST = -494, R_EAST = -482, R_NORTH = -328, R_SOUTH = -310, R_DOOR = -319;
+    /** The annex behind it, for school parties: the great hall downstairs, rooms up. */
+    private static final int A_WEST = -510, A_EAST = -481, A_NORTH = -350, A_SOUTH = -336;
     /** The outdoor bath behind it. */
     private static final double BATH_X = -509.5, BATH_Z = -320.5, BATH_RX = 6.2, BATH_RZ = 7.4;
     private static final int BATH_WEST = -519, BATH_EAST = -497, BATH_NORTH = -332, BATH_SOUTH = -308;
@@ -281,6 +283,7 @@ final class SkiResort {
         level(world);
         roads(world);
         ryokan(world);
+        annex(world);
         bath(world);
         booth(world);
         racks(world);
@@ -582,6 +585,103 @@ final class SkiResort {
         sign(world, new BlockPos(R_EAST + 3, g, R_DOOR + 3), Blocks.DARK_OAK_SIGN.getDefaultState().with(Properties.ROTATION, 12), "旅館 山の宿", "Yama no Yado", "Ski Lodge · Inn", "日帰り湯 ¥500");
     }
 
+    /**
+     * The annex behind the inn, built for school parties: one long two-storey wing under a plain gabled roof, joined
+     * to the inn by a covered corridor. Downstairs the great hall, where a whole year sits down to eat at once at
+     * two long rows of low tables, the teachers' table across the end; upstairs a row of eight-mat rooms, futons
+     * laid out, enough for every class.
+     */
+    private static void annex(ServerWorld world) {
+        int g = FLOOR, up = FLOOR + 5;
+        for (int x = A_WEST; x <= A_EAST; x++) {
+            for (int z = A_NORTH; z <= A_SOUTH; z++) {
+                boolean edge = x == A_WEST || x == A_EAST || z == A_NORTH || z == A_SOUTH;
+                set(world, x, g, z, edge ? Blocks.DEEPSLATE_BRICKS.getDefaultState() : Blocks.BAMBOO_PLANKS.getDefaultState());
+                for (int y = g + 1; y < up + 14; y++) set(world, x, y, z, Blocks.AIR.getDefaultState());
+                set(world, x, up, z, Blocks.DARK_OAK_PLANKS.getDefaultState());
+            }
+        }
+        storey(world, A_WEST, A_NORTH, A_EAST, A_SOUTH, g + 1, 4);
+        storey(world, A_WEST, A_NORTH, A_EAST, A_SOUTH, up + 1, 4);
+        // A skirt of tiles between the floors, all round.
+        for (int x = A_WEST - 1; x <= A_EAST + 1; x++) {
+            set(world, x, up, A_NORTH - 1, stair(Blocks.DEEPSLATE_TILE_STAIRS, Direction.SOUTH, false));
+            set(world, x, up, A_SOUTH + 1, stair(Blocks.DEEPSLATE_TILE_STAIRS, Direction.NORTH, false));
+        }
+        for (int z = A_NORTH; z <= A_SOUTH; z++) {
+            set(world, A_WEST - 1, up, z, stair(Blocks.DEEPSLATE_TILE_STAIRS, Direction.EAST, false));
+            set(world, A_EAST + 1, up, z, stair(Blocks.DEEPSLATE_TILE_STAIRS, Direction.WEST, false));
+        }
+        // The gabled roof, its ridge running east to west, the gable ends in timber.
+        int top = up + 5, depth = (A_SOUTH - A_NORTH + 2) / 2;
+        for (int k = 0; k <= depth; k++) {
+            int y = top + k, zn = A_NORTH - 1 + k, zs = A_SOUTH + 1 - k;
+            for (int x = A_WEST - 1; x <= A_EAST + 1; x++) {
+                if (zn >= zs) {
+                    set(world, x, y, zn, half(Blocks.DEEPSLATE_TILE_SLAB, false));
+                    dust(world, x, y + 1, zn);
+                    continue;
+                }
+                set(world, x, y, zn, stair(Blocks.DEEPSLATE_TILE_STAIRS, Direction.SOUTH, false));
+                set(world, x, y, zs, stair(Blocks.DEEPSLATE_TILE_STAIRS, Direction.NORTH, false));
+                dust(world, x, y + 1, zn);
+                dust(world, x, y + 1, zs);
+            }
+            for (int z = zn + 1; z < zs; z++) {
+                set(world, A_WEST, y, z, Blocks.STRIPPED_DARK_OAK_WOOD.getDefaultState());
+                set(world, A_EAST, y, z, Blocks.STRIPPED_DARK_OAK_WOOD.getDefaultState());
+            }
+            if (zn >= zs) break;
+        }
+        words(world, "annex:gable", new Vec3d(A_EAST + 1.02, top + 1.6, (A_NORTH + A_SOUTH) / 2.0 + 0.5), 90f, "別館", 0xFFF2E3C4, 0xFF2A1B12, 2.2f);
+        // The great hall: two long rows of low tables, cushions down both sides, the teachers' table across the end.
+        for (int row : new int[]{A_NORTH + 4, A_SOUTH - 4}) {
+            for (int x = A_WEST + 4; x <= A_EAST - 3; x++) {
+                set(world, x, g + 1, row, half(Blocks.SPRUCE_SLAB, false));
+                if ((x - A_WEST) % 2 == 0) {
+                    set(world, x, g + 1, row - 1, Blocks.RED_CARPET.getDefaultState());
+                    set(world, x, g + 1, row + 1, Blocks.RED_CARPET.getDefaultState());
+                }
+            }
+        }
+        for (int z = A_NORTH + 3; z <= A_SOUTH - 3; z++) {
+            set(world, A_WEST + 2, g + 1, z, half(Blocks.DARK_OAK_SLAB, false));
+            if (z % 2 == 0) set(world, A_WEST + 1, g + 1, z, Blocks.PURPLE_CARPET.getDefaultState());
+        }
+        for (int x = A_WEST + 3; x < A_EAST; x += 4) for (int z = A_NORTH + 2; z < A_SOUTH; z += 4) set(world, x, up - 1, z, chochin(false));
+        for (int x = A_WEST + 2; x < A_EAST; x += 4) set(world, x, g + 3, (A_NORTH + A_SOUTH) / 2, light(13));
+        // Upstairs: rooms off a corridor on the south side, futons laid out, a lamp in each.
+        int hall = A_SOUTH - 2;
+        for (int x = A_WEST + 1; x < A_EAST; x++) for (int y = up + 1; y <= up + 3; y++) set(world, x, y, hall + 1 - 2, x % 5 == 0 ? Blocks.STRIPPED_DARK_OAK_LOG.getDefaultState() : Blocks.WHITE_CONCRETE.getDefaultState());
+        for (int x = A_WEST + 5; x < A_EAST; x += 5) {
+            for (int z = A_NORTH + 1; z < hall - 1; z++) for (int y = up + 1; y <= up + 3; y++) set(world, x, y, z, Blocks.WHITE_CONCRETE.getDefaultState());
+            set(world, x - 2, up + 1, hall - 1, Blocks.AIR.getDefaultState());
+            set(world, x - 2, up + 2, hall - 1, Blocks.AIR.getDefaultState());
+        }
+        for (int x = A_WEST + 1; x < A_EAST; x++) {
+            if ((x - A_WEST) % 5 == 0) continue;
+            for (int z = A_NORTH + 2; z <= A_NORTH + 4; z++) set(world, x, up + 1, z, z == A_NORTH + 2 ? Blocks.WHITE_WOOL.getDefaultState() : Blocks.WHITE_CARPET.getDefaultState());
+        }
+        for (int x = A_WEST + 2; x < A_EAST; x += 5) set(world, x, up + 3, A_NORTH + 6, light(13));
+        // The doorway from the corridor, and the corridor itself across to the inn's north side.
+        int cx = A_EAST - 4;
+        for (int y = g + 1; y <= g + 2; y++) {
+            set(world, cx, y, A_SOUTH, Blocks.AIR.getDefaultState());
+            set(world, cx, y, R_NORTH, Blocks.AIR.getDefaultState());
+        }
+        for (int z = A_SOUTH + 1; z < R_NORTH; z++) {
+            for (int x = cx - 1; x <= cx + 1; x++) {
+                set(world, x, g, z, half(Blocks.MANGROVE_SLAB, true));
+                for (int y = g + 1; y <= g + 3; y++) set(world, x, y, z, Blocks.AIR.getDefaultState());
+                set(world, x, g + 4, z, half(Blocks.DEEPSLATE_TILE_SLAB, false));
+                dust(world, x, g + 5, z);
+            }
+            if ((z - A_SOUTH) % 3 == 1) for (int x : new int[]{cx - 1, cx + 1}) for (int y = g + 1; y <= g + 3; y++) set(world, x, y, z, Blocks.STRIPPED_DARK_OAK_LOG.getDefaultState());
+        }
+        set(world, cx, g + 3, (A_SOUTH + R_NORTH) / 2, chochin(true));
+        sign(world, new BlockPos(A_EAST + 2, g, A_SOUTH - 1), Blocks.DARK_OAK_SIGN.getDefaultState().with(Properties.ROTATION, 12), "別館 · 大広間", "Annex · Great hall", "団体様 School parties", "朝食 7:00 夕食 18:30");
+    }
+
     // ------------------------------------------------------------------ the bath
 
     private static boolean inBath(double x, double z) {
@@ -754,6 +854,42 @@ final class SkiResort {
         set(world, bx + 1, FLOOR + 2, bz + 1, light(11));
     }
 
+    /**
+     * The two chartered coaches the school came up in, parked side by side in the car park with their doors to the
+     * yard: there while the second years are on the mountain, gone again once they've gone home.
+     */
+    static void coaches(ServerWorld world, boolean present) {
+        for (int c = 0; c < 2; c++) {
+            double z0 = -297.8 + c * 4.6, z1 = z0 + 2.5, x0 = -495.5, x1 = -483.2;
+            String k = "coach" + c + ":";
+            if (!present) {
+                for (String part : COACH_PARTS) {
+                    Entity e = world.getEntity(id(k + part));
+                    if (e != null) e.discard();
+                }
+                continue;
+            }
+            slab(world, k + "skirt", "minecraft:light_blue_concrete", x0, FLOOR + 0.35, z0, x1, FLOOR + 1.05, z1);
+            slab(world, k + "body", "minecraft:white_concrete", x0, FLOOR + 1.05, z0, x1, FLOOR + 1.75, z1);
+            slab(world, k + "glass", "minecraft:black_stained_glass", x0 + 0.3, FLOOR + 1.75, z0 - 0.02, x1 - 0.3, FLOOR + 2.75, z1 + 0.02);
+            slab(world, k + "roof", "minecraft:white_concrete", x0, FLOOR + 2.75, z0, x1, FLOOR + 3.25, z1);
+            slab(world, k + "snow", "minecraft:snow_block", x0 + 0.4, FLOOR + 3.25, z0 + 0.2, x1 - 0.8, FLOOR + 3.4, z1 - 0.2);
+            slab(world, k + "stripe", "minecraft:blue_concrete", x0, FLOOR + 1.45, z0 - 0.01, x1, FLOOR + 1.6, z1 + 0.01);
+            slab(world, k + "screen", "minecraft:gray_stained_glass", x1 - 0.05, FLOOR + 1.3, z0 + 0.15, x1 + 0.02, FLOOR + 2.9, z1 - 0.15);
+            slab(world, k + "door", "minecraft:gray_stained_glass", x1 - 1.6, FLOOR + 0.4, z0 - 0.04, x1 - 0.7, FLOOR + 2.7, z0 + 0.1);
+            slab(world, k + "lampL", "minecraft:sea_lantern", x1 - 0.02, FLOOR + 0.6, z0 + 0.2, x1 + 0.04, FLOOR + 0.85, z0 + 0.6);
+            slab(world, k + "lampR", "minecraft:sea_lantern", x1 - 0.02, FLOOR + 0.6, z1 - 0.6, x1 + 0.04, FLOOR + 0.85, z1 - 0.2);
+            for (int w = 0; w < 4; w++) {
+                double wx = w < 2 ? x0 + 1.4 : x1 - 2.4, wz = w % 2 == 0 ? z0 - 0.05 : z1 - 0.3;
+                slab(world, k + "wheel" + w, "minecraft:black_concrete", wx, FLOOR, wz, wx + 1.0, FLOOR + 0.9, wz + 0.35);
+            }
+            words(world, k + "sign", new Vec3d(x1 + 0.06, FLOOR + 2.85, (z0 + z1) / 2), 90f, "貸切 · School trip", 0xFFFFC040, 0xFF101010, 0.35f);
+        }
+    }
+
+    private static final String[] COACH_PARTS = {"skirt", "body", "glass", "roof", "snow", "stripe", "screen", "door", "lampL", "lampR",
+            "wheel0", "wheel1", "wheel2", "wheel3", "sign"};
+
     /** Stone lanterns along the paths, so at night there's a line of little lights from the road to the door. */
     private static void lanterns(ServerWorld world) {
         for (int x = R_EAST + 6; x <= -444; x += 7) {
@@ -801,7 +937,7 @@ final class SkiResort {
         slab(world, "guide:face", "minecraft:white_concrete", x + 0.7, FLOOR + 1.35, z - 1.35, x + 0.74, FLOOR + 3.45, z + 2.35);
         words(world, "guide:title", new Vec3d(x + 0.76, FLOOR + 3.0, z + 0.5), -90f, "ゲレンデマップ", 0xFF1A1A1A, 0x00000000, 1.4f);
         words(world, "guide:lines", new Vec3d(x + 0.76, FLOOR + 1.45, z + 0.5), -90f,
-                "◆ 山頂コース  上級  1.2km\n■ 第1リフト  ペアリフト\n● ナイター  16:00〜21:00\n♨ 山の宿  日帰り湯", 0xFF202020, 0x00000000, 0.75f);
+                "◆ 山頂コース  上級  550m\n● ファミリーコース  初級  170m\n■ 第1リフト  4人乗り\n● ナイター  16:00〜21:00\n♨ 山の宿  日帰り湯", 0xFF202020, 0x00000000, 0.75f);
         words(world, "guide:red", new Vec3d(x + 0.76, FLOOR + 2.75, z + 0.5), -90f, "COURSE GUIDE", 0xFFB02020, 0x00000000, 0.6f);
     }
 
@@ -846,7 +982,7 @@ final class SkiResort {
     private static final double[][] HEAPS = {
             {-498.5, -300.5, 3.2, 2.2, 15}, {-498.5, -277.5, 3, 2.4, 13}, {-494, -301, 2, 1.6, 9}, {-466.5, -277.5, 1.8, 2.2, 11},
             {-466, -326.5, 2.6, 1.6, 11}, {-458.5, -321.5, 1.6, 1.3, 8}, {-427.5, -313, 2.2, 2.8, 13}, {-440.5, -319.5, 1.4, 1.4, 7},
-            {-505, -343, 3, 2, 12}, {-418.5, -300, 2.4, 3, 12}, {-487, -334, 2.4, 1.6, 10}};
+            {-418.5, -300, 2.4, 3, 12}, {-476.5, -337, 2.2, 1.6, 10}};
 
     private static double toSegment(double x, double z, double[] a, double[] b) {
         double vx = b[0] - a[0], vz = b[1] - a[1], len = vx * vx + vz * vz;

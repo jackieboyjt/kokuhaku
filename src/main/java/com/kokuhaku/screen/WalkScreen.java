@@ -83,7 +83,11 @@ public class WalkScreen extends CutsceneScreen {
             photos++;
             DevShots.take();
         }
+        // Developer testing only: KOKUHAKU_ANSWER=n picks the nth answer (or the last, if there are fewer) after a moment.
+        if (AUTO_ANSWER >= 0 && !options.isEmpty() && System.currentTimeMillis() - shown > 3500) answer(Math.min(AUTO_ANSWER, options.size() - 1));
     }
+
+    private static final int AUTO_ANSWER = System.getenv("KOKUHAKU_ANSWER") == null ? -1 : Integer.parseInt(System.getenv("KOKUHAKU_ANSWER"));
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
