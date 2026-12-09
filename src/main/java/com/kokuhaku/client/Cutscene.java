@@ -84,7 +84,7 @@ public final class Cutscene {
     private static PathWalker walker;
     private static float walkYaw, walkPitch = 1f;
     private static long heldSince = 0;
-    private static final float CLOCK_CATCH_UP = 0.3f;
+    private static final float CLOCK_CATCH_UP = 0.3f, CLOCK_WAIT_FOR_THEM = 0.6f;
     /** East, out of the carriage window. */
     private static final float RIDE_YAW = -90f;
     private static final double RIDE_RATTLE = 0.012;
@@ -330,7 +330,8 @@ public final class Cutscene {
         }
         if (type != Type.WALK || heldSince != 0) return;
         long wanted = System.currentTimeMillis() - age * 50L;
-        startMs += (long) ((wanted - startMs) * CLOCK_CATCH_UP);
+        // Ahead of the others (a slow server), you wait for them sooner: walking on would take you through them.
+        startMs += (long) ((wanted - startMs) * (wanted > startMs ? CLOCK_WAIT_FOR_THEM : CLOCK_CATCH_UP));
     }
 
     /** A jolt of the head, each time you get a key right. */

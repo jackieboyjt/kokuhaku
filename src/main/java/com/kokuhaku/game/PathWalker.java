@@ -42,7 +42,7 @@ public final class PathWalker {
 
     /** Paced walking: how far along, 0..1, for how far through the walk's time. Worked out once, on first use. */
     private double[] paced;
-    private static final double PACE_STEP = 0.25, SETTING_OFF = 2.5, SLOWEST_CORNER = 0.78, ARRIVING = 2.0;
+    private static final double PACE_STEP = 0.25, SETTING_OFF = 2.5, SLOWEST_CORNER = 0.78, ARRIVING = 2.0, ON_STEPS = 0.7;
 
     /**
      * How far along a walk you are, for how far through its time: someone walking, not a camera on a rail. You
@@ -73,6 +73,9 @@ public final class PathWalker {
             Vec3d h1 = heading(behind), h2 = heading(ahead);
             double turn = Math.acos(Math.max(-1, Math.min(1, h1.dotProduct(h2))));
             speed = Math.min(speed, 1 - (1 - SLOWEST_CORNER) * Math.min(1, turn / (Math.PI / 2)));
+            // Up or down steps, a little slower.
+            double rise = Math.abs(at(Math.min(1, p + 1 / length)).y - at(Math.max(0, p - 1 / length)).y);
+            speed = Math.min(speed, 1 - (1 - ON_STEPS) * Math.min(1, rise / 1.5));
             time[s] = time[s - 1] + (length / steps) / speed;
         }
         double[] out = new double[steps + 1];

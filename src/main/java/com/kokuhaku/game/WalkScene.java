@@ -27,7 +27,7 @@ import java.util.UUID;
  */
 public final class WalkScene {
     /** A strolling pace: slower than walking on your own, because you're talking. */
-    private static final double BLOCKS_PER_TICK = 3.4 / 20, LONGEST_WALK = 170, BESIDE = 1.35, AHEAD = 0.8;
+    private static final double BLOCKS_PER_TICK = 3.4 / 20, LONGEST_WALK = 240, BESIDE = 1.35, AHEAD = 0.8;
     /** How far ahead on the path someone walks when there's no room beside you, the second behind the first. */
     private static final double IN_FRONT = 2.7, NEXT_IN_LINE = 1.3;
     /** They look this far up the path, so they've dropped in front before the gap, not in it. */
@@ -35,6 +35,7 @@ public final class WalkScene {
     private static final double CLIMB_PER_TICK = 0.2, DOOR_REACH = 1.2, DOOR_CLOSES = 4, FLOATING = 0.4;
     /** How quickly someone drops in front of you, or comes back alongside, and how far from your height the ground under them can be. */
     private static final double DROPS_IN_PER_TICK = 0.05, LEVEL_WITH_YOU = 0.9;
+    private static final float PIVOT_FROM = 30f, PIVOT_PER_TICK = 16f;
     private static final float TURN_PER_TICK = 9f, MOST_NECK = 100f, NECK_PER_TICK = 11f;
     /** How far someone beside you drifts ahead or back of you, and in or out, as they walk; and how often, and for how long, they glance across at you. */
     private static final double DRIFT_ALONG = 0.35, DRIFT_ACROSS = 0.08;
@@ -325,7 +326,9 @@ public final class WalkScene {
             scene.furthest = Math.max(scene.furthest, next.distanceTo(at));
             Vec3d moved = next.subtract(was);
             float facing = moved.horizontalLengthSquared() > 0.0004 ? (float) (Math.toDegrees(Math.atan2(moved.z, moved.x)) - 90) : yaw;
-            scene.bodyYaw[i] += Math.max(-TURN_PER_TICK, Math.min(TURN_PER_TICK, net.minecraft.util.math.MathHelper.wrapDegrees(facing - scene.bodyYaw[i])));
+            // A body turns at an easy pace, but swings round quicker when the way you're going has changed a lot.
+            float off = net.minecraft.util.math.MathHelper.wrapDegrees(facing - scene.bodyYaw[i]), most = Math.abs(off) > PIVOT_FROM ? PIVOT_PER_TICK : TURN_PER_TICK;
+            scene.bodyYaw[i] += Math.max(-most, Math.min(most, off));
             if (moved.horizontalLengthSquared() > 0.0004 && Math.abs(net.minecraft.util.math.MathHelper.wrapDegrees(facing - scene.bodyYaw[i])) > 40) scene.crabbing++;
             if (!WalkRoute.fits(world, next.x, next.y, next.z)) scene.inWall++;
             Double ground = WalkRoute.ground(world, next.x, next.z, next.y, scene.player);
