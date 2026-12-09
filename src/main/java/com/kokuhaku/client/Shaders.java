@@ -134,7 +134,9 @@ public final class Shaders {
             var entry = zip.getEntry("shaders/shaders.properties");
             if (entry == null) return null;
             for (String l : new String(zip.getInputStream(entry).readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).split("\\R")) {
-                if (l.replace(" ", "").startsWith("profile." + profile + "=")) line = l.substring(l.indexOf('=') + 1);
+                // Packs write their profiles' names either way round: Complementary's are PROFILE.LOW and so on.
+                String bare = l.replace(" ", "").replace("\t", "");
+                if (bare.toLowerCase(java.util.Locale.ROOT).startsWith("profile." + profile.toLowerCase(java.util.Locale.ROOT) + "=")) line = l.substring(l.indexOf('=') + 1);
             }
         }
         if (line == null) return null;
