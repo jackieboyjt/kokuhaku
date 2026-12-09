@@ -48,7 +48,7 @@ final class Outage {
     /** Kept in RunState.zonesSeen: this run's outage has been. */
     static final int DONE = 1 << 28;
     /** The night it comes: between these days, and from this minute, give or take. */
-    private static final int FIRST_DAY = 3, LAST_DAY = 9, FROM = 18 * 60 + 40, SPREAD = 40;
+    private static final int FIRST_DAY = 8, LAST_DAY = 20, FROM = 18 * 60 + 40, SPREAD = 40;
     /** How long a cabinet takes to wind back in, by difficulty, in ticks. */
     private static final int[] CRANK = {50, 60, 70, 80};
     private static final double REACH = 2.6;
