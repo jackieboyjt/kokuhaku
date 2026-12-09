@@ -40,6 +40,59 @@ public final class PathWalker {
         return t - 0.42 * Math.sin(2 * Math.PI * t) / (2 * Math.PI);
     }
 
+    /** Paced walking: how far along, 0..1, for how far through the walk's time. Worked out once, on first use. */
+    private double[] paced;
+    private static final double PACE_STEP = 0.25, SETTING_OFF = 2.5, SLOWEST_CORNER = 0.78, ARRIVING = 2.0;
+
+    /**
+     * How far along a walk you are, for how far through its time: someone walking, not a camera on a rail. You
+     * take a step or two to get going, slow a little round a corner, and ease up as you get there; on the straight
+     * you make it up. The same on the server and the client, so the people beside you keep step with the camera.
+     */
+    public double paced(double progress) {
+        double t = Math.max(0, Math.min(1, progress));
+        if (paced == null) paced = pacing();
+        double at = t * (paced.length - 1);
+        int i = (int) Math.min(paced.length - 2, Math.floor(at));
+        return paced[i] + (paced[i + 1] - paced[i]) * (at - i);
+    }
+
+    /** The time it takes to reach each step along, turned round: how far along for each equal step of time. */
+    private double[] pacing() {
+        double length = length();
+        int steps = Math.max(2, (int) Math.ceil(length / PACE_STEP));
+        double[] time = new double[steps + 1];
+        for (int s = 1; s <= steps; s++) {
+            double d = s * length / steps;
+            double speed = 1;
+            // Getting going, and arriving.
+            speed = Math.min(speed, 0.45 + 0.55 * smooth(d / SETTING_OFF));
+            speed = Math.min(speed, 0.55 + 0.45 * smooth((length - d) / ARRIVING));
+            // Round a corner: how far the way turns over the next couple of blocks.
+            double p = d / length, ahead = Math.min(1, p + 2 / length), behind = Math.max(0, p - 2 / length);
+            Vec3d h1 = heading(behind), h2 = heading(ahead);
+            double turn = Math.acos(Math.max(-1, Math.min(1, h1.dotProduct(h2))));
+            speed = Math.min(speed, 1 - (1 - SLOWEST_CORNER) * Math.min(1, turn / (Math.PI / 2)));
+            time[s] = time[s - 1] + (length / steps) / speed;
+        }
+        double[] out = new double[steps + 1];
+        int j = 0;
+        for (int k = 0; k <= steps; k++) {
+            double want = time[steps] * k / steps;
+            while (j < steps - 1 && time[j + 1] < want) j++;
+            double span = time[j + 1] - time[j];
+            double f = span <= 0 ? 0 : Math.max(0, Math.min(1, (want - time[j]) / span));
+            out[k] = (j + f) / steps;
+        }
+        out[steps] = 1;
+        return out;
+    }
+
+    private static double smooth(double t) {
+        t = Math.max(0, Math.min(1, t));
+        return t * t * (3 - 2 * t);
+    }
+
     public double length() {
         return along[along.length - 1];
     }

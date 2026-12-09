@@ -14,7 +14,8 @@ public final class DevShots {
     }
 
     private static final boolean UI = "1".equals(System.getenv("KOKUHAKU_UI"));
-    private static int uiTicks = 0, menuShot = 0, bagTicks = 0, deadTicks = 0;
+    private static int uiTicks = 0, menuShot = 0, bagTicks = 0, deadTicks = 0, walkTicks = 0;
+    private static final int WALK_SHOTS = Integer.parseInt(System.getenv().getOrDefault("KOKUHAKU_WALKSHOTS", "0"));
     private static net.minecraft.client.gui.screen.Screen menuTitle;
 
     /** Opens each game screen in turn and photographs it (KOKUHAKU_UI=1). */
@@ -25,6 +26,8 @@ public final class DevShots {
             if (bagTicks == 40) bag.devName(com.kokuhaku.game.Roster.get(0).firstName());
             else take();
         }
+        // KOKUHAKU_WALKSHOTS=n: a photograph every n ticks of the walk to school, once it's faded in.
+        if (WALK_SHOTS > 0 && Cutscene.type() == Cutscene.Type.WALK && Cutscene.blackness() < 0.1f && ++walkTicks % WALK_SHOTS == 0) take();
         // Nothing in front of the view, for looking at the land.
         if (java.util.Set.of("vista", "matsuri", "slopes", "lightshow").contains(String.valueOf(System.getenv("KOKUHAKU_STAGE")))) client.options.hudHidden = true;
         if ("swim".equals(System.getenv("KOKUHAKU_STAGE")) && client.player != null) client.options.jumpKey.setPressed(client.player.isTouchingWater());

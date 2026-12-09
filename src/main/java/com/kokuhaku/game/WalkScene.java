@@ -35,7 +35,10 @@ public final class WalkScene {
     private static final double CLIMB_PER_TICK = 0.2, DOOR_REACH = 1.2, DOOR_CLOSES = 4, FLOATING = 0.4;
     /** How quickly someone drops in front of you, or comes back alongside, and how far from your height the ground under them can be. */
     private static final double DROPS_IN_PER_TICK = 0.05, LEVEL_WITH_YOU = 0.9;
-    private static final float TURN_PER_TICK = 9f, MOST_NECK = 100f;
+    private static final float TURN_PER_TICK = 9f, MOST_NECK = 100f, NECK_PER_TICK = 11f;
+    /** How far someone beside you drifts ahead or back of you, and in or out, as they walk; and how often, and for how long, they glance across at you. */
+    private static final double DRIFT_ALONG = 0.35, DRIFT_ACROSS = 0.08;
+    private static final int GLANCE_EVERY = 170, GLANCE_FOR = 28;
     private static final int STAY_IN_FRONT = 25, CLOCK_EVERY = 10;
     /** How much rather anyone walking to school stays on the pavement. */
     private static final double KEEP_TO_THE_PAVEMENT = 12;
@@ -67,7 +70,7 @@ public final class WalkScene {
         final double[] beside = new double[2];
         double furthest;
         final Vec3d[] feet = new Vec3d[2];
-        final float[] bodyYaw = new float[2];
+        final float[] bodyYaw = new float[2], headYaw = new float[2];
         /** Off your own front step: where each of them was standing when you came out to them. */
         final Vec3d[] joinFrom = new Vec3d[2];
         boolean fromDoor;
@@ -287,7 +290,7 @@ public final class WalkScene {
      * the way, so nothing can hold them up, and they can't end up left behind.
      */
     private static void move(Scene scene) {
-        double progress = scene.age / (double) scene.ticks, length = scene.path.length();
+        double progress = scene.path.paced(scene.age / (double) scene.ticks), length = scene.path.length();
         Vec3d at = scene.path.at(progress), heading = scene.path.heading(progress);
         ServerWorld world = scene.player.getServerWorld();
         float yaw = (float) (Math.toDegrees(Math.atan2(heading.z, heading.x)) - 90);
@@ -299,10 +302,12 @@ public final class WalkScene {
             double wantBeside = scene.holdFront[i] > 0 ? 0 : 1;
             if (first) scene.beside[i] = wantBeside;
             scene.beside[i] += Math.max(-DROPS_IN_PER_TICK, Math.min(DROPS_IN_PER_TICK, wantBeside - scene.beside[i]));
-            double ahead = AHEAD + (IN_FRONT + i * NEXT_IN_LINE - AHEAD) * (1 - scene.beside[i]);
+            // Nobody keeps exact step: each drifts a little ahead and back, in and out, at their own pace.
+            double drift = DRIFT_ALONG * Math.sin(scene.age / 61.0 + i * 1.9), sway = DRIFT_ACROSS * Math.sin(scene.age / 27.0 + i * 2.6);
+            double ahead = AHEAD + drift * scene.beside[i] + (IN_FRONT + i * NEXT_IN_LINE - AHEAD) * (1 - scene.beside[i]);
             double along = Math.min(1, progress + ahead / length);
             Vec3d on = scene.path.at(along), way = scene.path.heading(along);
-            Vec3d flat = on.add(new Vec3d(-way.z, 0, way.x).multiply((i == 0 ? BESIDE : -BESIDE) * scene.beside[i]));
+            Vec3d flat = on.add(new Vec3d(-way.z, 0, way.x).multiply((i == 0 ? BESIDE + sway : -BESIDE - sway) * scene.beside[i]));
             double from = first ? on.y : scene.feet[i].y;
             Double under = WalkRoute.ground(world, flat.x, flat.z, from, scene.player);
             double height = under != null && Math.abs(under - on.y) <= LEVEL_WITH_YOU ? under : on.y;
@@ -328,16 +333,49 @@ public final class WalkScene {
             e.refreshPositionAndAngles(next.x, next.y, next.z, scene.bodyYaw[i], 0f);
             e.setBodyYaw(scene.bodyYaw[i]);
             // Whoever's talking glances at you, as far as a neck goes.
+            // Whoever's talking looks round at you; the other one looks at them. Otherwise mostly where they're
+            // going, with a glance across at you now and then.
             boolean talking = scene.wait > 0 && scene.speaker == i;
-            float toYou = (float) (Math.toDegrees(Math.atan2(at.z - next.z, at.x - next.x)) - 90);
-            float neck = Math.max(-MOST_NECK, Math.min(MOST_NECK, net.minecraft.util.math.MathHelper.wrapDegrees(toYou - scene.bodyYaw[i])));
-            e.setHeadYaw(talking ? scene.bodyYaw[i] + neck : scene.bodyYaw[i]);
+            boolean listening = scene.wait > 0 && scene.speaker != i && scene.speaker < scene.people.size() && scene.feet[scene.speaker] != null;
+            Vec3d lookAt = null;
+            if (talking || !listening && (scene.age + i * 83) % GLANCE_EVERY < GLANCE_FOR) lookAt = at;
+            else if (listening) lookAt = scene.feet[scene.speaker];
+            float wanted = scene.bodyYaw[i];
+            if (lookAt != null) {
+                float to = (float) (Math.toDegrees(Math.atan2(lookAt.z - next.z, lookAt.x - next.x)) - 90);
+                wanted += Math.max(-MOST_NECK, Math.min(MOST_NECK, net.minecraft.util.math.MathHelper.wrapDegrees(to - scene.bodyYaw[i])));
+            }
+            if (first) scene.headYaw[i] = scene.bodyYaw[i];
+            scene.headYaw[i] += Math.max(-NECK_PER_TICK, Math.min(NECK_PER_TICK, net.minecraft.util.math.MathHelper.wrapDegrees(wanted - scene.headYaw[i])));
+            e.setHeadYaw(scene.headYaw[i]);
             e.setWalkTalking(talking);
         }
         doors(scene, at, heading);
+        makeWay(scene, at, heading);
         if (scene.age % PLAYER_FOLLOWS == 0) {
             ServerPlayerEntity p = scene.player;
             p.teleport(p.getServerWorld(), at.x, at.y, at.z, yaw, 0f);
+        }
+    }
+
+    /** How far out to the side someone coming the other way steps to let you all by, and how fast. */
+    private static final double MAKE_WAY = 2.6, STEP_ASIDE = 0.14;
+
+    /**
+     * Anyone else on the pavement steps out of the way to let the three of you by, instead of walking through you
+     * (and through your eyes). Only where there's room to stand: otherwise they're left as they are.
+     */
+    private static void makeWay(Scene scene, Vec3d at, Vec3d heading) {
+        ServerWorld world = scene.player.getServerWorld();
+        net.minecraft.util.math.Box near = new net.minecraft.util.math.Box(at.x - 4, at.y - 1.5, at.z - 4, at.x + 4, at.y + 2.5, at.z + 4);
+        for (StudentEntity e : world.getEntitiesByClass(StudentEntity.class, near, s -> !scene.people.contains(s) && !s.hasVehicle() && !s.isAiDisabled())) {
+            Vec3d rel = e.getPos().subtract(at);
+            double along = rel.x * heading.x + rel.z * heading.z, across = rel.x * -heading.z + rel.z * heading.x;
+            if (along < -1.2 || along > 3.5 || Math.abs(across) >= MAKE_WAY) continue;
+            double side = across >= 0 ? 1 : -1, step = Math.min(STEP_ASIDE, MAKE_WAY - Math.abs(across));
+            Vec3d to = e.getPos().add(-heading.z * side * step, 0, heading.x * side * step);
+            if (!WalkRoute.fits(world, to.x, to.y, to.z)) continue;
+            e.refreshPositionAndAngles(to.x, to.y, to.z, e.getYaw(), e.getPitch());
         }
     }
 
@@ -368,9 +406,9 @@ public final class WalkScene {
             if (scene.age % CLOCK_EVERY == 0) RunManager.sendWalkClock(scene.player, scene.age);
             catchUp(scene, Math.min(1, scene.age / (scene.ticks * CATCH_UP_BY)));
             move(scene);
-            if (Railway.nearLine(scene.path.at(scene.age / (double) scene.ticks).x)) {
+            if (Railway.nearLine(scene.path.at(scene.path.paced(scene.age / (double) scene.ticks)).x)) {
                 scene.onLine++;
-                if (Railway.blocksCrossing(scene.path.at(scene.age / (double) scene.ticks))) scene.besideTrain++;
+                if (Railway.blocksCrossing(scene.path.at(scene.path.paced(scene.age / (double) scene.ticks)))) scene.besideTrain++;
             }
             if (scene.age >= scene.ticks) {
                 finish(scene);
@@ -394,7 +432,7 @@ public final class WalkScene {
 
     /** You stop short of the line until it's clear, like anyone. Once you're on it, you keep going. */
     private static boolean trainInTheWay(Scene scene) {
-        double progress = scene.age / (double) scene.ticks, length = scene.path.length();
+        double progress = scene.path.paced(scene.age / (double) scene.ticks), length = scene.path.length();
         if (Railway.nearLine(scene.path.at(progress).x) || scene.held > LONGEST_WAIT) return false;
         for (double ahead : LOOK_FOR_TRAINS) {
             if (Railway.blocksCrossing(scene.path.at(Math.min(1, progress + ahead / length)))) return true;

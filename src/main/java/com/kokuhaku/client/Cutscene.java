@@ -868,22 +868,32 @@ public final class Cutscene {
     /** Steady along the route, looking where you're going, and round at whoever's speaking. */
     private static double[] walkCamera() {
         if (!glide.isEmpty()) return glideCamera();
-        float p = progress();
+        // Paced like walking: getting going, round the corners, arriving. The server walks the others the same way.
+        float p = (float) walker.paced(progress());
         Vec3d at = walker.at(p);
         float wanted = yawOf(walker.heading(p));
         // Downhill, you look where you're going: down the slope, not out at the sky.
         float pitch = 1f + (float) Math.toDegrees(Math.atan(Math.max(0, walker.drop(p)))) * 0.75f;
         MinecraftClient client = MinecraftClient.getInstance();
-        if (speaker >= 0 && client.world != null) {
-            Entity them = client.world.getEntityById(speaker);
-            if (them != null) {
-                Vec3d to = them.getPos().subtract(at);
-                wanted = wanted + MathHelper.wrapDegrees(yawOf(to) - wanted) * 0.35f;
-                pitch = 4f;
-            }
-        }
         long now = System.currentTimeMillis();
-        float turn = 1f - (float) Math.exp(-(now - lastFrame) / 260.0);
+        Vec3d eyeAt = at.add(0, STANDING_EYE, 0);
+        boolean someoneSpeaking = speaker >= 0 && now < speakerUntil && client.world != null && client.world.getEntityById(speaker) != null;
+        if (someoneSpeaking) {
+            // Round to them, as far as you would without stopping: most of the way, and at their face.
+            Entity them = client.world.getEntityById(speaker);
+            Vec3d to = them.getEyePos().subtract(eyeAt);
+            // Not right round, though: you're still walking, and you'd only see the wall beside you.
+            wanted = wanted + MathHelper.clamp(MathHelper.wrapDegrees(yawOf(to) - wanted) * SPEAKER_TURN, -MOST_TO_SPEAKER, MOST_TO_SPEAKER);
+            pitch = MathHelper.clamp((float) -Math.toDegrees(Math.atan2(to.y, Math.sqrt(to.x * to.x + to.z * to.z))), -12f, 14f) + 2f;
+        } else if (heldSince == 0 && client.world != null) {
+            // Nobody talking: your eyes wander now and then, to someone on the street or across at the houses.
+            Float glance = glance(client, eyeAt, wanted, now);
+            if (glance != null) wanted = glance;
+            // A crossing just ahead: a look one way down the road and then the other before you step out.
+            Float both = bothWays(client, p, wanted, now);
+            if (both != null) wanted = both;
+        }
+        float turn = 1f - (float) Math.exp(-(now - lastFrame) / 300.0);
         lastFrame = now;
         walkYaw += MathHelper.wrapDegrees(wanted - walkYaw) * turn;
         walkPitch += (pitch - walkPitch) * turn;
@@ -891,13 +901,69 @@ public final class Cutscene {
         double stride = (now - startMs) / 215.0;
         // Going down a slope this steep you're gliding, not stepping.
         boolean walking = heldSince == 0 && walker.drop(p) < 0.3;
-        double bob = walking ? Math.abs(Math.sin(stride)) * STRIDE_BOB * bobbing() : 0;
-        roll = walking ? (float) (Math.sin(stride) * STRIDE_ROLL * bobbing()) : 0f;
-        Vec3d sway = Vec3d.fromPolar(0f, walkYaw + 90f).multiply(walking ? Math.sin(stride) * STRIDE_SWAY * bobbing() : 0);
+        // Slower going, gentler steps: at the start, round corners and as you arrive the bob eases with the pace.
+        double pace = MathHelper.clamp((walker.paced(Math.min(1, progress() + 0.01f)) - p) / 0.01, 0.3, 1.2);
+        double bob = walking ? Math.abs(Math.sin(stride)) * STRIDE_BOB * bobbing() * pace : 0;
+        roll = walking ? (float) (Math.sin(stride) * STRIDE_ROLL * bobbing() * pace) : 0f;
+        Vec3d sway = Vec3d.fromPolar(0f, walkYaw + 90f).multiply(walking ? Math.sin(stride) * STRIDE_SWAY * bobbing() * pace : 0);
         Vec3d eye = new Vec3d(at.x + sway.x, at.y + STANDING_EYE + bob, at.z + sway.z);
         // Out of your own front door: from your own eyes, where you were standing, into the walk over the first few steps.
         if (fromDoor && startEye != null) eye = startEye.lerp(eye, smooth((now - startMs) / (float) DOOR_JOIN_MS));
         return new double[]{eye.x, eye.y, eye.z, walkYaw, pitch};
+    }
+
+    /** How far round you turn to whoever's talking on a walk, and how a glance goes: how often, for how long, how far. */
+    private static final float SPEAKER_TURN = 0.5f, MOST_TO_SPEAKER = 32f, GLANCE_SIDE = 26f, GLANCE_REACH = 15f, MOST_GLANCE = 70f;
+    private static final long GLANCE_EVERY_MS = 8200, GLANCE_MS = 1700;
+    /** How far short of a crossing you start looking both ways, in blocks. */
+    private static final double LOOK_FROM = 6.5;
+    /** How much open space to the side a glance across needs, in blocks. */
+    private static final double OPEN_SIDE = 4.0;
+
+    /** Every so often, a few seconds' look: at someone walking nearby if there's anyone ahead of you, else off to the side. */
+    private static Float glance(MinecraftClient client, Vec3d eye, float ahead, long now) {
+        long t = (now - startMs) % GLANCE_EVERY_MS;
+        if (now - startMs < 3000 || t > GLANCE_MS) return null;
+        int which = (int) ((now - startMs) / GLANCE_EVERY_MS);
+        float ease = smooth(t / 350f) * smooth((GLANCE_MS - t) / 450f);
+        Entity best = null;
+        double nearest = GLANCE_REACH * GLANCE_REACH;
+        for (Entity e : client.world.getEntities()) {
+            if (!(e instanceof net.minecraft.entity.LivingEntity) || e == client.player || e.getId() == speaker) continue;
+            double d = e.squaredDistanceTo(eye);
+            // Not anyone right on top of you: you'd be looking into their ear.
+            if (d < 16 || d > nearest) continue;
+            float off = MathHelper.wrapDegrees(yawOf(e.getPos().subtract(eye)) - ahead);
+            if (Math.abs(off) > MOST_GLANCE) continue;
+            nearest = d;
+            best = e;
+        }
+        float off;
+        if (best != null) off = MathHelper.wrapDegrees(yawOf(best.getPos().subtract(eye)) - ahead);
+        else {
+            // Across at the houses, if there's anything to see that way and not just the wall you're walking past.
+            off = which % 2 == 0 ? GLANCE_SIDE : -GLANCE_SIDE;
+            Vec3d look = Vec3d.fromPolar(0f, ahead + off).multiply(OPEN_SIDE);
+            if (client.world.raycast(new net.minecraft.world.RaycastContext(eye, eye.add(look), net.minecraft.world.RaycastContext.ShapeType.COLLIDER, net.minecraft.world.RaycastContext.FluidHandling.NONE, client.player)).getType() != net.minecraft.util.hit.HitResult.Type.MISS) return null;
+        }
+        return ahead + off * ease;
+    }
+
+    /** Just short of the stripes: right, left, then on across. Cars keep left here, so the near lane's traffic comes from the right. */
+    private static Float bothWays(MinecraftClient client, float p, float ahead, long now) {
+        double length = Math.max(1, walker.length());
+        for (double before = 0.5; before <= LOOK_FROM; before += 0.5) {
+            Vec3d spot = walker.at(Math.min(1, p + before / length));
+            BlockPos under = BlockPos.ofFloored(spot.x, spot.y - 0.5, spot.z);
+            if (!client.world.getBlockState(under).isOf(net.minecraft.block.Blocks.QUARTZ_BLOCK) && !client.world.getBlockState(under.down()).isOf(net.minecraft.block.Blocks.QUARTZ_BLOCK)) continue;
+            // Already on them: eyes front.
+            BlockPos here = BlockPos.ofFloored(walker.at(p).x, walker.at(p).y - 0.5, walker.at(p).z);
+            if (client.world.getBlockState(here).isOf(net.minecraft.block.Blocks.QUARTZ_BLOCK) || client.world.getBlockState(here.down()).isOf(net.minecraft.block.Blocks.QUARTZ_BLOCK)) return null;
+            float phase = (float) ((LOOK_FROM - before) / (LOOK_FROM - 0.5));
+            float look = phase < 0.42f ? 50f * smooth(phase / 0.15f) : phase < 0.84f ? -50f * smooth((phase - 0.42f) / 0.15f) : 0f;
+            return ahead + look;
+        }
+        return null;
     }
 
     /** Which way the train's facing: it goes round corners now, and you with it. */
