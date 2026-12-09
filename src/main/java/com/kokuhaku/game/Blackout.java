@@ -34,6 +34,7 @@ final class Blackout {
         if (!due(s)) return;
         Kokuhaku.LOG.info("Blackout");
         Shadow.saw(s, "The whole town went dark at seven. She'd been in the substation since lunch.");
+        Outage.herDoing(living.isEmpty() ? null : living.get(0).server, s, living);
         List<ServerPlayerEntity> outside = new ArrayList<>();
         for (ServerPlayerEntity p : living) {
             p.addStatusEffect(new StatusEffectInstance(StatusEffects.DARKNESS, DARK_TICKS, 0, false, false));

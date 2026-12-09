@@ -213,6 +213,9 @@ public final class RunManager {
         Interior.clear();
         Chase.clear();
         NightTrail.clear();
+        Outage.clear();
+        PowerGrid.start(world, s);
+        Outage.start(s);
         Sweethearts.clear();
         desks.clear();
 
@@ -708,6 +711,10 @@ public final class RunManager {
         return Math.max(0, s.party.indexOf(p.getUuid()));
     }
 
+    static Town.Home homeFor(RunState s, ServerPlayerEntity p) {
+        return homeOf(s, p);
+    }
+
     private static Town.Home homeOf(RunState s, ServerPlayerEntity p) {
         if (Ward.isAdmitted(p)) return ward(s, p);
         Integer host = sleepover.get(p.getUuid());
@@ -909,6 +916,7 @@ public final class RunManager {
             return ActionResult.SUCCESS;
         }
         if (Practical.use(player, s, state)) return ActionResult.SUCCESS;
+        if (PowerGrid.use(player, s, pos, state) || Outage.use(player, s, pos, state)) return ActionResult.SUCCESS;
         if (town.pages.containsKey(pos)) {
             readPage(player, s, pos);
             return ActionResult.SUCCESS;
@@ -1215,6 +1223,9 @@ public final class RunManager {
         Pe.tick(s);
         Chase.tick(s);
         NightTrail.tick(s);
+        PowerGrid.tick(s, living(server));
+        Outage.tick(server, s, living(server));
+        if (ticks % 20 == 0) for (ServerPlayerEntity p : living(server)) PowerGrid.comingHome(s, p, isHome(p, s));
         if (ticks % GHOST_GLOW_EVERY == 0) {
             for (ServerPlayerEntity p : players(server)) if (isGhost(p)) p.getServerWorld().spawnParticles(net.minecraft.particle.ParticleTypes.SOUL, p.getX(), p.getY() + 1, p.getZ(), 2, 0.2, 0.4, 0.2, 0.01);
         }
@@ -1365,6 +1376,7 @@ public final class RunManager {
             if (!transitioning && !WalkScene.active(p)) Story.minute(p, s);
         }
         Blackout.minute(s, living(server), town);
+        Outage.minute(server, s, living(server));
         Rain.minute(server, s, living(server));
         Knock.minute(s, living(server));
         Teachers.update(server, s, town);
@@ -3548,7 +3560,7 @@ public final class RunManager {
     // -------------------------------------------------------------- sending
 
     /** One line per difficulty: Easy spells it out, Impossible barely says anything. */
-    private static String tier(RunState s, String easy, String medium, String hard, String impossible) {
+    static String tier(RunState s, String easy, String medium, String hard, String impossible) {
         return new String[]{easy, medium, hard, impossible}[s.difficulty.ordinal()];
     }
 
@@ -3570,6 +3582,8 @@ public final class RunManager {
         int locker = s.lockers[slot(s, p)];
         if (s.day > Schedule.DAYS) return tier(s, "Leave.", "Leave.", "Leave.", "");
         if (calledDown.contains(p.getUuid())) return tier(s, "Someone's waiting for you at the front door.", "Go down to the front door.", "The front door.", "Someone's at the door.");
+        String power = Outage.objective(p, s);
+        if (power != null) return power;
         if (m >= curfew - 150) {
             return tier(s, "Go home and lock the front door before " + Schedule.clock(curfew) + ".",
                     "Be home by " + Schedule.clock(curfew) + ".", "It's getting late.", "She's closer than you think.");
@@ -3619,6 +3633,8 @@ public final class RunManager {
         if (isGhost(p)) return nearestScene(p);
         int m = s.minute, curfew = curfewOf(s);
         if (calledDown.contains(p.getUuid())) return frontDoor(p.getServerWorld(), homeOf(s, p));
+        BlockPos power = Outage.waypoint(p, s);
+        if (power != null) return power;
         if (m >= curfew - 150) return isHome(p, s) ? null : town.graph.pos(homeOf(s, p).inside());
         if (Festival.on(s) && m < Festival.CLOSES) return town.graph.pos(town.place(TrainRide.waiting() ? "station" : "field"));
         BlockPos plan = Weekends.waypoint(p, s);
@@ -3651,6 +3667,7 @@ public final class RunManager {
         if (s.minute >= Schedule.EVENING) d += 10;
         if (s.minute >= curfew - 90 && !isHome(p, s)) d += 25;
         if (Living.active(s)) d += 15;
+        if (PowerGrid.out() && !isHome(p, s)) d += 15;
         return Math.min(100, (int) d);
     }
 
@@ -4673,6 +4690,8 @@ public final class RunManager {
             case "slopes" -> later(60, () -> SkiSlope.devTour(p, s, town));
             case "skinight" -> later(60, () -> SkiGrounds.dev(p, s, town));
             case "trail" -> later(60, () -> NightTrail.dev(p, s));
+            case "outage" -> later(60, () -> Outage.dev(p, s, true));
+            case "substation" -> later(60, () -> Outage.dev(p, s, false));
             case "festride" -> later(60, () -> {
                 s.day = Festival.DAY;
                 s.minute = 9 * 60;

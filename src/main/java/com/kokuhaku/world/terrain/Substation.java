@@ -40,7 +40,7 @@ public final class Substation extends Hamlets.Hamlet {
     /** The line in: the gantry's two towers, inside the fence and out past it, and the bus. */
     public static final int GX0 = -361, GX1 = -351, GZ_IN = -25, GZ_OUT = -38, BUS_Z = -21;
     /** The yard's floodlights: x, z, and the way each looks. */
-    static final int[][] FLOODS = {{-389, -17, 1}, {-351, -29, 2}, {-351, 3, 0}, {-378, 3, 0}};
+    public static final int[][] FLOODS = {{-389, -17, 1}, {-351, -29, 2}, {-351, 3, 0}, {-378, 3, 0}};
     static final String SIGN = "へんでんしょ|Substation";
     final int g;
 

@@ -203,7 +203,7 @@ final class Zones {
     /** Anything going on that nothing out here should walk into. */
     private static boolean busy(ServerPlayerEntity p, RunState s) {
         return RunManager.inScene(p) || Talk.waiting(p) || p.hasVehicle() || p.isSpectator() || RunManager.isGhost(p) || MenuRoom.holds(p)
-                || Chase.active(p) || NightTrail.active(p) || WalkScene.active(p) || Ward.isAdmitted(p) || s.status != RunState.Status.PLAYING;
+                || Chase.active(p) || NightTrail.active(p) || Outage.hunting(p) || WalkScene.active(p) || Ward.isAdmitted(p) || s.status != RunState.Status.PLAYING;
     }
 
     static void tick(RunState s, List<ServerPlayerEntity> players) {

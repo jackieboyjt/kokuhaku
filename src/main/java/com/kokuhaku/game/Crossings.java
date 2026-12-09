@@ -56,6 +56,8 @@ public final class Crossings {
         int timer, waiting;
         /** Changed for nobody, late on. Keeps chirping through its turn. */
         boolean phantom;
+        /** Out with the rest of the street in a power cut. */
+        boolean dark;
 
         Crossing(int[] c) {
             x1 = Math.min(c[0], c[2]);
@@ -203,6 +205,11 @@ public final class Crossings {
         StreetBlocks.Walk walk = c.phase == Phase.WALK ? StreetBlocks.Walk.GO : StreetBlocks.Walk.STOP;
         // The last of the walkers' turn: the figure flashes, the way it does before it goes red.
         if (c.phase == Phase.CLEAR && c.timer < CLEAR_TICKS) walk = (c.timer / FLASH_TICKS) % 2 == 0 ? StreetBlocks.Walk.GO : StreetBlocks.Walk.OFF;
+        // A power cut: every head on the pole dead.
+        if (PowerGrid.dark(c.middle().x, c.middle().z)) {
+            car = StreetBlocks.Light.OFF;
+            walk = StreetBlocks.Walk.OFF;
+        }
         for (BlockPos head : c.carHeads) {
             BlockState s = world.getBlockState(head);
             if (s.isOf(StreetBlocks.CAR_SIGNAL)) set(head, s.with(StreetBlocks.LIGHT, car));
@@ -247,9 +254,13 @@ public final class Crossings {
                 }
             }
             if (c.waiting > 0) c.waiting--;
-            if (c.phase != before || c.phase == Phase.CLEAR && c.timer <= CLEAR_TICKS && c.timer % FLASH_TICKS == 0) show(c);
+            boolean dark = PowerGrid.dark(c.middle().x, c.middle().z);
+            if (c.phase != before || c.phase == Phase.CLEAR && c.timer <= CLEAR_TICKS && c.timer % FLASH_TICKS == 0 || dark != c.dark) {
+                c.dark = dark;
+                show(c);
+            }
             // The green man chirps while it's your turn.
-            if (c.phase == Phase.WALK && c.timer % 12 == 0 && (!late || c.phantom) && near(players, c.middle(), 28)) {
+            if (!dark && c.phase == Phase.WALK && c.timer % 12 == 0 && (!late || c.phantom) && near(players, c.middle(), 28)) {
                 float pitch = (c.timer / 12) % 2 == 0 ? 1.78f : 1.33f;
                 for (BlockPos head : c.heads) world.playSound(null, head, SoundEvents.BLOCK_NOTE_BLOCK_FLUTE.value(), SoundCategory.AMBIENT, 0.35f, pitch);
             }

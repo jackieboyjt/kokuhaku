@@ -150,7 +150,7 @@ public final class LightBlocks {
      * step: the dimmer, 0 for full and 3 for lowest.
      */
     public static class LightSwitch extends HorizontalFacingBlock {
-        public static final BooleanProperty ON = Properties.LIT;
+        public static final BooleanProperty ON = BooleanProperty.of("on");
         public static final IntProperty STEP = IntProperty.of("step", 0, 3);
         private final Map<Direction, VoxelShape> shapes = new EnumMap<>(Direction.class);
 
