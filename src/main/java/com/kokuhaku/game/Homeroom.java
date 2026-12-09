@@ -199,7 +199,7 @@ public final class Homeroom {
             run(s, town);
             return;
         }
-        if (ticks % CHECK_EVERY != 0 || s.day > Schedule.DAYS || !Schedule.isSchoolDay(s.day) || Festival.on(s) || Living.active(s) || Kept.on(s) || s.devoted) return;
+        if (ticks % CHECK_EVERY != 0 || s.day > Schedule.DAYS || !Schedule.isSchoolDay(s.day) || SkiTrip.today(s) || Festival.on(s) || Living.active(s) || Kept.on(s) || s.devoted) return;
         Town.Room room = room(town);
         if (room == null) return;
         boolean morning = s.minute >= EARLIEST && s.minute <= LATEST_MORNING && morningDone != s.day;
