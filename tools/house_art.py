@@ -922,6 +922,46 @@ def ridge_model(atlas, name, low, tile, rollside, end):
         # Laid along x in the model; along z turned a quarter.
 
 
+KAWARA = (("grey", (78, 84, 92)), ("blue", (56, 70, 96)), ("brown", (110, 70, 50)))
+
+
+def kawara():
+    """The roof itself: kawara courses in half-block steps, the slope running down to the north in the model."""
+    atlas = Atlas("kawara")
+    v = {}
+    wood = plain((84, 62, 44), 4, 0.0, 541, bev=False, edges=0.9, streak=0.6)
+
+    def soffit(w, h):
+        im = surface(w, h, (92, 68, 48), noise=4, grad=0.0, seed=542)
+        per = max(3, w // 4)
+        for x in range(per // 2, w, per):
+            rect(im, (x, 0, x + max(1, per // 3), h), (60, 44, 32))
+        return im
+    for k, (name, base) in enumerate(KAWARA):
+        tiles = tile_rows(base, 543 + k, rows=2)
+        ends = tile_ends(base, 546 + k)
+        side = tile_rows(mul(base, 0.85), 549 + k, rows=2, horizontal=False)
+        under = plain(mul(base, 0.6), 3, 0.0, 552 + k, bev=False, edges=0.9)
+        h = atlas.model("kawara_" + name + "_half")
+        h.box([0, 0, 0], [16, 8, 16], {"up": F(tiles, "u" + name, False, 8), "north": F(ends, "e" + name, False, 8),
+                                       "south": F(side, "s" + name), "east": F(side, "s" + name), "west": F(side, "s" + name),
+                                       "down": F(under, "d" + name)})
+        f = atlas.model("kawara_" + name + "_full")
+        f.box([0, 0, 0], [16, 16, 16], {"up": F(tiles, "u" + name, False, 8), "north": F(ends, "E" + name, False, 8),
+                                        "south": F(side, "S" + name), "east": F(side, "S" + name), "west": F(side, "S" + name),
+                                        "down": F(under, "d" + name)})
+        e = atlas.model("kawara_" + name + "_eave")
+        e.box([0, 4, 0], [16, 8, 16], {"up": F(tiles, "u" + name, False, 8), "north": F(ends, "n" + name, False, 8),
+                                       "south": F(side, "t" + name), "east": F(side, "t" + name), "west": F(side, "t" + name),
+                                       "down": F(soffit, "soffit")})
+        # the fascia board under the tile ends
+        e.box([0, 2.5, 0.5], [16, 4, 2], {"north": F(wood, "fn"), "down": F(wood, "fd"), "east": F(wood, "fe"), "west": F(wood, "fe")})
+        for s, shape in enumerate(("half", "full", "eave")):
+            v.update(state_facing("kokuhaku:block/kawara_%s_%s" % (name, shape), ",kind=%d,shape=%d" % (k, s)))
+    atlas.build()
+    blockstate("kawara", v)
+
+
 if __name__ == "__main__":
     os.makedirs(ROOT + "textures/block", exist_ok=True)
     ac_unit()
@@ -939,4 +979,5 @@ if __name__ == "__main__":
     aerials()
     flats()
     ridge()
+    kawara()
     print("done")

@@ -1,6 +1,7 @@
 package com.kokuhaku.world.terrain;
 
 import com.kokuhaku.block.ChochinBlock;
+import com.kokuhaku.block.HouseBlocks;
 import com.kokuhaku.block.ModBlocks;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -728,6 +729,13 @@ final class Hamlets {
         if (!engawa) {
             door(p, dx + runs.getOffsetX(), f + 1, dz + runs.getOffsetZ(), front, wall == Wall.TEMPLE ? Blocks.DARK_OAK_DOOR : Blocks.SPRUCE_DOOR, true);
         }
+        // The family's nameplate by the door, and the gas meter along the wall.
+        if (!engawa && wall != Wall.TEMPLE) {
+            int px = dx - runs.getOffsetX() + front.getOffsetX(), pz = dz - runs.getOffsetZ() + front.getOffsetZ();
+            p.set(px, f + 2, pz, HouseBlocks.of(HouseBlocks.NAMEPLATE, front, mix(x0, z0, seed + 31) % 12));
+            int mx = dx - runs.getOffsetX() * 2 + front.getOffsetX(), mz = dz - runs.getOffsetZ() * 2 + front.getOffsetZ();
+            if (mix(x0, z0, seed + 32) % 2 == 0) p.set(mx, f + 1, mz, HouseBlocks.of(HouseBlocks.GAS_METER, front, 0));
+        }
         int sx = dx + front.getOffsetX(), sz = dz + front.getOffsetZ();
         p.set(sx, g + 1, sz, Blocks.DEEPSLATE_TILE_SLAB.getDefaultState());
         p.set(sx + runs.getOffsetX(), g + 1, sz + runs.getOffsetZ(), Blocks.DEEPSLATE_TILE_SLAB.getDefaultState());
@@ -793,7 +801,8 @@ final class Hamlets {
                 for (int x = a0; x <= a1; x++) {
                     for (int z = b0; z <= b1; z++) {
                         p.set(x, yy, z, roof == Roof.THATCH ? Blocks.DARK_OAK_LOG.getDefaultState().with(PillarBlock.AXIS, a0 == a1 ? Direction.Axis.Z : Direction.Axis.X) : roof.full());
-                        p.set(x, yy + 1, z, roof == Roof.THATCH ? Blocks.MUD_BRICK_SLAB.getDefaultState() : roof.slab());
+                        p.set(x, yy + 1, z, roof == Roof.THATCH ? Blocks.MUD_BRICK_SLAB.getDefaultState()
+                                : roof == Roof.TILE ? HouseBlocks.ridge(a0 == a1 ? Direction.Axis.Z : Direction.Axis.X, 0, false) : roof.slab());
                     }
                 }
                 break;
@@ -837,7 +846,7 @@ final class Hamlets {
             for (int t = from; t <= to; t++) {
                 if (a == b) {
                     set(p, alongX, t, yy, a, roof.full());
-                    set(p, alongX, t, yy + 1, a, roof.slab());
+                    set(p, alongX, t, yy + 1, a, roof == Roof.TILE ? HouseBlocks.ridge(alongX ? Direction.Axis.X : Direction.Axis.Z, 0, false) : roof.slab());
                     continue;
                 }
                 set(p, alongX, t, yy, a, roof.stairs().with(StairsBlock.FACING, alongX ? Direction.SOUTH : Direction.EAST));

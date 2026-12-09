@@ -72,6 +72,13 @@ public final class HouseBlocks {
     /** Kawara ridge tiles along the top of a roof, laid along x or z, in grey, blue or brown. */
     public static final Block ROOF_RIDGE = register("roof_ridge", new Ridge(AbstractBlock.Settings.copy(Blocks.STONE).nonOpaque()));
 
+    /**
+     * Kawara: the tiled roof itself, laid in half-block steps down to the eaves. Facing is the way the slope runs down,
+     * kind the colour (grey, blue, brown, as the ridge tiles), shape a half block (0), a whole one (1) or the eave course
+     * with the tiles' round ends showing (2). Not opaque, so a roof put up over a building changes no light under it.
+     */
+    public static final Block KAWARA = register("kawara", new Kawara(AbstractBlock.Settings.copy(Blocks.STONE).nonOpaque().strength(1.5f)));
+
     /** Every block here that has lit faces drawn full bright by the client, by registry path. */
     public static final List<String> LIT_MODELS = List.of("shop_sign");
     /** Shop signs: how many shops there are, and which is which. */
@@ -130,9 +137,14 @@ public final class HouseBlocks {
         return ROOF_RIDGE.getDefaultState().with(Properties.HORIZONTAL_AXIS, axis).with(Ridge.KIND, colour + (low ? 3 : 0));
     }
 
+    /** A piece of kawara roof sloping down towards facing. */
+    public static BlockState kawara(Direction facing, int colour, int shape) {
+        return KAWARA.getDefaultState().with(FACING, facing).with(Kawara.KIND, colour).with(Kawara.SHAPE, shape);
+    }
+
     /** Anything of this class's, so the town's other passes can tell it from the map's own blocks. */
     public static boolean isHouseThing(BlockState s) {
-        return s.getBlock() instanceof Mounted || s.getBlock() instanceof Shutter || s.getBlock() instanceof Ridge;
+        return s.getBlock() instanceof Mounted || s.getBlock() instanceof Shutter || s.getBlock() instanceof Ridge || s.getBlock() instanceof Kawara;
     }
 
     // ---------------------------------------------------------------- shapes
@@ -264,6 +276,31 @@ public final class HouseBlocks {
         public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
             if (state.get(KIND) >= 3) return VoxelShapes.empty();
             return state.get(Properties.HORIZONTAL_AXIS) == Direction.Axis.X ? ALONG_X : ALONG_Z;
+        }
+
+        @Override
+        public boolean isTransparent(BlockState state, BlockView world, BlockPos pos) {
+            return true;
+        }
+    }
+
+    public static class Kawara extends Block {
+        public static final IntProperty KIND = IntProperty.of("kind", 0, 2), SHAPE = IntProperty.of("shape", 0, 2);
+        private static final VoxelShape HALF = Block.createCuboidShape(0, 0, 0, 16, 8, 16);
+
+        Kawara(Settings settings) {
+            super(settings);
+            setDefaultState(getStateManager().getDefaultState().with(FACING, Direction.NORTH).with(KIND, 0).with(SHAPE, 0));
+        }
+
+        @Override
+        protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
+            builder.add(FACING, KIND, SHAPE);
+        }
+
+        @Override
+        public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
+            return state.get(SHAPE) == 1 ? VoxelShapes.fullCube() : HALF;
         }
 
         @Override

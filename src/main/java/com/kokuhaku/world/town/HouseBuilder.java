@@ -38,6 +38,9 @@ import java.util.Set;
  * the flat roofs, the air conditioners and an aerial or two. A block of flats has its residents' mailboxes in the
  * entrance.
  *
+ * Before any of that, the flat grey lids the map put on its houses come off and kawara roofs go up in their place, and
+ * the houses' outside walls get finishes of their own, so a street isn't one colour from end to end.
+ *
  * Nothing moves a door, a floor, a bed or a wall. Almost all of it is flat on a wall with no collision; what's solid
  * (an air conditioner on the ground, a mailbox wall) keeps well clear of where anyone walks, and of every waypoint.
  */
@@ -62,11 +65,11 @@ final class HouseBuilder {
     /** Every door's lower half at street level or a step up, and which way is out. */
     private final Map<BlockPos, Direction> doors = new HashMap<>();
     private final BlockPos.Mutable cursor = new BlockPos.Mutable();
-    private final int[] counts = new int[16];
+    private final int[] counts = new int[20];
     /** Where each shop's sign went, for the log. */
     private final List<String> signedAt = new ArrayList<>();
     private static final int PORCHES = 0, PLATES = 1, MAILBOXES = 2, METERS = 3, SIGNS = 4, AWNINGS = 5, NOREN = 6, AIRCON = 7, PIPES = 8,
-            SILLS = 9, GRILLES = 10, DISHES = 11, LAUNDRY = 12, RIDGES = 13, AERIALS = 14, BANKS = 15;
+            SILLS = 9, GRILLES = 10, DISHES = 11, LAUNDRY = 12, RIDGES = 13, AERIALS = 14, BANKS = 15, ROOMS = 16;
 
     private HouseBuilder(ServerWorld world, Town town) {
         this.world = world;
@@ -77,8 +80,11 @@ final class HouseBuilder {
         long started = System.currentTimeMillis();
         HouseBuilder b = new HouseBuilder(world, town);
         b.survey();
+        b.kawaraRoofs();
+        b.facades();
         Map<BlockPos, List<Town.Home>> front = b.frontDoors();
         b.entrances(front);
+        b.roomPlates(front);
         b.shops(front.keySet());
         b.walls();
         b.balconies();
@@ -86,9 +92,10 @@ final class HouseBuilder {
         int[] c = b.counts;
         com.kokuhaku.Kokuhaku.LOG.info("Houses dressed: {} door roofs, {} nameplates, {} mailboxes, {} gas meters, {} shop signs, {} awnings and shutter boxes, {} noren, "
                         + "{} air conditioners, {} drainpipes, {} sills and flower boxes, {} window grilles, {} satellite dishes, {} lots of washing, {} ridge tiles, "
-                        + "{} aerials, {} mailbox walls, in {} ms",
+                        + "{} aerials, {} mailbox walls, {} flat numbers, in {} ms",
                 c[PORCHES], c[PLATES], c[MAILBOXES], c[METERS], c[SIGNS], c[AWNINGS], c[NOREN], c[AIRCON], c[PIPES], c[SILLS], c[GRILLES], c[DISHES], c[LAUNDRY],
-                c[RIDGES], c[AERIALS], c[BANKS], System.currentTimeMillis() - started);
+                c[RIDGES], c[AERIALS], c[BANKS], c[ROOMS], System.currentTimeMillis() - started);
+        com.kokuhaku.Kokuhaku.LOG.info("Roofs and walls: {} new kawara roofs, {} hipped and {} gabled; {} houses refaced", b.roofsBuilt, b.hipped, b.gabled, b.refaced);
         com.kokuhaku.Kokuhaku.LOG.info("Shop signs at {}", b.signedAt);
     }
 
@@ -218,6 +225,310 @@ final class HouseBuilder {
         }
     }
 
+    // ---------------------------------------------------------------- kawara roofs
+
+    /** Columns whose roof this pass put up: the later passes leave them alone. */
+    private final Set<Long> reroofed = new HashSet<>();
+    private int roofsBuilt, hipped, gabled;
+
+    /** What the map built its roofs out of, before and after the street pass recoloured them. */
+    private static boolean roofing(BlockState s) {
+        if (s.isAir()) return false;
+        String n = Registries.BLOCK.getId(s.getBlock()).getPath();
+        return n.startsWith("cobblestone") || n.startsWith("stone_brick") || n.startsWith("dark_prismarine") || n.startsWith("nether_brick")
+                || n.startsWith("andesite") || n.startsWith("polished_andesite") || n.startsWith("brick") || n.startsWith("deepslate_tile");
+    }
+
+    private int topOf(int x, int z) {
+        return world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
+    }
+
+    /** A roof to put up: the building's footprint at its ceiling, the eaves round it, and how high each column stands. */
+    private record Plan(int ceiling, Set<Long> footprint, Map<Long, Integer> level, Map<Long, Direction> down, Set<Long> gableEnds, int colour) {
+    }
+
+    /**
+     * The map's houses and shops are capped with a low flat-topped lid of grey stone, stepped in at the edge. Over every
+     * one that has a ceiling under it (so nothing inside changes), the lid comes off and a proper kawara roof goes up in
+     * its place: hipped, or gabled on a plain oblong, in half-block courses from eaves that stand out past the walls up
+     * to a ridge of round tiles. Grey ibushi tiles mostly, blue glazed ones in some streets, brown in others.
+     */
+    private void kawaraRoofs() {
+        boolean[] seen = new boolean[w * h];
+        Set<Long> claimed = new HashSet<>();
+        List<Plan> plans = new ArrayList<>();
+        java.util.ArrayDeque<int[]> queue = new java.util.ArrayDeque<>();
+        for (int x = X0 + 2; x < X1 - 2; x++) {
+            for (int z = Z0 + 2; z < Z1 - 2; z++) {
+                int i = at(x, z);
+                if (seen[i] || !mine(x, z)) continue;
+                int t = topOf(x, z);
+                if (t < STREET + 4 || t > STREET + 16 || !roofing(state(x, t, z))) continue;
+                // The roof as one connected stretch of roofing.
+                List<int[]> region = new ArrayList<>();
+                seen[i] = true;
+                queue.add(new int[]{x, z, t});
+                while (!queue.isEmpty()) {
+                    int[] c = queue.poll();
+                    region.add(c);
+                    for (Direction d : Direction.Type.HORIZONTAL) {
+                        int nx = c[0] + d.getOffsetX(), nz = c[1] + d.getOffsetZ();
+                        if (!inside(nx, nz) || !mine(nx, nz) || seen[at(nx, nz)]) continue;
+                        int nt = topOf(nx, nz);
+                        if (Math.abs(nt - c[2]) > 2 || nt < STREET + 4 || !roofing(state(nx, nt, nz))) continue;
+                        seen[at(nx, nz)] = true;
+                        queue.add(new int[]{nx, nz, nt});
+                    }
+                }
+                if (region.size() < 12 || region.size() > 900) continue;
+                // A stretch of roof over buildings of different heights goes up as one roof for each.
+                List<int[]> rest = region;
+                for (int tries = 0; tries < 4 && rest.size() >= 12; tries++) {
+                    Plan p = plan(rest, claimed);
+                    if (p == null) break;
+                    plans.add(p);
+                    claimed.addAll(p.level().keySet());
+                    rest = rest.stream().filter(c -> !p.footprint().contains(key(c[0], 0, c[1]))).toList();
+                }
+            }
+        }
+        for (Plan p : plans) raise(p);
+    }
+
+    private Plan plan(List<int[]> region, Set<Long> claimed) {
+        // The ceiling: the first thing under the roofing that isn't roofing, the same height across most of it.
+        Map<Integer, Integer> bases = new HashMap<>();
+        for (int[] c : region) {
+            for (int y = c[2]; y >= c[2] - 4; y--) {
+                BlockState s = state(c[0], y, c[1]);
+                if (s.isAir()) break;
+                if (roofing(s)) continue;
+                if (s.isOpaqueFullCube(world, cursor)) bases.merge(y, 1, Integer::sum);
+                break;
+            }
+        }
+        int ceiling = -1, most = 0;
+        for (Map.Entry<Integer, Integer> e : bases.entrySet()) if (e.getValue() > most) {
+            most = e.getValue();
+            ceiling = e.getKey();
+        }
+        if (ceiling < STREET + 3 || most < Math.max(12, region.size() / 4)) return null;
+        // The footprint: everything solid at the ceiling's height, under the roof or joined to it.
+        int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, minZ = Integer.MAX_VALUE, maxZ = Integer.MIN_VALUE;
+        for (int[] c : region) {
+            minX = Math.min(minX, c[0]);
+            maxX = Math.max(maxX, c[0]);
+            minZ = Math.min(minZ, c[1]);
+            maxZ = Math.max(maxZ, c[1]);
+        }
+        Set<Long> foot = new HashSet<>();
+        java.util.ArrayDeque<int[]> queue = new java.util.ArrayDeque<>();
+        for (int[] c : region) {
+            if (state(c[0], ceiling, c[1]).isOpaqueFullCube(world, cursor) && foot.add(key(c[0], 0, c[1]))) queue.add(c);
+        }
+        while (!queue.isEmpty()) {
+            int[] c = queue.poll();
+            for (Direction d : Direction.Type.HORIZONTAL) {
+                int nx = c[0] + d.getOffsetX(), nz = c[1] + d.getOffsetZ();
+                if (nx < minX || nx > maxX || nz < minZ || nz > maxZ || foot.contains(key(nx, 0, nz)) || !mine(nx, nz)) continue;
+                if (!state(nx, ceiling, nz).isOpaqueFullCube(world, cursor) || topOf(nx, nz) < ceiling) continue;
+                foot.add(key(nx, 0, nz));
+                queue.add(new int[]{nx, nz});
+            }
+        }
+        if (foot.size() < 16 || foot.size() > 700 || foot.size() < most * 0.6) return null;
+        // Nobody lives up on it, and no way goes over it.
+        for (long k : foot) {
+            int x = BlockPos.unpackLongX(k), z = BlockPos.unpackLongZ(k);
+            for (int y = ceiling; y <= ceiling + 12; y++) if (nodes.contains(key(x, y, z))) return null;
+            if (claimed.contains(k)) return null;
+        }
+        // The eaves: a block out past the walls all round, wherever there's room for it.
+        Set<Long> cover = new HashSet<>(foot);
+        for (long k : foot) {
+            int x = BlockPos.unpackLongX(k), z = BlockPos.unpackLongZ(k);
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    int ex = x + dx, ez = z + dz;
+                    long ek = key(ex, 0, ez);
+                    if (cover.contains(ek) || claimed.contains(ek) || !mine(ex, ez)) continue;
+                    if (topOf(ex, ez) > ceiling + 2) continue;
+                    BlockState s = state(ex, ceiling + 1, ez);
+                    if (!s.isAir() && !(roofing(s) && !s.isOpaqueFullCube(world, cursor))) continue;
+                    boolean walked = false;
+                    for (int y = ceiling - 1; y <= ceiling + 3 && !walked; y++) walked = nodes.contains(key(ex, y, ez));
+                    if (!walked) cover.add(ek);
+                }
+            }
+        }
+        int fx0 = Integer.MAX_VALUE, fx1 = Integer.MIN_VALUE, fz0 = Integer.MAX_VALUE, fz1 = Integer.MIN_VALUE;
+        for (long k : foot) {
+            fx0 = Math.min(fx0, BlockPos.unpackLongX(k));
+            fx1 = Math.max(fx1, BlockPos.unpackLongX(k));
+            fz0 = Math.min(fz0, BlockPos.unpackLongZ(k));
+            fz1 = Math.max(fz1, BlockPos.unpackLongZ(k));
+        }
+        int bw = fx1 - fx0 + 1, bd = fz1 - fz0 + 1;
+        // A plain oblong may be gabled, the slope across its short way and the ends left as walls.
+        boolean gable = foot.size() == bw * bd && Math.min(bw, bd) <= 13 && Math.max(bw, bd) >= Math.min(bw, bd) + 3 && hash(fx0, fz0, 111) % 2 == 0;
+        boolean longX = bw >= bd;
+        Map<Long, Integer> level = new HashMap<>();
+        Map<Long, Direction> down = new HashMap<>();
+        Set<Long> ends = new HashSet<>();
+        for (long k : cover) {
+            int x = BlockPos.unpackLongX(k), z = BlockPos.unpackLongZ(k);
+            int best = Integer.MAX_VALUE;
+            Direction way = Direction.NORTH;
+            for (Direction d : Direction.Type.HORIZONTAL) {
+                if (gable && (d.getAxis() == Direction.Axis.X) == longX) continue;
+                int n = 0;
+                while (cover.contains(key(x + d.getOffsetX() * (n + 1), 0, z + d.getOffsetZ() * (n + 1))) && n < 64) n++;
+                if (n + 1 < best) {
+                    best = n + 1;
+                    way = d;
+                }
+            }
+            level.put(k, best);
+            down.put(k, way);
+            if (gable && foot.contains(k) && (longX ? x == fx0 || x == fx1 : z == fz0 || z == fz1)) ends.add(k);
+        }
+        // Colour by neighbourhood, with the odd house different from its street.
+        int colour = hash((fx0 + fx1) >> 6, (fz0 + fz1) >> 6, 113) % 10;
+        colour = colour < 6 ? 0 : colour < 8 ? 1 : 2;
+        if (hash(fx0, fz0, 114) % 6 == 0) colour = hash(fx0, fz0, 115) % 3;
+        if (gable) gabled++;
+        else hipped++;
+        return new Plan(ceiling, foot, level, down, ends, colour);
+    }
+
+    private void raise(Plan p) {
+        int b = p.ceiling();
+        // The old lid off.
+        for (long k : p.level().keySet()) {
+            int x = BlockPos.unpackLongX(k), z = BlockPos.unpackLongZ(k);
+            boolean inside = p.footprint().contains(k);
+            for (int y = b + 1; y <= b + 6; y++) {
+                BlockState s = state(x, y, z);
+                if (!roofing(s) || !inside && s.isOpaqueFullCube(world, cursor)) continue;
+                world.setBlockState(new BlockPos(x, y, z), Blocks.AIR.getDefaultState(), FLAGS);
+            }
+        }
+        // The new roof on, course by course.
+        for (Map.Entry<Long, Integer> e : p.level().entrySet()) {
+            long k = e.getKey();
+            int x = BlockPos.unpackLongX(k), z = BlockPos.unpackLongZ(k), lv = e.getValue();
+            int y = b + 1 + (lv - 1) / 2;
+            int shape = lv == 1 ? 2 : (lv - 1) % 2 == 0 ? 0 : 1;
+            Direction d = p.down().get(k);
+            if (p.footprint().contains(k)) {
+                BlockState wall = state(x, b, z).isOpaqueFullCube(world, cursor) && !roofing(state(x, b, z)) ? state(x, b, z) : state(x, b - 1, z);
+                for (int f = b + 1; f < y; f++) {
+                    if (!air(x, f, z)) continue;
+                    world.setBlockState(new BlockPos(x, f, z), p.gableEnds().contains(k) && wall.isOpaqueFullCube(world, cursor) ? wall
+                            : HouseBlocks.kawara(d, p.colour(), 1), FLAGS);
+                }
+            }
+            if (air(x, y, z)) {
+                world.setBlockState(new BlockPos(x, y, z), HouseBlocks.kawara(d, p.colour(), shape), FLAGS);
+                taken.add(key(x, y, z));
+            }
+            reroofed.add(k);
+        }
+        // Ridge tiles along the top, an aerial on some.
+        boolean aerial = hash(b, p.level().size(), 117) % 3 == 0;
+        for (Map.Entry<Long, Integer> e : p.level().entrySet()) {
+            long k = e.getKey();
+            int x = BlockPos.unpackLongX(k), z = BlockPos.unpackLongZ(k), lv = e.getValue();
+            if (lv < 3) continue;
+            boolean crest = true, alongX = false;
+            for (Direction d : Direction.Type.HORIZONTAL) {
+                int n = p.level().getOrDefault(key(x + d.getOffsetX(), 0, z + d.getOffsetZ()), 0);
+                if (n > lv) crest = false;
+                if (n == lv && d.getAxis() == Direction.Axis.X) alongX = true;
+            }
+            if (!crest) continue;
+            int y = b + 1 + (lv - 1) / 2;
+            boolean low = (lv - 1) % 2 == 0;
+            if (!free(x, y + 1, z)) continue;
+            if (aerial) {
+                put(x, y + 1, z, HouseBlocks.of(HouseBlocks.AERIAL, Direction.NORTH, low ? 2 : 1), AERIALS);
+                aerial = false;
+                continue;
+            }
+            put(x, y + 1, z, HouseBlocks.ridge(alongX ? Direction.Axis.X : Direction.Axis.Z, p.colour(), low), RIDGES);
+        }
+        roofsBuilt++;
+    }
+
+    // ---------------------------------------------------------------- facades
+
+    /** The map's few wall finishes, and what a house in each might have been done in instead. */
+    private static final Map<Block, Block[]> FINISHES = Map.of(
+            Blocks.WHITE_WOOL, new Block[]{Blocks.WHITE_TERRACOTTA, Blocks.CLAY, Blocks.LIME_TERRACOTTA, Blocks.LIGHT_BLUE_TERRACOTTA, Blocks.SANDSTONE, Blocks.PINK_TERRACOTTA},
+            Blocks.LIGHT_GRAY_CONCRETE, new Block[]{Blocks.LIGHT_GRAY_TERRACOTTA, Blocks.CYAN_TERRACOTTA, Blocks.CLAY, Blocks.WHITE_TERRACOTTA},
+            Blocks.SANDSTONE, new Block[]{Blocks.WHITE_TERRACOTTA, Blocks.CLAY, Blocks.LIGHT_GRAY_TERRACOTTA},
+            Blocks.CLAY, new Block[]{Blocks.WHITE_TERRACOTTA, Blocks.LIME_TERRACOTTA, Blocks.LIGHT_BLUE_TERRACOTTA, Blocks.SANDSTONE},
+            Blocks.END_STONE_BRICKS, new Block[]{Blocks.PINK_TERRACOTTA, Blocks.WHITE_TERRACOTTA, Blocks.LIGHT_GRAY_TERRACOTTA});
+    private int refaced;
+
+    /**
+     * The map did nearly every house in the same few finishes, so a street of them looks like one long building. Each
+     * house's outside walls, found as one connected stretch of the same finish facing the open air, keep it or get
+     * another: beige or grey siding, sage or blue-grey render, cream, brick tiles. Only the faces to the outside change;
+     * the inside of the house and everything about the walls but their colour stays as it was.
+     */
+    private void facades() {
+        Set<Long> seen = new HashSet<>();
+        java.util.ArrayDeque<BlockPos> queue = new java.util.ArrayDeque<>();
+        for (int x = X0 + 1; x < X1; x++) {
+            for (int z = Z0 + 1; z < Z1; z++) {
+                if (!mine(x, z)) continue;
+                for (int y = STREET; y <= STREET + 14; y++) {
+                    BlockState s = state(x, y, z);
+                    Block[] palette = FINISHES.get(s.getBlock());
+                    if (palette == null || seen.contains(key(x, y, z)) || !outside(x, y, z)) continue;
+                    Block finish = s.getBlock();
+                    List<BlockPos> face = new ArrayList<>();
+                    seen.add(key(x, y, z));
+                    queue.add(new BlockPos(x, y, z));
+                    int top = y;
+                    while (!queue.isEmpty() && face.size() < 4000) {
+                        BlockPos c = queue.poll();
+                        face.add(c);
+                        top = Math.max(top, c.getY());
+                        for (Direction d : Direction.values()) {
+                            BlockPos n = c.offset(d);
+                            if (n.getY() < STREET - 1 || n.getY() > STREET + 30 || !mine(n.getX(), n.getZ()) || seen.contains(n.asLong())) continue;
+                            if (!state(n.getX(), n.getY(), n.getZ()).isOf(finish) || !outside(n.getX(), n.getY(), n.getZ())) continue;
+                            seen.add(n.asLong());
+                            queue.add(n);
+                        }
+                    }
+                    queue.clear();
+                    // Big blocks of flats keep theirs; trim and odd bits too.
+                    if (face.size() < 16 || top > STREET + 14) continue;
+                    BlockPos first = face.get(0);
+                    int pick = hash(first.getX(), first.getY() * 7 + first.getZ(), 121) % (palette.length + 1);
+                    if (pick >= palette.length) continue;
+                    BlockState to = palette[pick].getDefaultState();
+                    for (BlockPos c : face) world.setBlockState(c, to, FLAGS);
+                    refaced++;
+                }
+            }
+        }
+    }
+
+    /** A wall block with the open air on one side of it. */
+    private boolean outside(int x, int y, int z) {
+        for (Direction d : Direction.Type.HORIZONTAL) {
+            int nx = x + d.getOffsetX(), nz = z + d.getOffsetZ();
+            BlockState n = state(nx, y, nz);
+            if (!n.getCollisionShape(world, cursor).isEmpty() && !n.isAir() && !(n.getBlock() instanceof net.minecraft.block.PaneBlock)) continue;
+            if (outward(nx, y, nz, d)) return true;
+        }
+        return false;
+    }
+
     /** Within this many blocks of any door: nothing solid on the ground here. */
     private boolean byADoor(int x, int z, int reach) {
         for (BlockPos d : doors.keySet()) if (Math.abs(d.getX() - x) <= reach && Math.abs(d.getZ() - z) <= reach) return true;
@@ -232,6 +543,64 @@ final class HouseBuilder {
     }
 
     // ---------------------------------------------------------------- front doors
+
+    /**
+     * In a block of flats (a street door several homes share), each flat's own door gets its number on the wall beside
+     * it, on the corridor side: 101, 102 along the ground floor, 201 on up.
+     */
+    private void roomPlates(Map<BlockPos, List<Town.Home>> front) {
+        int station;
+        try {
+            station = town.place("station");
+        } catch (IllegalArgumentException e) {
+            return;
+        }
+        List<Town.Home> flats = new ArrayList<>();
+        for (List<Town.Home> hs : front.values()) if (hs.size() >= 2) flats.addAll(hs);
+        flats.sort(java.util.Comparator.comparingLong(hm -> town.graph.pos(hm.inside()).asLong()));
+        Map<Integer, Integer> perFloor = new HashMap<>();
+        Set<BlockPos> done = new HashSet<>();
+        for (Town.Home home : flats) {
+            List<Integer> path = town.graph.path(home.inside(), station);
+            if (path == null) continue;
+            BlockPos door = null;
+            int after = -1;
+            search:
+            for (int i = 1; i < path.size() && i < 14; i++) {
+                Vec3d a = Vec3d.ofBottomCenter(town.graph.pos(path.get(i - 1))), b = Vec3d.ofBottomCenter(town.graph.pos(path.get(i)));
+                int steps = (int) Math.ceil(a.distanceTo(b) * 2);
+                for (int n = 0; n <= steps; n++) {
+                    BlockPos p = BlockPos.ofFloored(a.lerp(b, n / (double) Math.max(1, steps)));
+                    for (BlockPos near : BlockPos.iterate(p.add(-1, -1, -1), p.add(1, 1, 1))) {
+                        BlockState s = world.getBlockState(near);
+                        if (s.getBlock() instanceof DoorBlock && s.get(DoorBlock.HALF) == DoubleBlockHalf.LOWER) {
+                            door = near.toImmutable();
+                            after = i;
+                            break search;
+                        }
+                    }
+                }
+            }
+            // The street door is everyone's, not the flat's.
+            if (door == null || doors.containsKey(door) || !done.add(door)) continue;
+            Direction facing = world.getBlockState(door).get(DoorBlock.FACING);
+            BlockPos next = town.graph.pos(path.get(Math.min(path.size() - 1, after + 1)));
+            Direction out = (next.getX() - door.getX()) * facing.getOffsetX() + (next.getZ() - door.getZ()) * facing.getOffsetZ() >= 0 ? facing : facing.getOpposite();
+            int floor = Math.max(1, Math.min(2, 1 + (door.getY() - STREET + 2) / 6));
+            int n = perFloor.merge(floor, 1, Integer::sum);
+            if (n > 8) continue;
+            int kind = (floor - 1) * 8 + n - 1;
+            Direction side = out.rotateYClockwise();
+            for (Direction s : new Direction[]{side, side.getOpposite()}) {
+                int wx = door.getX() + s.getOffsetX(), wz = door.getZ() + s.getOffsetZ(), y = door.getY() + 1;
+                int px = wx + out.getOffsetX(), pz = wz + out.getOffsetZ();
+                if (wall(wx, y, wz) && free(px, y, pz)) {
+                    put(px, y, pz, HouseBlocks.of(HouseBlocks.ROOM_PLATE, out, kind), ROOMS);
+                    break;
+                }
+            }
+        }
+    }
 
     /** Each home's front door, the way RunManager finds it: the first door to the street on the way out from its bedroom. */
     private Map<BlockPos, List<Town.Home>> frontDoors() {
@@ -415,31 +784,39 @@ final class HouseBuilder {
                         if (window(cx, STREET + 1, cz)) glass++;
                         for (int y = STREET + 1; y <= STREET + 4; y++) if (window(cx, y, cz) || state(cx, y, cz).getBlock() instanceof DoorBlock) top = Math.max(top, y);
                     }
-                    if (glass < 3 && !(glass >= 2 && busy(x, z, 45))) continue;
+                    if (glass < 2 && !(glass >= 1 && busy(x, z, 30))) continue;
                     fronts.add(new Front(wx + along.getOffsetX() * lo, wz + along.getOffsetZ() * lo, wx + along.getOffsetX() * hi, wz + along.getOffsetZ() * hi, STREET, out, top));
                 }
             }
         }
         fronts.sort(java.util.Comparator.comparingInt((Front f) -> f.x0() * 1000 + f.z0()));
-        boolean[] used = new boolean[HouseBlocks.SHOPS];
+        int[] uses = new int[HouseBlocks.SHOPS];
+        Map<Integer, List<BlockPos>> where = new HashMap<>();
         int next = 0;
         for (Front f : fronts) {
             int shop = -1;
             for (int[] k : KNOWN_SHOPS) {
                 if (Math.abs(k[0] - f.midX()) + Math.abs(k[1] - f.midZ()) <= Math.max(4, f.length() / 2 + 2)) shop = k[2];
             }
+            // The widest front, the first time round, is a convenience store; the rest each something the street
+            // hasn't got yet, and once every kind is somewhere, a second branch well away from the first.
+            if (shop < 0 && uses[HouseBlocks.MART] == 0 && f.length() >= 5) shop = HouseBlocks.MART;
             if (shop < 0) {
+                int fewest = Integer.MAX_VALUE;
                 for (int tries = 0; tries < HouseBlocks.SHOPS; tries++) {
                     int c = (next + tries * 7 + hash(f.x0(), f.z0(), 21)) % HouseBlocks.SHOPS;
-                    if (!used[c] && c != HouseBlocks.MART && c != HouseBlocks.RAMEN && c != HouseBlocks.SOBA) {
-                        shop = c;
-                        break;
-                    }
+                    if (c == HouseBlocks.MART || c == HouseBlocks.RAMEN || c == HouseBlocks.SOBA || uses[c] >= fewest) continue;
+                    if (!apart(where.getOrDefault(c, List.of()), f.midX(), f.midZ(), 60)) continue;
+                    fewest = uses[c];
+                    shop = c;
                 }
                 next++;
             }
             if (shop < 0) continue;
-            if (shopFront(f, shop, homeDoors)) used[shop] = true;
+            if (shopFront(f, shop, homeDoors)) {
+                uses[shop]++;
+                where.computeIfAbsent(shop, k -> new ArrayList<>()).add(new BlockPos(f.midX(), 0, f.midZ()));
+            }
         }
         knownShops(homeDoors);
     }
@@ -505,7 +882,7 @@ final class HouseBuilder {
                     int wx = f.x0() + along.getOffsetX() * i, wz = f.z0() + along.getOffsetZ() * i;
                     ok = facade(wx + out.getOffsetX(), y, wz + out.getOffsetZ(), out);
                 }
-                if (!ok || !apart(signs, f.x0() + along.getOffsetX() * c, f.z0() + along.getOffsetZ() * c, 10)) continue;
+                if (!ok || !apart(signs, f.x0() + along.getOffsetX() * c, f.z0() + along.getOffsetZ() * c, 6)) continue;
                 signs.add(new BlockPos(f.x0() + along.getOffsetX() * c, y, f.z0() + along.getOffsetZ() * c));
                 for (int i = c - 1, part = 0; i <= c + 1; i++, part++) {
                     int wx = f.x0() + along.getOffsetX() * i, wz = f.z0() + along.getOffsetZ() * i;
@@ -526,7 +903,7 @@ final class HouseBuilder {
             case HouseBlocks.SOBA -> HouseBlocks.NOREN_SOBA;
             case HouseBlocks.SWEETS -> HouseBlocks.NOREN_SWEETS;
             case HouseBlocks.KISSA -> HouseBlocks.NOREN_TEA;
-            case HouseBlocks.BENTO, HouseBlocks.LIQUOR -> HouseBlocks.NOREN_OPEN;
+            case HouseBlocks.BENTO, HouseBlocks.LIQUOR, HouseBlocks.GROCER, HouseBlocks.CLEANING -> HouseBlocks.NOREN_OPEN;
             default -> -1;
         };
         for (int i = 0; i < len; i++) {
@@ -534,7 +911,7 @@ final class HouseBuilder {
             int fx = wx + out.getOffsetX(), fz = wz + out.getOffsetZ();
             BlockState s = state(wx, STREET, wz);
             if (s.getBlock() instanceof DoorBlock) {
-                if (homeDoors.contains(new BlockPos(wx, STREET, wz)) || noren < 0) continue;
+                if (noren < 0) continue;
                 if (free(fx, STREET + 1, fz)) put(fx, STREET + 1, fz, HouseBlocks.of(HouseBlocks.NOREN, out, noren), NOREN);
                 continue;
             }
@@ -574,9 +951,12 @@ final class HouseBuilder {
         }
         // A single window on the ground floor, between bits of wall, on a house: aluminium bars over it.
         Direction along = out.rotateYClockwise();
-        if (window(wx, y + 1, wz) && !window(wx + along.getOffsetX(), y + 1, wz + along.getOffsetZ()) && !window(wx - along.getOffsetX(), y + 1, wz - along.getOffsetZ())
-                && !busy(x, z, 30) && free(x, y + 1, z) && outward(x, y + 1, z, out) && hash(x, z, 43) % 2 == 0) {
-            put(x, y + 1, z, HouseBlocks.of(HouseBlocks.WINDOW_BITS, out, 0), GRILLES);
+        for (int wy = y + 1; wy <= y + 2; wy++) {
+            if (window(wx, wy, wz) && !(window(wx + along.getOffsetX(), wy, wz + along.getOffsetZ()) && window(wx - along.getOffsetX(), wy, wz - along.getOffsetZ()))
+                    && !busy(x, z, 10) && free(x, wy, z) && outward(x, wy, z, out) && hash(x, z, 43) % 2 == 0) {
+                put(x, wy, z, HouseBlocks.of(HouseBlocks.WINDOW_BITS, out, 0), GRILLES);
+                break;
+            }
         }
     }
 
@@ -672,14 +1052,19 @@ final class HouseBuilder {
         for (int x = X0 + 1; x < X1; x++) {
             for (int z = Z0 + 1; z < Z1; z++) {
                 if (!mine(x, z)) continue;
-                for (int y = STREET + 4; y <= TOP - 2; y++) {
+                for (int y = STREET + 4; y <= STREET + 18; y++) {
                     if (!air(x, y, z) || !air(x, y + 1, z) || !state(x, y - 1, z).isSideSolidFullSquare(world, cursor, Direction.UP)) continue;
                     for (Direction out : Direction.Type.HORIZONTAL) {
                         // The building behind, the railing in front.
-                        if (!wall(x - out.getOffsetX(), y, z - out.getOffsetZ()) || !wall(x - out.getOffsetX(), y + 1, z - out.getOffsetZ())) continue;
-                        int rx = x + out.getOffsetX() * 2, rz = z + out.getOffsetZ() * 2;
-                        if (!railing(x + out.getOffsetX(), y, z + out.getOffsetZ()) && !railing(rx, y, rz)) continue;
-                        if (world.getTopY(Heightmap.Type.MOTION_BLOCKING, x, z) > y + 2 && world.getTopY(Heightmap.Type.MOTION_BLOCKING, x + out.getOffsetX(), z + out.getOffsetZ()) > y + 2) continue;
+                        if (!wall(x - out.getOffsetX(), y, z - out.getOffsetZ()) || !wall(x - out.getOffsetX(), y + 1, z - out.getOffsetZ())
+                                || natural(state(x - out.getOffsetX(), y, z - out.getOffsetZ())) || natural(state(x, y - 1, z))) continue;
+                        int ox = x + out.getOffsetX(), oz = z + out.getOffsetZ(), rx = x + out.getOffsetX() * 2, rz = z + out.getOffsetZ() * 2;
+                        // A railing, or a parapet (a planter, a low wall) with nothing over it.
+                        BlockState front = state(ox, y, oz);
+                        boolean parapet = !front.isAir() && !front.getCollisionShape(world, cursor).isEmpty() && air(ox, y + 1, oz) && !wall(ox, y + 1, oz);
+                        if (!railing(ox, y, oz) && !railing(rx, y, rz) && !parapet) continue;
+                        if (!outward(ox, y + 1, oz, out) && !outward(rx, y + 1, rz, out) && !outward(x + out.getOffsetX() * 3, y + 1, z + out.getOffsetZ() * 3, out)
+                                || onAWay(x, y, z) || onAWay(x, y + 1, z)) continue;
                         long k = key(x >> 2, y, z >> 2);
                         if (done.contains(k) || hash(x, y, z, 71) % 3 != 0) continue;
                         done.add(k);
@@ -688,13 +1073,13 @@ final class HouseBuilder {
                         int kind = hash(x, y, z, 73) % 5;
                         kind = kind < 2 ? kind : kind < 4 ? (kind - 2) : 2 + hash(x, z, 74) % 2;
                         int px = x + out.getOffsetX(), pz = z + out.getOffsetZ();
-                        if (railing(px, y, pz)) {
+                        if (railing(px, y, pz) || parapet) {
                             px = x;
                             pz = z;
                         }
                         for (int i = 0; i < 3; i++) {
                             int lx = px + along.getOffsetX() * i, lz = pz + along.getOffsetZ() * i;
-                            if (!free(lx, y + 1, lz) || !air(lx, y, lz) && !railing(lx, y, lz)) break;
+                            if (!free(lx, y + 1, lz) || !air(lx, y, lz) && !railing(lx, y, lz) || onAWay(lx, y, lz) || onAWay(lx, y + 1, lz)) break;
                             if (!state(lx, y - 1, lz).isSideSolidFullSquare(world, cursor, Direction.UP) && !railing(lx, y, lz)) break;
                             put(lx, y + 1, lz, HouseBlocks.of(HouseBlocks.LAUNDRY, out, kind), LAUNDRY);
                         }
@@ -702,6 +1087,14 @@ final class HouseBuilder {
                 }
             }
         }
+    }
+
+    /** Rock and earth: the hills round the town, not anybody's house. */
+    private static boolean natural(BlockState s) {
+        String n = Registries.BLOCK.getId(s.getBlock()).getPath();
+        return n.equals("stone") || n.contains("granite") || n.contains("diorite") || n.contains("deepslate") || n.equals("tuff") || n.equals("calcite")
+                || n.contains("dirt") || n.equals("podzol") || n.equals("mud") || n.contains("moss") || n.contains("snow") || n.contains("ice")
+                || n.equals("gravel") || n.equals("sand") || n.equals("grass_block");
     }
 
     private boolean railing(int x, int y, int z) {
@@ -742,7 +1135,7 @@ final class HouseBuilder {
         for (int x = X0; x <= X1; x++) {
             for (int z = Z0; z <= Z1; z++) {
                 int i = at(x, z);
-                if (seen[i] || top[i] < STREET + 4) continue;
+                if (seen[i] || top[i] < STREET + 4 || reroofed.contains(key(x, 0, z))) continue;
                 BlockState s = state(x, top[i], z);
                 boolean pitched = roofBlock(s);
                 boolean flat = !pitched && wall(x, top[i], z);
