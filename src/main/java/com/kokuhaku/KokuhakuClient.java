@@ -124,6 +124,7 @@ public class KokuhakuClient implements ClientModInitializer {
         HudRenderCallback.EVENT.register(com.kokuhaku.client.PhoneBanner::render);
         ClientTickEvents.END_CLIENT_TICK.register(com.kokuhaku.client.PhotoAlbum::tick);
         ClientTickEvents.END_CLIENT_TICK.register(com.kokuhaku.client.Snowfall::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(com.kokuhaku.client.TrailScene::tick);
         ClientTickEvents.END_CLIENT_TICK.register(com.kokuhaku.client.Mannerisms::tick);
         ClientTickEvents.END_CLIENT_TICK.register(com.kokuhaku.client.VoicePlayer::tick);
         WorldRenderEvents.END.register(context -> com.kokuhaku.client.PhotoAlbum.frameDrawn());
@@ -245,6 +246,13 @@ public class KokuhakuClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(Net.WALK_HOLD, (client, handler, buf, sender) -> {
             boolean hold = buf.readBoolean();
             client.execute(() -> Cutscene.holdWalk(hold));
+        });
+        ClientPlayNetworking.registerGlobalReceiver(Net.TRAIL, (client, handler, buf, sender) -> {
+            Vec3d from = new Vec3d(buf.readDouble(), buf.readDouble(), buf.readDouble());
+            Vec3d to = new Vec3d(buf.readDouble(), buf.readDouble(), buf.readDouble());
+            Vec3d her = new Vec3d(buf.readDouble(), buf.readDouble(), buf.readDouble());
+            int[] times = buf.readIntArray();
+            client.execute(() -> com.kokuhaku.client.TrailScene.start(from, to, her, times));
         });
         ClientPlayNetworking.registerGlobalReceiver(Net.CUTSCENE, (client, handler, buf, sender) -> {
             Cutscene.Type type = Cutscene.Type.values()[buf.readVarInt()];

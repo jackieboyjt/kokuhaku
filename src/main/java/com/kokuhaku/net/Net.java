@@ -6,7 +6,7 @@ import net.minecraft.util.Identifier;
 /** Packet ids. The game is single-player, but client and integrated server still talk through packets. */
 public final class Net {
     /** Which build of the packets this is. Change it whenever any packet's contents change. */
-    public static final int PROTOCOL = 150;
+    public static final int PROTOCOL = 151;
 
     // Server -> client
     /** Sent first on joining, run or not: the host's PROTOCOL. */
@@ -53,6 +53,8 @@ public final class Net {
     public static final Identifier NOTE = id("note");
     /** How far through the walk the server really is. */
     public static final Identifier WALK_CLOCK = id("walk_clock");
+    /** Out along the prints in the snow: where you start, where they stop, where she is (x, y, z each), then the scene's times in ticks. */
+    public static final Identifier TRAIL = id("trail");
     /** Someone near you is talking: uuid, gain, sound. */
     public static final Identifier VOICE_OUT = id("voice_out");
 

@@ -69,6 +69,12 @@ public final class ClientRun {
         queue.add(a);
     }
 
+    /** Up on the screen now, ahead of anything waiting, and whatever's showing gives way to it. */
+    public static void cutIn(Announcement a) {
+        queue.addFirst(a);
+        current = null;
+    }
+
     public static long duration(Announcement a) {
         return a.style() == 1 ? 5500 : 4000;
     }

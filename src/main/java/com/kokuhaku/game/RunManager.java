@@ -212,6 +212,7 @@ public final class RunManager {
         doorOwners.clear();
         Interior.clear();
         Chase.clear();
+        NightTrail.clear();
         Sweethearts.clear();
         desks.clear();
 
@@ -1213,6 +1214,7 @@ public final class RunManager {
         Festival.tick(server, s, town);
         Pe.tick(s);
         Chase.tick(s);
+        NightTrail.tick(s);
         if (ticks % GHOST_GLOW_EVERY == 0) {
             for (ServerPlayerEntity p : players(server)) if (isGhost(p)) p.getServerWorld().spawnParticles(net.minecraft.particle.ParticleTypes.SOUL, p.getX(), p.getY() + 1, p.getZ(), 2, 0.2, 0.4, 0.2, 0.01);
         }
@@ -4670,6 +4672,7 @@ public final class RunManager {
             case "matsuri" -> later(60, () -> Festival.devTour(p, s, town));
             case "slopes" -> later(60, () -> SkiSlope.devTour(p, s, town));
             case "skinight" -> later(60, () -> SkiGrounds.dev(p, s, town));
+            case "trail" -> later(60, () -> NightTrail.dev(p, s));
             case "festride" -> later(60, () -> {
                 s.day = Festival.DAY;
                 s.minute = 9 * 60;

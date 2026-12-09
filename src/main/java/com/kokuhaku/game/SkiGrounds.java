@@ -93,6 +93,8 @@ final class SkiGrounds extends Zones.Zone {
         if (base && c.dark()) out.add(new Event("queue", 2, SkiGrounds::queue));
         if (base && c.dark() && c.p().squaredDistanceTo(BATH) < 30 * 30) out.add(new Event("bath", 3, SkiGrounds::bath));
         if (base && c.night() && !c.seen(FROST) && !c.s().devoted) out.add(new Event("frost", 3, SkiGrounds::frost));
+        // Once a run: small prints leading out of the lamps, and you following them (NightTrail).
+        if (NightTrail.could(c)) out.add(new Event("trail", 5, NightTrail::start));
     }
 
     @Override
@@ -108,14 +110,14 @@ final class SkiGrounds extends Zones.Zone {
     // ------------------------------------------------------------------ what happens
 
     /** Where the top of the snow is, to the eighth of a block. */
-    private static double snowTop(ServerWorld world, double x, double z) {
+    static double snowTop(ServerWorld world, double x, double z) {
         int y = SkiResort.ground(world, x, z, Heightmap.Type.WORLD_SURFACE) - 1;
         BlockState s = world.getBlockState(BlockPos.ofFloored(x, y, z));
         if (s.isOf(Blocks.SNOW)) return y + s.get(SnowBlock.LAYERS) / 8.0;
         return y + 1;
     }
 
-    private static Entity print(ServerWorld world, Vec3d at, float yaw) {
+    static Entity print(ServerWorld world, Vec3d at, float yaw) {
         Entity e = EntityType.BLOCK_DISPLAY.create(world);
         if (e == null) return null;
         try {

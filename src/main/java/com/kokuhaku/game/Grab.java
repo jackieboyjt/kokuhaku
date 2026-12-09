@@ -99,7 +99,7 @@ public final class Grab {
         if (!playing || ticks % CHECK_EVERY != 0 || s.day < FIRST_DAY || s.day - lastDay < DAYS_BETWEEN && lastDay > 0 || Living.active(s) || System.getenv("KOKUHAKU_STAGE") != null) return;
         if (Schedule.isSchoolDay(s.day) && s.minute < Schedule.AFTER_SCHOOL) return;
         for (ServerPlayerEntity p : living) {
-            if (Accomplice.is(p) || RunManager.isHomeNow(p, s) || RunManager.inScene(p) || Chase.active(p) || WalkScene.active(p) || p.isTouchingWater() || !alone(p, everyone) || !covered(p) && !emptyStreet(p)
+            if (Accomplice.is(p) || RunManager.isHomeNow(p, s) || RunManager.inScene(p) || Chase.active(p) || NightTrail.active(p) || WalkScene.active(p) || p.isTouchingWater() || !alone(p, everyone) || !covered(p) && !emptyStreet(p)
                     || RANDOM.nextFloat() > (Townsfolk.night(s.minute) ? NIGHT_CHANCE : CHANCE)) continue;
             start(p, s);
             return;

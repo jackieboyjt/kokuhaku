@@ -30,7 +30,7 @@ public abstract class CameraMixin {
     /** Your own body: a bad leg, an empty stomach, the cold, a fright. Nothing during a scene, which has its own camera. */
     @Inject(method = "update", at = @At("TAIL"))
     private void kokuhaku$bodyFeel(BlockView area, Entity focused, boolean third, boolean inverse, float tickDelta, CallbackInfo ci) {
-        if (third || focused == null || com.kokuhaku.client.Cutscene.active()) return;
+        if (third || focused == null || com.kokuhaku.client.Cutscene.active() || com.kokuhaku.client.TrailScene.active()) return;
         net.minecraft.client.MinecraftClient client = net.minecraft.client.MinecraftClient.getInstance();
         if (focused != client.player) return;
         // Only the height here. The turn and tilt go on the view itself (GameRendererMixin), like the game's own bobbing,
@@ -45,6 +45,13 @@ public abstract class CameraMixin {
     @Inject(method = "update", at = @At("TAIL"))
     private void kokuhaku$cutsceneCamera(BlockView area, Entity focused, boolean third, boolean inverse, float tickDelta, CallbackInfo ci) {
         if (focused == null) return;
+        if (com.kokuhaku.client.TrailScene.active()) {
+            // Out along the prints: over your shoulder, and back.
+            double[] c = com.kokuhaku.client.TrailScene.camera(focused, tickDelta);
+            setRotation((float) c[3], (float) c[4]);
+            setPos(c[0], c[1], c[2]);
+            return;
+        }
         if (!Cutscene.active() && MenuScene.isActive()) {
             // Behind the main menu the camera's never quite still, as if someone's holding it.
             Camera self = (Camera) (Object) this;
