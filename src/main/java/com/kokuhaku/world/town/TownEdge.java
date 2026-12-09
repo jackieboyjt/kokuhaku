@@ -77,6 +77,55 @@ final class TownEdge {
                 columns, highest, blocks, System.currentTimeMillis() - started);
     }
 
+    /** A spot in the stray lake west and north of the town: a leftover of the map's, open water nobody needed. */
+    private static final int LAKE_X = -790, LAKE_Z = -250, LAKE_REACH = 260;
+
+    /**
+     * The map left a long L of open water round the town's west and north sides, flat and square-edged. It's filled
+     * in once, when a run's town is built: every column of that one body of water, found by spreading out from a spot
+     * in it, is earth up to the ground round it and grass on top, for the greenery to grow on.
+     */
+    static void drain(ServerWorld world) {
+        long started = System.currentTimeMillis();
+        BlockPos.Mutable at = new BlockPos.Mutable();
+        int surface = surface(world, at, LAKE_X, LAKE_Z);
+        if (surface == Integer.MIN_VALUE) return;
+        java.util.ArrayDeque<long[]> queue = new java.util.ArrayDeque<>();
+        Set<Long> seen = new HashSet<>();
+        queue.add(new long[]{LAKE_X, LAKE_Z});
+        seen.add(((long) LAKE_X << 32) | (LAKE_Z & 0xFFFFFFFFL));
+        int columns = 0;
+        while (!queue.isEmpty()) {
+            long[] c = queue.poll();
+            int x = (int) c[0], z = (int) c[1];
+            if (surface(world, at, x, z) != surface) continue;
+            int y = surface;
+            while (y > world.getBottomY() && !world.getBlockState(at.set(x, y, z)).getFluidState().isEmpty()) {
+                world.setBlockState(at, Blocks.DIRT.getDefaultState(), Block.NOTIFY_LISTENERS);
+                y--;
+            }
+            // Level with the ground: a block above the water, as the grass round the town is.
+            world.setBlockState(at.set(x, surface + 1, z), Blocks.GRASS_BLOCK.getDefaultState(), Block.NOTIFY_LISTENERS);
+            columns++;
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                int nx = x + d[0], nz = z + d[1];
+                if (Math.abs(nx - LAKE_X) > LAKE_REACH || Math.abs(nz - LAKE_Z) > LAKE_REACH) continue;
+                if (seen.add(((long) nx << 32) | (nz & 0xFFFFFFFFL))) queue.add(new long[]{nx, nz});
+            }
+        }
+        com.kokuhaku.Kokuhaku.LOG.info("Town's stray lake filled in: {} columns, in {} ms", columns, System.currentTimeMillis() - started);
+    }
+
+    /** The height of the top of the open water here, if the column's topped with water under open air; else MIN_VALUE. */
+    private static int surface(ServerWorld world, BlockPos.Mutable at, int x, int z) {
+        for (int y = 40; y >= 10; y--) {
+            BlockState s = world.getBlockState(at.set(x, y, z));
+            if (s.isAir()) continue;
+            return s.isOf(Blocks.WATER) ? y : Integer.MIN_VALUE;
+        }
+        return Integer.MIN_VALUE;
+    }
+
     /**
      * Rows of the map where two pieces of it were laid side by side without being blended: along the row the ground
      * steps up or down a few blocks at once, all along it, and the surface changes from bare rock to grass in a ruled

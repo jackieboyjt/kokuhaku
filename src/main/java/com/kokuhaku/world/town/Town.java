@@ -147,6 +147,7 @@ public final class Town {
         if (world != null) TownEdge.bank(world);
         if (world != null) TownEdge.mend(world);
         if (world != null) TownEdge.dress(world);
+        if (world != null) TownEdge.drain(world);
         if (world != null) Greenery.grow(world);
         if (world != null) Streetscape.dress(world);
     }
