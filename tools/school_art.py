@@ -614,6 +614,488 @@ def water_tank():
     write_json(ROOT + "blockstates/water_tank.json", {"variants": {"": {"model": "kokuhaku:block/" + DIR + "water_tank"}}})
 
 
+# ------------------------------------------------------------------------------------------------ the teacher's desk
+
+OAK = (198, 160, 112)
+STEEL = (150, 156, 160)
+
+
+def wood(c, seed, grain=0.6):
+    """Varnished boards: a fine grain running across, a little lighter where hands go."""
+    def p(w, h):
+        rnd = np.random.default_rng(seed)
+        a = np.zeros((h, w, 3), np.float32)
+        a[:] = c
+        a += rnd.normal(0, 3, (h, w, 1))
+        a += (np.sin(np.linspace(0, 40, h)[:, None] + rnd.normal(0, 0.6, (1, w)).cumsum(1) * 0.05) * 6 * grain)[..., None]
+        im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGB").convert("RGBA")
+        return shade_edges(im, 0.86) if w > 3 and h > 3 else im
+    return p
+
+
+def teacher_desk():
+    """教卓: the lectern on the platform in two pieces, and a low table either side of it."""
+    top = wood(m.mul(OAK, 1.05), 1001)
+    side = wood(OAK, 1002, 0.4)
+    dark = plain(m.mul(OAK, 0.6), 3, 0.0, 1003, bev=False, edges=0.8)
+
+    def front(w, h):
+        im = wood(OAK, 1004, 0.4)(w, h)
+        # the recessed panel, and the shadow under the top's lip
+        im = bevel(im, -18, 20, 1, (3, 4, w - 3, h - 4))
+        rect(im, (0, 0, w, 2), m.mul(OAK, 0.55))
+        return im
+    for v in range(4):
+        md = Model(DIR + "teacher_desk_%d" % v)
+        if v in (1, 2):
+            # the lectern's body, and its top standing proud all round; the two halves meet at x=0 / x=16
+            md.box([0, 0, 2], [16, 14.5, 15], {"north": F(front, "front"), "south": F(side, "back"),
+                                               "east" if v == 1 else "west": F(side, "end")})
+            md.box([0, 14.5, 1], [16, 16, 15.5], {"north": F(dark, "lip"), "south": F(dark, "lip"), "up": F(top, "top"), "down": F(dark, "under"),
+                                                  "east" if v == 1 else "west": F(dark, "lip_e")})
+            md.box([0, 0, 2.5], [16, 1, 14.5], {"north": F(dark, "kick")})
+            if v == 1:
+                # the class register in its black cover, and the box of chalk beside it
+                reg = plain((30, 32, 44), 3, 0.0, 1010, bev=False, edges=0.8)
+                pages = plain((240, 236, 226), 2, 0.0, 1011, bev=False, edges=0)
+                md.box([5, 16, 5], [13, 16.8, 11], {"up": F(reg, "reg_t"), "north": F(pages, "reg_p"), "east": F(pages, "reg_p"), "west": F(reg, "reg_s"),
+                                                    "south": F(reg, "reg_s")})
+                box_c = plain((240, 240, 236), 2, 0.0, 1012, bev=False)
+
+                def chalkbox(w, h):
+                    im = box_c(w, h)
+                    for i, c in enumerate(((240, 238, 230), (240, 220, 110), (230, 110, 100), (110, 160, 230))):
+                        rect(im, (1 + i * (w - 2) // 4, 1, (i + 1) * (w - 2) // 4, h - 1), c)
+                    return im
+                md.box([1.5, 16, 9], [4.5, 17.2, 12], {"up": F(chalkbox, "chalk", False, 8), "north": F(box_c, "cb"), "east": F(box_c, "cb"),
+                                                         "west": F(box_c, "cb"), "south": F(box_c, "cb")})
+            else:
+                # the seating chart, in a clear sleeve
+                def chart(w, h):
+                    im = surface(w, h, (246, 246, 240), 2, 0.0, 1013)
+                    for i in range(1, 6):
+                        rect(im, (i * w // 6, 2, i * w // 6 + 1, h - 2), (150, 150, 170))
+                    for j in range(1, 5):
+                        rect(im, (2, j * h // 5, w - 2, j * h // 5 + 1), (150, 150, 170))
+                    rect(im, (w // 2 - 6, h - 3, w // 2 + 6, h - 1), (60, 60, 80))
+                    return im
+                md.box([2, 16, 3], [12, 16.3, 11], {"up": F(chart, "chart", False, 6)})
+        else:
+            # a low table at the end, its legs steel, its top laminate
+            ox = (1, 15)
+            lam = plain((214, 206, 188), 2, 0.05, 1020, bev=True, edges=0.9)
+            legs = plain(STEEL, 3, 0.05, 1021, bev=False, edges=0.85)
+            md.box([ox[0], 11, 3], [ox[1], 12, 14], all_faces(lam, "tabletop", 4))
+            for lx in (ox[0] + 0.5, ox[1] - 1.5):
+                for lz in (3.5, 12.5):
+                    md.box([lx, 0, lz], [lx + 1, 11, lz + 1], all_faces(legs, "leg", 4, ("up", "down")))
+            md.box([ox[0] + 1, 3, 3.5], [ox[1] - 1, 3.6, 13.5], {"up": F(legs, "shelf"), "down": F(legs, "shelf_d"), "north": F(legs, "shelf_n")})
+            if v == 0:
+                # a vase of flowers someone keeps fresh
+                glass = plain((200, 220, 226), 3, 0.1, 1022, bev=False, edges=0.8)
+                md.box([6.5, 12, 7], [9.5, 17, 10], all_faces(glass, "vase", 6, ("down",)))
+                stem = plain((70, 120, 60), 3, 0.0, 1023, bev=False, edges=0)
+                md.box([7.7, 17, 8.2], [8.3, 20, 8.8], all_faces(stem, "stem", 8, ("down",)))
+                for i, (fx, fy, fz, c) in enumerate(((6.4, 19.5, 7.6, (236, 236, 228)), (8.4, 20.2, 8.4, (240, 200, 60)), (7.2, 18.8, 9.0, (236, 236, 228)))):
+                    petal = plain(c, 3, 0.0, 1030 + i, bev=False, edges=0.85)
+                    md.box([fx, fy, fz], [fx + 1.8, fy + 1.4, fz + 1.8], all_faces(petal, "flower%d" % i, 8))
+            else:
+                # last lesson's printouts, and a stack of notebooks to mark
+                paper = plain((246, 246, 240), 2, 0.0, 1024, bev=False, edges=0.9)
+                md.box([3, 12, 5], [10, 13.2, 12], {"up": F(paper, "paper"), "north": F(paper, "paper_n"), "east": F(paper, "paper_e"), "west": F(paper, "paper_e")})
+                for i, c in enumerate(((60, 110, 180), (210, 90, 70), (80, 150, 90), (230, 190, 70))):
+                    nb = plain(c, 2, 0.0, 1040 + i, bev=False, edges=0.8)
+                    md.box([10.5 - i * 0.2, 12 + i * 0.7, 5.5 + i * 0.3], [14.5 - i * 0.2, 12.7 + i * 0.7, 10.5 + i * 0.3],
+                           {"up": F(nb, "nb%d" % i), "north": F(nb, "nbn%d" % i), "east": F(nb, "nbe%d" % i), "west": F(nb, "nbe%d" % i)})
+        md.build()
+    numbered_states("teacher_desk", lambda v: "teacher_desk_%d" % min(v, 3))
+
+
+# ------------------------------------------------------------------------------------------------ the cubbies at the back
+
+BAGS = [(36, 44, 74), (30, 30, 34), (60, 40, 32), (40, 60, 110)]
+PE = [(214, 60, 70), (60, 120, 200), (240, 200, 60), (70, 160, 100), (230, 120, 170)]
+
+
+def cubby():
+    """The shelves along the back of a classroom: two rows of pigeonholes, a name tape over each, and in them bags,
+    PE kits and the textbooks nobody takes home."""
+    frame = wood((214, 190, 150), 1101, 0.3)
+    inside = plain((120, 100, 76), 3, 0.15, 1102, bev=False, edges=0.75)
+    for v in range(4):
+        md = Model(DIR + "cubby_%d" % v)
+        rnd = random.Random(1110 + v)
+
+        def tapes(w, h, v=v):
+            im = frame(w, h)
+            for i in range(2):
+                x0 = i * w // 2 + w // 8
+                rect(im, (x0, h // 2 - 3, x0 + w // 4, h // 2 + 3), (248, 248, 244))
+                fit_text(im, (x0 + 1, h // 2 - 3, x0 + w // 4 - 1, h // 2 + 3), random.Random(v * 2 + i).choice(
+                    ["佐藤", "鈴木", "高橋", "田中", "伊藤", "渡辺", "山本", "中村", "小林", "加藤", "吉田", "山田"]), (40, 40, 50))
+            return im
+        # the carcass: top, bottom, the shelf between, the sides and the partitions, and the back
+        md.box([0, 15, 1], [16, 16, 16], {"up": F(frame, "top"), "north": F(tapes, "tape_t", False, 6), "down": F(inside, "in_d")})
+        md.box([0, 7.5, 1], [16, 8.5, 16], {"up": F(inside, "in_u"), "north": F(tapes, "tape_m", False, 6), "down": F(inside, "in_d")})
+        md.box([0, 0, 1], [16, 1, 16], {"up": F(inside, "in_u"), "north": F(frame, "plinth")})
+        for x0 in (0, 7.5):
+            md.box([x0, 1, 1], [x0 + 1, 15, 16], {"north": F(frame, "part"), "east": F(inside, "in_e"), "west": F(inside, "in_e")})
+        md.box([15, 1, 1], [16, 15, 16], {"north": F(frame, "part"), "west": F(inside, "in_e"), "east": F(frame, "outer")})
+        md.box([0, 1, 15.5], [16, 15, 16], {"north": F(inside, "back")})
+        # what's in each hole
+        for row, y0 in enumerate((1, 8.5)):
+            for col, x0 in enumerate((1, 8.5)):
+                kind = rnd.choice(["bag", "bag", "pe", "books", "bag_pe", "empty"]) if (v + row + col) % 5 else "books"
+                cx0, cx1 = x0 + 0.3, x0 + 6.2
+                if kind in ("bag", "bag_pe"):
+                    c = rnd.choice(BAGS)
+                    bag = plain(c, 4, 0.1, 1120 + v * 4 + row * 2 + col, bev=True, edges=0.8)
+                    md.box([cx0 + 0.3, y0, 5], [cx1 - 0.3, y0 + 5.8, 14.5], all_faces(bag, "bag%d%d" % (row, col), 4, ("down", "south")))
+                    md.box([cx0 + 1.5, y0 + 5.8, 6], [cx1 - 1.5, y0 + 6.3, 7], all_faces(bag, "handle%d%d" % (row, col), 4, ("down",)))
+                if kind in ("pe", "bag_pe"):
+                    c = rnd.choice(PE)
+                    pe = plain(c, 4, 0.1, 1130 + v * 4 + row * 2 + col, bev=False, edges=0.75)
+                    px0 = cx0 if kind == "pe" else cx1 - 2.5
+                    md.box([px0, y0, 3], [px0 + (5 if kind == "pe" else 2.4), y0 + (4.5 if kind == "pe" else 6.4), 9], all_faces(pe, "pe%d%d" % (row, col), 4, ("down",)))
+                if kind == "books":
+                    for k in range(5):
+                        c = rnd.choice([(200, 70, 60), (60, 100, 170), (230, 200, 90), (90, 150, 100), (240, 240, 236), (160, 90, 160)])
+                        bk = plain(c, 2, 0.05, 1140 + v * 20 + row * 10 + col * 5 + k, bev=False, edges=0.8)
+                        hgt = rnd.uniform(4.5, 6.3)
+                        md.box([cx0 + k * 1.15, y0, 4 + rnd.uniform(0, 1.5)], [cx0 + k * 1.15 + 1.05, y0 + hgt, 14.5], {"north": F(bk, "spine%d" % k), "up": F(bk, "bt%d" % k),
+                                                                                                                   "east": F(bk, "bs%d" % k), "west": F(bk, "bs%d" % k)})
+        md.build()
+    numbered_states("cubby", lambda v: "cubby_%d" % (v % 4))
+
+
+# ------------------------------------------------------------------------------------------------ the entrance hall
+
+def sunoko():
+    """The slatted duckboards in front of the shoe lockers, where you step up out of your outdoor shoes."""
+    def top(w, h):
+        im = Image.new("RGBA", (w, h), rgb((52, 48, 44)))
+        rnd = np.random.default_rng(1201)
+        n = 5
+        for i in range(n):
+            y0 = i * h // n + 1
+            slat = wood((206, 176, 128), 1202 + i, 0.5)(w, h // n - 3)
+            im.alpha_composite(slat, (0, y0))
+        for x in (3, w - 6):
+            for i in range(n):
+                y0 = i * h // n + 1
+                rect(im, (x, y0 + 4, x + 2, y0 + 6), (150, 140, 120))
+        return im
+
+    def side(w, h):
+        im = Image.new("RGBA", (w, h), rgb((96, 92, 88)))
+        rect(im, (0, 0, w, h // 4), (190, 160, 116))
+        for x in range(0, w, w // 5):
+            rect(im, (x, 0, x + 1, h // 4), (70, 60, 50))
+        return im
+    os.makedirs(ROOT + "textures/block/" + DIR, exist_ok=True)
+    top(64, 64).save(ROOT + "textures/block/" + DIR + "sunoko_top.png")
+    side(64, 64).save(ROOT + "textures/block/" + DIR + "sunoko_side.png")
+    write_json(ROOT + "models/block/" + DIR + "sunoko.json", {"parent": "minecraft:block/cube_bottom_top", "textures": {
+        "side": "kokuhaku:block/" + DIR + "sunoko_side", "top": "kokuhaku:block/" + DIR + "sunoko_top",
+        "bottom": "kokuhaku:block/" + DIR + "sunoko_side"}})
+    write_json(ROOT + "blockstates/sunoko.json", {"variants": {"": {"model": "kokuhaku:block/" + DIR + "sunoko"}}})
+
+
+UMBRELLAS = [(220, 226, 232), (220, 226, 232), (30, 34, 50), (170, 40, 60), (60, 110, 170), (220, 226, 232), (240, 180, 190), (40, 80, 60)]
+
+
+def umbrella_stand():
+    """傘立て: a steel rack by the door with a grid of holes, and the umbrellas left in it (mostly clear plastic ones)."""
+    steel = plain((176, 180, 182), 3, 0.08, 1301, bev=True, edges=0.85)
+    dark = plain((80, 82, 84), 2, 0.0, 1302, bev=False)
+    for v in range(2):
+        md = Model(DIR + "umbrella_stand_%d" % v)
+        md.box([1, 0, 2], [15, 1, 14], {"up": F(dark, "tray"), "north": F(steel, "tray_n"), "south": F(steel, "tray_n"), "east": F(steel, "tray_e"), "west": F(steel, "tray_e")})
+        for x in (1, 14.2):
+            for z in (2, 13.2):
+                md.box([x, 0, z], [x + 0.8, 10, z + 0.8], all_faces(steel, "post", 4, ("down",)))
+        for y in (5, 9.4):
+            md.box([1, y, 2], [15, y + 0.6, 2.6], all_faces(steel, "rail_n", 4))
+            md.box([1, y, 13.4], [15, y + 0.6, 14], all_faces(steel, "rail_n", 4))
+            md.box([1, y, 2.6], [1.6, y + 0.6, 13.4], all_faces(steel, "rail_e", 4))
+            md.box([14.4, y, 2.6], [15, y + 0.6, 13.4], all_faces(steel, "rail_e", 4))
+        for x in (5.4, 9.8):
+            md.box([x, 9.4, 2.6], [x + 0.6, 10, 13.4], all_faces(steel, "grid_x", 4))
+        md.box([1.6, 9.4, 7.7], [14.4, 10, 8.3], all_faces(steel, "grid_z", 4))
+        rnd = random.Random(1310 + v)
+        holes = [(3.4, 5), (7.8, 5), (12.2, 5), (3.4, 11), (7.8, 11), (12.2, 11)]
+        rnd.shuffle(holes)
+        for i, (hx, hz) in enumerate(holes[:4 + v]):
+            c = rnd.choice(UMBRELLAS)
+            clear = c == (220, 226, 232)
+            cloth = plain(c, 3 if not clear else 6, 0.15, 1320 + v * 10 + i, bev=False, edges=0.7)
+            handle = plain((60, 40, 30) if not clear else (240, 240, 240), 2, 0.0, 1340 + i, bev=False)
+            top_y = rnd.uniform(16, 19)
+            # furled: a long thin cone, drawn as a tall narrow box with its strap, and the handle's crook on top
+            md.box([hx - 0.9, 1, hz - 0.9], [hx + 0.9, top_y - 3, hz + 0.9], all_faces(cloth, "furl%d" % i, 6, ("down",)))
+            md.box([hx - 0.35, top_y - 3, hz - 0.35], [hx + 0.35, top_y, hz + 0.35], all_faces(handle, "shaft%d" % i, 8, ("down",)))
+            md.box([hx - 0.35, top_y - 0.7, hz - 0.35], [hx + 1.6, top_y, hz + 0.35], all_faces(handle, "crook%d" % i, 8))
+        md.build()
+    numbered_states("umbrella_stand", lambda v: "umbrella_stand_%d" % (v % 2))
+
+
+# ------------------------------------------------------------------------------------------------ the bicycle shed
+
+BIKES = [(196, 200, 204), (40, 40, 44), (170, 40, 48), (150, 200, 190), (230, 226, 214), (60, 90, 150)]
+
+
+def wheel(w, h):
+    ss = 4
+    im = Image.new("RGBA", (w * ss, h * ss), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    W = w * ss
+    d.ellipse([0, 0, W - 1, W - 1], outline=rgb((28, 28, 30)), width=int(W * 0.09))
+    d.ellipse([W * 0.08, W * 0.08, W * 0.92, W * 0.92], outline=rgb((196, 198, 200)), width=int(W * 0.025))
+    cx = cy = W / 2
+    for i in range(18):
+        a = math.radians(i * 20)
+        d.line([cx, cy, cx + math.cos(a) * W * 0.42, cy + math.sin(a) * W * 0.42], fill=rgb((188, 190, 192)), width=max(1, int(W * 0.012)))
+    d.ellipse([cx - W * 0.07, cy - W * 0.07, cx + W * 0.07, cy + W * 0.07], fill=rgb((150, 150, 152)))
+    return im.resize((w, h), Image.LANCZOS)
+
+
+def basket(w, h):
+    ss = 2
+    im = Image.new("RGBA", (w * ss, h * ss), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    for x in range(0, w * ss, 3 * ss):
+        d.line([x, 0, x, h * ss], fill=rgb((70, 70, 72)), width=ss)
+    for y in range(0, h * ss, 3 * ss):
+        d.line([0, y, w * ss, y], fill=rgb((70, 70, 72)), width=ss)
+    d.rectangle([0, 0, w * ss - 1, h * ss - 1], outline=rgb((60, 60, 62)), width=ss)
+    return im.resize((w, h), Image.NEAREST)
+
+
+def bicycle():
+    """A mamachari, front to the north: the whole bike is drawn on its front cell and runs back over the next one,
+    which holds an empty model so it can be bumped into."""
+    black = plain((26, 26, 28), 2, 0.0, 1401, bev=False, edges=0.85)
+    chrome = plain((200, 202, 206), 3, 0.1, 1402, bev=False, edges=0.8)
+    for colour, c in enumerate(BIKES):
+        md = Model(DIR + "bicycle_%d" % colour)
+        paint = plain(c, 3, 0.1, 1410 + colour, bev=False, edges=0.8)
+        guard = plain(m.mul(c, 0.92), 2, 0.05, 1420 + colour, bev=False, edges=0.85)
+        # wheels: front hub at z=6, rear at z=25, both at y=5.5
+        for zc, key in ((6, "wf"), (25, "wr")):
+            md.box([7.7, 0, zc - 5.5], [8.3, 11, zc + 5.5], {"east": F(wheel, "wheel", False, 6), "west": F(wheel, "wheel", False, 6)})
+            md.box([7.2, 5, zc - 0.5], [8.8, 6, zc + 0.5], all_faces(chrome, "hub", 8))
+        # the fork, up to the head tube
+        md.box([7.5, 5.5, 6.5], [8.5, 14, 7.5], all_faces(chrome, "fork", 8), {"origin": [8, 5.5, 6.5], "axis": "x", "angle": -22.5})
+        md.box([7.4, 12, 8.6], [8.6, 15, 9.8], all_faces(paint, "head", 8))
+        # down tube to the crank, low, so you can step through it
+        md.box([7.5, 8.2, 7.1], [8.5, 9.4, 19.9], all_faces(paint, "down", 6), {"origin": [8, 8.8, 13.5], "axis": "x", "angle": -45})
+        # seat tube and the saddle
+        md.box([7.5, 4, 17], [8.5, 13, 18], all_faces(paint, "seat_t", 6))
+        md.box([7.6, 13, 16.6], [8.4, 14.5, 17.4], all_faces(chrome, "post", 8))
+        md.box([6.5, 14.5, 15.2], [9.5, 15.7, 19.5], all_faces(black, "saddle", 8))
+        # chain stays and seat stays back to the rear hub
+        md.box([7.6, 4.6, 17.5], [8.4, 5.6, 25], all_faces(paint, "chainstay", 6))
+        md.box([7.6, 8.6, 17.4], [8.4, 9.4, 27.4], all_faces(paint, "seatstay", 6), {"origin": [8, 9, 21], "axis": "x", "angle": 45})
+        # crank, chain guard and the pedal
+        md.box([9, 3.4, 16.5], [9.4, 6.4, 24], all_faces(guard, "guard", 6))
+        md.box([6, 3.6, 17.2], [7.5, 4.6, 18.2], all_faces(black, "pedal", 8))
+        md.box([9.4, 4.4, 17.2], [10.9, 5.4, 18.2], all_faces(black, "pedal", 8))
+        # mudguards over the wheels and the carrier on the back
+        md.box([7, 11, 1.5], [9, 11.6, 9.5], all_faces(guard, "mud_f", 6))
+        md.box([7, 11, 20.5], [9, 11.6, 30], all_faces(guard, "mud_r", 6))
+        md.box([6, 12, 20.5], [10, 12.6, 29.5], all_faces(chrome, "rack", 6))
+        md.box([6.2, 6, 28.6], [6.8, 12, 29.2], all_faces(chrome, "rack_leg", 8))
+        md.box([9.2, 6, 28.6], [9.8, 12, 29.2], all_faces(chrome, "rack_leg", 8))
+        lamp = plain((236, 30, 30), 2, 0.0, 1430, bev=False)
+        md.box([7.4, 9, 30], [8.6, 10, 30.6], all_faces(lamp, "reflector", 8))
+        # the handlebar, swept back, its grips, and the bell
+        md.box([7.6, 15, 9], [8.4, 16, 10.2], all_faces(chrome, "stem", 8))
+        md.box([3, 15.2, 10], [13, 16, 10.8], all_faces(chrome, "bar", 8))
+        md.box([2, 15.2, 10.8], [3.8, 16, 13], all_faces(black, "grip", 8))
+        md.box([12.2, 15.2, 10.8], [14, 16, 13], all_faces(black, "grip", 8))
+        md.box([10.4, 16, 10], [11.6, 16.8, 11.2], all_faces(chrome, "bell", 8))
+        # the front lamp and the wire basket
+        md.box([7.2, 11.8, 7.4], [8.8, 13.2, 8.6], all_faces(chrome, "lamp", 8))
+        md.box([4.5, 11.6, 1.2], [11.5, 16.2, 7.4], {"north": F(basket, "bk_n", False, 6), "south": F(basket, "bk_n", False, 6),
+                                                       "east": F(basket, "bk_e", False, 6), "west": F(basket, "bk_e", False, 6), "down": F(basket, "bk_d", False, 6)})
+        if colour % 3 == 0:
+            # somebody's bag left in the basket
+            bag = plain(BAGS[colour % 4], 3, 0.1, 1440 + colour, bev=True, edges=0.8)
+            md.box([5.2, 12, 2], [10.8, 16.8, 6.6], all_faces(bag, "inbag", 4, ("down",)))
+        build(md, cutout=True)
+    write_json(ROOT + "models/block/" + DIR + "bicycle_back.json", {"textures": {"particle": "kokuhaku:block/" + DIR + "bicycle_0"}, "elements": []})
+    numbered_states("bicycle", lambda v: "bicycle_back" if v >= len(BIKES) else "bicycle_%d" % v)
+
+
+def shed_roof():
+    """The bicycle shed's roof: corrugated sheet on steel purlins, a little see-through green."""
+    def sheet(w, h):
+        im = surface(w, h, (172, 196, 178), 3, 0.0, 1501)
+        a = np.asarray(im).astype(np.float32)
+        a[..., :3] *= (0.86 + 0.14 * np.sin(np.linspace(0, math.pi * 8, w)))[None, :, None]
+        return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGBA")
+    steel = plain((120, 124, 128), 2, 0.0, 1502, bev=False, edges=0.85)
+    md = Model(DIR + "shed_roof")
+    md.box([0, 1.5, 0], [16, 2.5, 16], {"up": F(sheet, "sheet", False, 4), "down": F(sheet, "sheet_d", False, 4), "north": F(steel, "edge"),
+                                       "south": F(steel, "edge"), "east": F(steel, "edge_e"), "west": F(steel, "edge_e")})
+    for z in (3, 11):
+        md.box([0, 0, z], [16, 1.5, z + 1.5], {"down": F(steel, "purlin"), "north": F(steel, "purlin_n"), "south": F(steel, "purlin_n")})
+    md.build()
+    write_json(ROOT + "blockstates/shed_roof.json", {"variants": facing_variants(lambda a: "shed_roof")})
+
+
+# ------------------------------------------------------------------------------------------------ the noticeboard outside
+
+def board_picture_outside():
+    w, h = 128, 72
+    im = surface(w, h, (40, 44, 52), 3, 0.0, 1601)
+    sheets = [("学校説明会", "blue", (4, 4, 38, 40)), ("体育祭", "yellow", (42, 6, 74, 36)), ("探しています", "white", (78, 4, 108, 46)),
+              ("部員募集", "green", (4, 44, 40, 68)), ("下校時刻", "pink", (44, 40, 74, 68)), ("不審者注意", "white", (110, 6, 124, 40))]
+    for k, (title, colour, box) in enumerate(sheets):
+        notice_sheet(im, box, (title, colour), 1610 + k)
+        if title == "探しています":
+            missing_poster(im, box)
+    # the glass: a sheen across it
+    a = np.asarray(im).astype(np.float32)
+    yy, xx = np.mgrid[0:h, 0:w]
+    sheen = np.clip(1 - np.abs((xx + yy * 1.4) - w * 0.55) / 10, 0, 1) * 34
+    a[..., :3] += sheen[..., None]
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGBA")
+
+
+def outdoor_board():
+    """掲示板 by the gate: a glass-fronted case on two legs, under its own little roof. Two wide, two tall: variant is
+    column + 2 x row; column 0 is the viewer's left."""
+    pic = board_picture_outside()
+    frame = plain((200, 202, 196), 3, 0.08, 1602, bev=False, edges=0.85)
+    roof = plain((70, 90, 84), 3, 0.05, 1603, bev=True, edges=0.85)
+    leg = plain((160, 164, 166), 2, 0.05, 1604, bev=False, edges=0.85)
+    for col in range(2):
+        for row in range(2):
+            md = Model(DIR + "outdoor_board_%d_%d" % (col, row))
+            # the case runs from y=6 in the lower cell to y=14 in the upper: 24 units, the picture's 72 pixels
+            # in the model, the viewer's left is east (x=16), so column 0 takes the picture's left half on the high-x side
+            crop = pic.crop(((col * 64), 0 if row == 1 else 36, (col + 1) * 64, 36 if row == 1 else 72))
+            vis_lo, vis_hi = (6, 16) if row == 0 else (0, 12)
+
+            def face(w, h, c=crop):
+                return c.resize((w, h), Image.LANCZOS)
+            md.box([0, vis_lo, 7], [16, vis_hi, 11], {"north": F(face, "glass", False, 4), "south": F(frame, "back"),
+                                                     "east" if col == 0 else "west": F(frame, "end")})
+            if row == 0:
+                md.box([0, 5, 6.5], [16, 6, 11.5], all_faces(frame, "sill", 4))
+                lx = 13 if col == 0 else 2
+                md.box([lx, 0, 8.3], [lx + 1.4, 5, 9.7], all_faces(leg, "leg", 4, ("up", "down")))
+            else:
+                md.box([0, 12, 6.5], [16, 13, 11.5], all_faces(frame, "head", 4))
+                md.box([-0.5 if col == 1 else 0, 13, 4.5], [16.5 if col == 0 else 16, 14.2, 13], all_faces(roof, "roof", 4))
+            md.build()
+    v = {}
+    for d, rot in FACINGS:
+        for i in range(16):
+            col, row = i % 2, (i // 2) % 2
+            e = {"model": "kokuhaku:block/" + DIR + "outdoor_board_%d_%d" % (col, row)}
+            if rot:
+                e["y"] = rot
+            v["facing=%s,variant=%d" % (d, i)] = e
+    write_json(ROOT + "blockstates/outdoor_board.json", {"variants": v})
+
+
+# ------------------------------------------------------------------------------------------------ the sports ground
+
+def podium():
+    """朝礼台: the steel stand the head teacher speaks from at morning assembly, by the sports ground. Two wide;
+    its steps at the back (south). Variant 0 is the viewer's left."""
+    green = (64, 112, 84)
+    body = plain(green, 3, 0.08, 1701, bev=True, edges=0.85)
+    deck = plain((150, 150, 140), 4, 0.0, 1702, bev=False, edges=0.9)
+    white = plain((236, 236, 230), 2, 0.0, 1703, bev=False)
+
+    def front(w, h):
+        im = surface(w, h, green, 3, 0.08, 1704)
+        for i in range(3):
+            x0 = 2 + i * (w - 4) // 3
+            im = bevel(im, 16, -20, 1, (x0 + 1, 3, x0 + (w - 4) // 3 - 1, h - 3))
+        return im
+    for v in range(2):
+        md = Model(DIR + "podium_%d" % v)
+        md.box([0, 15, 0], [16, 16, 16], {"up": F(deck, "deck"), "north": F(body, "lip"), "south": F(body, "lip"), "down": F(body, "under"),
+                                          "east" if v == 0 else "west": F(body, "lip_e")})
+        md.box([0, 2, 1], [16, 15, 2], {"north": F(front, "front"), "south": F(body, "front_b")})
+        ex = 15 if v == 0 else 0
+        md.box([ex, 2, 1], [ex + 1, 15, 16], {"east" if v == 0 else "west": F(front, "side"), "west" if v == 0 else "east": F(body, "side_in")})
+        for lx in ((0.5, 14.5) if v == 0 else (0.5, 14.5)):
+            for lz in (1, 14.5):
+                md.box([lx, 0, lz], [lx + 1, 2, lz + 1], all_faces(body, "foot", 4, ("down", "up")))
+        # the white edge painted round the deck so nobody steps off it
+        md.box([0, 16, 0], [16, 16.2, 0.8], {"up": F(white, "edge")})
+        md.build()
+    numbered_states("podium", lambda v: "podium_%d" % (v % 2))
+
+
+# ------------------------------------------------------------------------------------------------ banners on the walls
+
+BANNERS = [("祝", "女子バレーボール部", "県大会優勝"), ("祝", "吹奏楽部", "全国大会出場")]
+BANNER_LEN = 6
+
+
+def banner_picture(words, seed):
+    w, h = 48, 48 * BANNER_LEN
+    im = surface(w, h, (246, 244, 238), 2, 0.04, seed)
+    rect(im, (0, 0, w, 3), (190, 30, 40))
+    rect(im, (0, h - 3, w, h), (190, 30, 40))
+    rect(im, (0, 0, 3, h), (190, 30, 40))
+    rect(im, (w - 3, 0, w, h), (190, 30, 40))
+    top, main, sub = words
+    ellipse(im, (8, 8, w - 8, w - 8), (190, 30, 40))
+    fit_text(im, (10, 10, w - 10, w - 10), top, (255, 255, 255))
+    for i, ch in enumerate(main):
+        step = (h - 66) / len(main)
+        text(im, (w * 0.6, 52 + step * (i + 0.5)), ch, min(step * 0.92, 22), (20, 20, 24))
+    for i, ch in enumerate(sub):
+        step = (h - 130) / len(sub)
+        text(im, (w * 0.24, 90 + step * (i + 0.5)), ch, min(step * 0.92, 15), (190, 30, 40))
+    # it's been out in the weather: a little grime down from the top, and the folds it was packed in
+    a = np.asarray(im).astype(np.float32)
+    rnd = np.random.default_rng(seed)
+    a[..., :3] *= (1 - 0.06 * np.linspace(1, 0, h))[:, None, None]
+    for k in range(1, BANNER_LEN * 2):
+        a[k * h // (BANNER_LEN * 2), :, :3] *= 0.9
+    a[..., :3] += rnd.normal(0, 2, (h, w, 1))
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGBA")
+
+
+def banners():
+    """懸垂幕: the long cloth banners hung down a school's front to say what its clubs have won. Variant = segment
+    from the top + 8 x which banner."""
+    rope = plain((220, 216, 200), 2, 0.0, 1801, bev=False)
+    names = {}
+    for b, words in enumerate(BANNERS):
+        pic = banner_picture(words, 1810 + b)
+        for seg in range(BANNER_LEN):
+            name = DIR + "banner_%d_%d" % (b, seg)
+            names[(b, seg)] = name
+            md = Model(name)
+            crop = pic.crop((0, seg * 48, 48, (seg + 1) * 48))
+
+            def face(w, h, c=crop):
+                return c.resize((w, h), Image.LANCZOS)
+            md.box([0.5, 0, 14.6], [15.5, 16, 15], {"north": F(face, "cloth", False, 4), "south": F(plain((230, 226, 220), 2, 0.0, 1802), "back"),
+                                                "east": F(rope, "edge"), "west": F(rope, "edge")})
+            if seg == 0:
+                md.box([0, 15, 14.2], [16, 16, 15.2], all_faces(rope, "pipe", 4))
+            md.build()
+    v = {}
+    for d, rot in FACINGS:
+        for i in range(16):
+            b, seg = (i // 8) % 2, min(i % 8, BANNER_LEN - 1)
+            e = {"model": "kokuhaku:block/" + names[(b, seg)]}
+            if rot:
+                e["y"] = rot
+            v["facing=%s,variant=%d" % (d, i)] = e
+    write_json(ROOT + "blockstates/school_banner.json", {"variants": v})
+
+
 if __name__ == "__main__":
     os.makedirs(ROOT + "textures/block/" + DIR, exist_ok=True)
     os.makedirs(ROOT + "models/block/" + DIR, exist_ok=True)
@@ -630,4 +1112,13 @@ if __name__ == "__main__":
     sliding_gate()
     flags()
     water_tank()
+    teacher_desk()
+    cubby()
+    sunoko()
+    umbrella_stand()
+    bicycle()
+    shed_roof()
+    outdoor_board()
+    podium()
+    banners()
     print("done")

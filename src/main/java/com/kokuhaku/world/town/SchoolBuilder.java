@@ -48,6 +48,8 @@ final class SchoolBuilder {
     private static final int HALL_NORTH = -93, HALL_SOUTH = -20;
     /** The entrance hall, round the shoe lockers. */
     private static final int FOYER_X1 = -608, FOYER_X2 = -595, FOYER_Z1 = -93, FOYER_Z2 = -72;
+    /** The stone-floored strip just inside the entrance doors, where the outdoor shoes come off. */
+    private static final int GENKAN_X1 = -611, GENKAN_X2 = -608;
     /** Columns in the corners of the walls where a downpipe runs down from the roof: x, z, and the way it faces out. */
     private static final int[][] DOWNPIPES = {{-608, -56, 0}, {-608, -40, 0}, {-608, -24, 0}, {-609, -71, 0}, {-609, -93, 0},
             {-572, -56, 1}, {-572, -40, 1}, {-572, -25, 1}, {-571, -71, 1}, {-571, -93, 1}};
@@ -57,6 +59,12 @@ final class SchoolBuilder {
     private static final int NAME_X = -611, NAME_Y = 30, NAME_Z = -85;
     /** The roof people walk on, and the water tank's corner on it. */
     private static final int ROOF = 42, TANK_X = -604, TANK_Z = -63;
+    /** Where the assembly stand goes: on the grass just inside the sports ground's west touchline, by halfway. */
+    private static final int PODIUM_X = -513, PODIUM_Z = -62;
+    /** The bicycle shed, between the two paths inside the front fence: x1, z1, x2, z2, and 0 if the bikes face east, 1 west. */
+    private static final int[] SHED = {-633, -121, -632, -108, 0};
+    /** The stretch of the side facing the sports ground that the banners hang along. */
+    private static final int BANNER_Z1 = -100, BANNER_Z2 = -30;
     /** How tall the flagpoles are. */
     private static final int POLE = 11;
     /** The gate in the front fence, from the street. */
@@ -82,13 +90,20 @@ final class SchoolBuilder {
         long started = System.currentTimeMillis();
         SchoolBuilder b = new SchoolBuilder(world, town);
         b.classrooms();
+        b.teacherDesks();
+        b.cubbies();
         b.corridors();
         b.foyer();
+        b.genkan();
         b.downpipes();
         b.name();
         b.waterTank();
         b.flags();
         b.gate();
+        b.streetBoard();
+        b.podium();
+        b.banners();
+        b.bicycleShed();
         Kokuhaku.LOG.info("School fitted out in {} ms: {}", System.currentTimeMillis() - started, b.placed);
     }
 
@@ -129,6 +144,45 @@ final class SchoolBuilder {
                 for (int x : new int[]{mid - dx, mid + dx + 1}) {
                     if (boards < 2 && air(x, y + 1, back) && put(x, y + 2, back, SchoolBlocks.numbered(SchoolBlocks.NOTICES, Direction.NORTH, (number + boards) % 4), "notices", Direction.NORTH)) boards++;
                 }
+            }
+        }
+    }
+
+    /**
+     * The teacher's desk on the platform at the front: the map has it as a row of four planks with a slab on top. Each
+     * becomes a piece of a proper one, the lectern in the middle and a low table at either end.
+     */
+    private void teacherDesks() {
+        for (Town.Room r : town.rooms.values()) {
+            int y = r.y(), z = r.z1() + 2;
+            int left = Integer.MAX_VALUE, right = Integer.MIN_VALUE;
+            for (int x = r.x1(); x <= r.x2(); x++) {
+                if (get(x, y, z).isOf(Blocks.DARK_OAK_PLANKS)) {
+                    left = Math.min(left, x);
+                    right = Math.max(right, x);
+                }
+            }
+            if (right - left != 3) continue;
+            for (int i = 0; i < 4; i++) {
+                int x = left + i;
+                if (!get(x, y, z).isOf(Blocks.DARK_OAK_PLANKS)) continue;
+                // Facing south, the viewer's left is west: the lowest x is piece 0.
+                set(x, y, z, SchoolBlocks.numbered(SchoolBlocks.TEACHER_DESK, Direction.SOUTH, i));
+                if (get(x, y + 1, z).getBlock() instanceof SlabBlock) set(x, y + 1, z, Blocks.AIR.getDefaultState());
+                count("teacher's desk");
+            }
+        }
+    }
+
+    /** The low row along the back wall of every classroom is painted terracotta in the map: pigeonholes, with things in them. */
+    private void cubbies() {
+        for (Map.Entry<String, Town.Room> e : town.rooms.entrySet()) {
+            Town.Room r = e.getValue();
+            int y = r.y(), z = r.z2() + 1, number = Integer.parseInt(e.getKey());
+            for (int x = r.x1(); x <= r.x2(); x++) {
+                if (!isTerracotta(get(x, y, z)) || !solid(x, y + 1, z + 1) || solid(x, y + 1, z)) continue;
+                set(x, y, z, SchoolBlocks.numbered(SchoolBlocks.CUBBY, Direction.NORTH, Math.floorMod(x * 7 + number * 3, 4)));
+                count("cubby");
             }
         }
     }
@@ -187,6 +241,42 @@ final class SchoolBuilder {
                     if (!solid(behind.getX(), y + 1, behind.getZ()) || !solid(behind.getX(), y, behind.getZ())) continue;
                     if (boards < 4 && (x + z) % 3 == 0 && put(x, y + 1, z, SchoolBlocks.numbered(SchoolBlocks.NOTICES, out, boards), "notices", out)) boards++;
                     else if (!clock && z > -80 && put(x, y + 3, z, SchoolBlocks.facing(SchoolBlocks.CLOCK, out), "clock", out)) clock = true;
+                }
+            }
+        }
+    }
+
+    /**
+     * The entrance hall's two halves: the stone floor inside the doors where outdoor shoes stay, and the step up by the
+     * shoe lockers, laid with duckboards. Umbrella stands by the doors, against a wall and out of everyone's way.
+     */
+    private void genkan() {
+        int y = FLOORS[0] - 1;
+        for (int z = FOYER_Z1; z <= FOYER_Z2; z++) {
+            for (int x = GENKAN_X2 + 1; x <= GENKAN_X2 + 5; x++) {
+                if (!get(x, y, z).isOf(Blocks.POLISHED_ANDESITE) || !air(x, y + 1, z) || !air(x, y + 2, z)) continue;
+                // Only in front of the lockers, not out across the hall.
+                boolean byLockers = false;
+                for (int dz = -2; dz <= 2 && !byLockers; dz++) byLockers = get(x, y + 1, z + dz).isOf(com.kokuhaku.block.ModBlocks.LOCKER);
+                if (!byLockers) continue;
+                set(x, y, z, SchoolBlocks.SUNOKO.getDefaultState());
+                count("duckboards");
+            }
+        }
+        int stands = 0;
+        for (int z = FOYER_Z1; z <= FOYER_Z2 && stands < 2; z++) {
+            for (int x = GENKAN_X1; x <= GENKAN_X2 && stands < 2; x++) {
+                if (!get(x, y, z).isOf(Blocks.SMOOTH_STONE) || !air(x, y + 1, z) || !air(x, y + 2, z) || near(x, y + 1, z, 1)) continue;
+                for (Direction out : Direction.Type.HORIZONTAL) {
+                    int bx = x - out.getOffsetX(), bz = z - out.getOffsetZ();
+                    if (!solid(bx, y + 1, bz) || !solid(bx, y + 2, bz)) continue;
+                    // Not in a doorway's way: the cell in front must be open floor, and not a waypoint's.
+                    int fx = x + out.getOffsetX(), fz = z + out.getOffsetZ();
+                    if (!air(fx, y + 1, fz)) continue;
+                    set(x, y + 1, z, SchoolBlocks.numbered(SchoolBlocks.UMBRELLA_STAND, out, stands));
+                    stands++;
+                    count("umbrella stand");
+                    break;
                 }
             }
         }
@@ -279,6 +369,146 @@ final class SchoolBuilder {
             rolled++;
         }
         placed.put("gate", rolled);
+    }
+
+    /**
+     * The school's glass-fronted noticeboard on the street side of the fence, a few steps north of the gate (the crossing is to the south), where people going
+     * past can read it: open days, the sports festival, club notices, and the girl someone's looking for.
+     */
+    private void streetBoard() {
+        int x = GATE_X - 1;
+        for (int z = GATE_NORTH - 6; z <= GATE_NORTH - 3; z++) {
+            int y = floorAt(x, z);
+            if (y < 0 || floorAt(x, z + 1) != y) continue;
+            if (!(open(x, y, z) && open(x, y, z + 1) && air(x, y + 2, z) && air(x, y + 2, z + 1) && !near(x, y, z, 1) && !near(x, y, z + 1, 1))) continue;
+            // Facing west, the viewer's left is north: the lower z is column 0.
+            for (int col = 0; col < 2; col++) {
+                for (int row = 0; row < 2; row++) set(x, y + row, z + col, SchoolBlocks.numbered(SchoolBlocks.OUTDOOR_BOARD, Direction.WEST, col + 2 * row));
+            }
+            count("street noticeboard");
+            return;
+        }
+    }
+
+    /** 朝礼台: the head teacher's stand for morning assembly, on the sports ground's near side, facing out over the field. */
+    private void podium() {
+        for (int d = 0; d < 6; d++) {
+            for (int z : new int[]{PODIUM_Z - d, PODIUM_Z + d}) {
+                int x = PODIUM_X;
+                int y = floorAt(x, z);
+                if (y < 0 || floorAt(x, z + 1) != y || !open(x, y, z) || !open(x, y, z + 1) || near(x, y, z, 1) || near(x, y, z + 1, 1)) continue;
+                // Facing east, the viewer's left is north: the lower z is piece 0.
+                set(x, y, z, SchoolBlocks.numbered(SchoolBlocks.PODIUM, Direction.EAST, 0));
+                set(x, y, z + 1, SchoolBlocks.numbered(SchoolBlocks.PODIUM, Direction.EAST, 1));
+                count("podium");
+                return;
+            }
+        }
+    }
+
+    /**
+     * 駐輪場: a row of bicycles under a corrugated roof on steel posts. The shed is built only where its whole
+     * footprint is level open ground with nobody's path through it.
+     */
+    private void bicycleShed() {
+        int x1 = SHED[0], z1 = SHED[1], x2 = SHED[2], z2 = SHED[3];
+        Direction facing = SHED[4] == 0 ? Direction.EAST : Direction.WEST;
+        int y = floorAt(x1, z1);
+        if (y < 0) return;
+        for (int x = x1; x <= x2; x++) {
+            for (int z = z1; z <= z2; z++) {
+                if (floorAt(x, z) != y || !open(x, y, z) || !clear(x, y + 2, z) || !clear(x, y + 3, z) || nodeAt(x, y, z) || near(x, y, z, 1)) {
+                    Kokuhaku.LOG.info("School: no room for the bicycle shed at {} {} {}", x, y, z);
+                    return;
+                }
+            }
+        }
+        // The back of the shed is the side away from where the bikes face; the bikes run in a row along z.
+        int back = facing == Direction.EAST ? x1 : x2, front = facing == Direction.EAST ? x2 : x1;
+        // Bikes stand on the front two columns; on a shed only two deep, the posts share their rows.
+        int step = facing == Direction.EAST ? 1 : -1;
+        int bikes = 0;
+        for (int z = z1; z <= z2; z++) {
+            for (int x = x1; x <= x2; x++) {
+                set(x, y - 1, z, Blocks.SMOOTH_STONE.getDefaultState());
+                for (int yy = y; yy < y + 3; yy++) set(x, yy, z, Blocks.AIR.getDefaultState());
+            }
+            // The roof overhangs the posts a block each side, high over the path, where there's nothing in its way.
+            for (int x = x1 - 1; x <= x2 + 1; x++) if (air(x, y + 3, z)) set(x, y + 3, z, SchoolBlocks.facing(SchoolBlocks.SHED_ROOF, facing));
+            boolean post = z == z1 || z == z2 || (z - z1) % 4 == 0;
+            if (post) {
+                for (int yy = y; yy < y + 3; yy++) {
+                    set(back, yy, z, StreetBlocks.SIGN_POLE.getDefaultState());
+                    set(front, yy, z, StreetBlocks.SIGN_POLE.getDefaultState());
+                }
+                continue;
+            }
+            // Most racks full; a gap here and there where somebody's gone home.
+            int seed = Math.floorMod(z * 31 + x1 * 17, 7);
+            if (seed == 3) continue;
+            set(front, y, z, SchoolBlocks.numbered(SchoolBlocks.BICYCLE, facing, Math.floorMod(z * 5 + seed, SchoolBlocks.BIKE_COLOURS)));
+            set(front - step, y, z, SchoolBlocks.numbered(SchoolBlocks.BICYCLE, facing, SchoolBlocks.BIKE_BACK));
+            bikes++;
+        }
+        placed.put("bicycles", bikes);
+    }
+
+    /**
+     * 懸垂幕: two long banners hung down the side that faces the sports ground, from just under the parapet, over
+     * blank wall only (never a window), a good way apart.
+     */
+    private void banners() {
+        int hung = 0, last = Integer.MIN_VALUE;
+        for (int z = BANNER_Z1; z <= BANNER_Z2 && hung < 2; z++) {
+            if (z - last < 14) continue;
+            // The face of the wall here: the furthest-out block of wall at the top of the banner.
+            int top = GUTTER - 1, wallX = Integer.MIN_VALUE;
+            for (int x = -566; x >= -580; x--) {
+                if (blank(x, top, z)) {
+                    wallX = x;
+                    break;
+                }
+            }
+            if (wallX == Integer.MIN_VALUE) continue;
+            boolean ok = true;
+            for (int i = 0; i < SchoolBlocks.BANNER_LENGTH && ok; i++) {
+                ok = blank(wallX, top - i, z) && air(wallX + 1, top - i, z) && air(wallX + 1, top - i, z - 1) && air(wallX + 1, top - i, z + 1);
+            }
+            if (!ok) continue;
+            for (int i = 0; i < SchoolBlocks.BANNER_LENGTH; i++) set(wallX + 1, top - i, z, SchoolBlocks.numbered(SchoolBlocks.BANNER, Direction.EAST, i + 8 * hung));
+            hung++;
+            last = z;
+        }
+        if (hung > 0) placed.put("banners", hung);
+    }
+
+    /** Plain painted wall, with no window in it. */
+    private boolean blank(int x, int y, int z) {
+        BlockState s = get(x, y, z);
+        return s.isOf(Blocks.WHITE_WOOL) || s.isOf(Blocks.WHITE_CONCRETE) || s.isOf(Blocks.SMOOTH_QUARTZ);
+    }
+
+    /** The level a person stands at on open ground here: the first air above something solid, below the second floor. */
+    private int floorAt(int x, int z) {
+        for (int y = 30; y > 18; y--) {
+            if (clear(x, y, z)) {
+                if (solidGround(x, y - 1, z)) return y;
+            }
+        }
+        return -1;
+    }
+
+    /** A cell with nothing in it but maybe grass, and room above it. */
+    private boolean open(int x, int y, int z) {
+        return clear(x, y, z) && clear(x, y + 1, z) && solidGround(x, y - 1, z);
+    }
+
+    /** Nothing here but air, or grass and flowers: nothing to bump into, and no water. */
+    private boolean clear(int x, int y, int z) {
+        BlockState s = get(x, y, z);
+        if (s.isAir()) return true;
+        return s.getCollisionShape(world, cursor).isEmpty() && s.getFluidState().isEmpty() && !s.hasBlockEntity()
+                && (s.isReplaceable() || s.isIn(net.minecraft.registry.tag.BlockTags.FLOWERS) || s.isIn(net.minecraft.registry.tag.BlockTags.REPLACEABLE_BY_TREES));
     }
 
     // ---------------------------------------------------------------- helpers

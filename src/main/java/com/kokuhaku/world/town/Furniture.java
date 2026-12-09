@@ -23,7 +23,8 @@ public final class Furniture {
             "enchanting_table", "stonecutter", "grindstone", "brewing_stand", "cauldron", "hopper", "dispenser", "dropper", "flower_pot",
             "sea_pickle", "cake", "bell", "beehive", "bee_nest", "_wood", "hay_block", "pumpkin", "melon", "lantern", "_skull",
             "campfire", "conduit", "composter", "iron_bars", "_pane", "chain", "stained_glass", "soul_sand", "turtle_egg",
-            "chest", "anvil", "piston", "observer", "end_portal_frame", "daylight_detector", "_bed");
+            "chest", "anvil", "piston", "observer", "end_portal_frame", "daylight_detector", "_bed",
+            "cubby", "teacher_desk", "umbrella_stand", "bicycle");
     /** Only furniture indoors: these same blocks are doorsteps and stairs elsewhere on the map. */
     private static final List<String> INDOORS = List.of("brown_terracotta", "purpur_stairs", "end_stone_brick_stairs", "quartz_stairs");
     private static final Map<Block, Boolean> KNOWN = new ConcurrentHashMap<>(), KNOWN_INDOORS = new ConcurrentHashMap<>();

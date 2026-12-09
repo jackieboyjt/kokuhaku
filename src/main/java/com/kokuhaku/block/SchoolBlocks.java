@@ -56,8 +56,31 @@ public final class SchoolBlocks {
     /** A panel of the roof's water tank: grey-blue fibreglass, bolted in squares. */
     public static final Block TANK = register("water_tank", new Block(AbstractBlock.Settings.copy(Blocks.WHITE_CONCRETE)));
 
+    // ---------------------------------------------------------------- the second pass
+
+    /** 教卓: the lectern on the platform at the front, in two pieces, with a low table either side. Variant 0 is the viewer's left. */
+    public static final Block TEACHER_DESK = register("teacher_desk", new Piece(furniture(), new double[][]{{0, 0, 1, 16, 16, 16}}, new double[][]{{0, 0, 1, 16, 16, 16}}));
+    /** The pigeonholes along the back of a classroom, with bags and PE kits and textbooks in them. */
+    public static final Block CUBBY = register("cubby", new Piece(furniture(), new double[][]{{0, 0, 1, 16, 16, 16}}, new double[][]{{0, 0, 1, 16, 16, 16}}));
+    /** Duckboards laid over the entrance hall's floor where you step up out of your outdoor shoes: a whole block, the floor itself. */
+    public static final Block SUNOKO = register("sunoko", new Block(AbstractBlock.Settings.copy(Blocks.OAK_PLANKS)));
+    /** 傘立て: a steel rack by the door, with the umbrellas people left in it. */
+    public static final Block UMBRELLA_STAND = register("umbrella_stand", new Piece(metal(), new double[][]{{1, 0, 2, 15, 16, 14}}, new double[][]{{1, 0, 2, 15, 14, 14}}));
+    /** A bicycle, its front to where it faces. Variants below {@link #BIKE_COLOURS} are its colour, drawn whole on the front cell; {@link #BIKE_BACK} is the cell behind. */
+    public static final Block BICYCLE = register("bicycle", new Piece(metal(), new double[][]{{5, 0, 0, 11, 16, 16}}, new double[][]{{5, 0, 0, 11, 12, 16}}));
+    public static final int BIKE_COLOURS = 6, BIKE_BACK = 8;
+    /** The bicycle shed's corrugated roof, on the bottom of its cell. */
+    public static final Block SHED_ROOF = register("shed_roof", new MachineBlock(metal(), false, new double[][]{{0, 0, 0, 16, 2.5, 16}}, new double[][]{{0, 0, 0, 16, 2.5, 16}}));
+    /** 掲示板: the glass-fronted noticeboard by the gate, two wide and two tall. Variant = column + 2 x row, column 0 the viewer's left. */
+    public static final Block OUTDOOR_BOARD = register("outdoor_board", new Piece(metal(), new double[][]{{0, 0, 6.5, 16, 16, 11.5}}, new double[][]{{0, 0, 6.5, 16, 16, 11.5}}));
+    /** 朝礼台: the steel stand by the sports ground for morning assembly. Two wide, variant 0 the viewer's left. */
+    public static final Block PODIUM = register("podium", new Piece(metal(), new double[][]{{0, 0, 0, 16, 16, 16}}, new double[][]{{0, 0, 0, 16, 16, 16}}));
+    /** 懸垂幕: a long cloth banner hung down the front from the parapet. Variant = its piece from the top + 8 x which banner. */
+    public static final Block BANNER = register("school_banner", new Numbered(fitting(), new double[][]{{0.5, 0, 14.5, 15.5, 16, 16}}));
+    public static final int BANNER_LENGTH = 6;
+
     /** Blocks whose textures have see-through parts. */
-    public static final Block[] CUTOUT = {CLOCK, NAME, SLIDING_GATE, FLAG, ROOM_PLATE};
+    public static final Block[] CUTOUT = {CLOCK, NAME, SLIDING_GATE, FLAG, ROOM_PLATE, BICYCLE};
 
     private SchoolBlocks() {
     }
@@ -68,6 +91,10 @@ public final class SchoolBlocks {
 
     private static AbstractBlock.Settings fitting() {
         return AbstractBlock.Settings.copy(Blocks.IRON_TRAPDOOR).nonOpaque().noCollision().strength(1f);
+    }
+
+    private static AbstractBlock.Settings furniture() {
+        return AbstractBlock.Settings.copy(Blocks.OAK_PLANKS).nonOpaque().strength(2f);
     }
 
     private static AbstractBlock.Settings metal() {
@@ -105,6 +132,20 @@ public final class SchoolBlocks {
     static class Numbered extends Wall {
         Numbered(Settings settings, double[][] outline) {
             super(settings, outline);
+            setDefaultState(getDefaultState().with(VARIANT, 0));
+        }
+
+        @Override
+        protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
+            super.appendProperties(builder);
+            builder.add(VARIANT);
+        }
+    }
+
+    /** Something that stands on the floor and has a body, one of a set. */
+    static class Piece extends MachineBlock {
+        Piece(Settings settings, double[][] outline, double[][] collision) {
+            super(settings, false, outline, collision);
             setDefaultState(getDefaultState().with(VARIANT, 0));
         }
 
