@@ -50,6 +50,7 @@ Versions before 1.3.0 weren't tagged at the time; their entries were written up 
 - The ground under her room is country now, like the land round it, instead of a big flat bare square.
 
 ### Fixed
+- Looking out to sea from anywhere along the shore, the far edge of the water stood against a band of near-black under the horizon. The sea runs out into the haze and the sky now.
 - Up on the mountain's lower slopes, the ground used to step up a few blocks at once in a dead straight line running east to west for most of a kilometre, with bare rock on one side and grass on the other. It's ramped and grassed over now.
 
 ## 1.7.0 — 8 December 2026

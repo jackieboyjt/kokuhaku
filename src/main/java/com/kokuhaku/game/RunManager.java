@@ -4704,7 +4704,11 @@ public final class RunManager {
                 s.guessesLeft = 1;
                 loseGuess(p, s);
             });
-            case "vista" -> later(60, () -> devVista(p, 0));
+            case "vista" -> {
+                // KOKUHAKU_VISTA_FEST=1: with the festival put out on the field, to see the grounds.
+                if (System.getenv("KOKUHAKU_VISTA_FEST") != null) Festival.setUp(p.getServerWorld(), town);
+                later(60, () -> devVista(p, 0));
+            }
             case "machines" -> later(60, () -> {
                 com.kokuhaku.block.MachineBlocks.devShowroom(p.getServerWorld());
                 // KOKUHAKU_MACHINE_TOUR=1: round the machines in town instead, each by day and by night.
