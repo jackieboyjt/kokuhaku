@@ -56,6 +56,8 @@ public class KokuhakuTitleScreen extends Screen {
     private boolean quitting = false;
     /** Read once in init(), not every frame: it only changes when a run ends. */
     private String endings = "";
+    /** The foot of the lowest menu button, so the endings line can keep clear of it. */
+    private int menuBottom = 0;
     /** Only the first time: coming back from Settings shouldn't go dark again. */
     private static boolean cameUp = false;
 
@@ -118,6 +120,8 @@ public class KokuhakuTitleScreen extends Screen {
                 b.setMessage(KokuhakuClient.menuText("Shaders  \u00b7  " + com.kokuhaku.client.Shaders.current().label()));
             }));
         }
+        menuBottom = 0;
+        for (var child : children()) if (child instanceof MenuButton b) menuBottom = Math.max(menuBottom, b.getY() + b.getHeight());
         // The first time, the buttons come in one after another once the room's come up out of the dark.
         if (opened != 0L && System.currentTimeMillis() - opened < BUTTONS_AFTER_MS) {
             int i = 0;
@@ -308,7 +312,9 @@ public class KokuhakuTitleScreen extends Screen {
 
         int x = Math.max(24, width / 12);
         renderTitle(context, x, now, in);
-        Ui.small(context, textRenderer, endings, x, height - 16, 0xFF6C6C74, false);
+        // Under the buttons, or beside the lowest of them where the screen's too short for that.
+        if (menuBottom + 6 <= height - 16) Ui.small(context, textRenderer, endings, x, height - 16, 0xFF6C6C74, false);
+        else Ui.small(context, textRenderer, endings, x + 158, menuBottom - 14, 0xFF6C6C74, false);
 
         if (Party.isGuest(client)) {
             context.drawTextWithShadow(textRenderer, KokuhakuClient.menuText("Waiting for the host..."), x, height / 2 + 6, 0xFF8C7C80);
