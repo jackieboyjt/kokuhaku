@@ -552,7 +552,9 @@ public final class Cutscene {
             nextShot++;
             DevShots.take();
         }
-        if (p >= 1f && type != Type.WARD) stop();
+        // Under the wave it stays black until you come round on the beach, however long the server takes over it.
+        if (type == Type.WAVE && p >= 1f && System.currentTimeMillis() - startMs > durationMs + 20_000) stop();
+        if (p >= 1f && type != Type.WARD && type != Type.WAVE) stop();
     }
 
     private static float yawOf(Vec3d d) {

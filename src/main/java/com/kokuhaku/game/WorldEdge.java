@@ -37,6 +37,8 @@ final class WorldEdge {
     private static final int EVERY = 4, SAY_AGAIN = 20 * 40;
     /** The scenes (Cutscene.Type WAVE and ASHORE), how long each runs, and when the wave reaches you (half way). */
     private static final int WAVE_SCENE = 15, ASHORE_SCENE = 16, WAVE_TICKS = 110, HIT = WAVE_TICKS / 2, ASHORE_TICKS = 230;
+    /** The middle of town, to head for once you're back over the map. */
+    private static final double TOWN_X = -712, TOWN_Z = -120;
     private static final Map<UUID, Integer> said = new HashMap<>();
     /** Players a wave's already coming for, so it only comes once. */
     private static final Set<UUID> underTheWave = new HashSet<>();
@@ -160,50 +162,55 @@ final class WorldEdge {
     }
 
     /**
-     * The nearest land inside the turn-back line, a beach by choice. The land's shape says where to look without
-     * loading anything; only the best few spots are checked against the real blocks.
+     * The nearest land on the way back: straight back towards the map, down the slope of the distance to it, checking
+     * the real ground every few blocks, till there's somewhere dry to lie. Then a little search round there for sand,
+     * so it's a beach when there's one.
      */
     private static Vec3d beach(ServerWorld world, int x0, int z0) {
-        LandShape land = Zones.land(world);
         TownMask mask = TownMask.current();
-        if (land == null) return null;
-        // Head back towards the map, down the slope of the distance to it, until the sea gives out.
         double cx = x0, cz = z0;
-        for (int i = 0; i < 400; i++) {
-            int x = (int) cx, z = (int) cz;
-            if (mask.distance(x, z) <= Horizon.SEA_TURN_BACK - 30 && land.seaward(x, z) < 0.05) break;
+        Vec3d dry = null;
+        for (int i = 0; i < 300 && dry == null; i++) {
+            int x = (int) Math.floor(cx), z = (int) Math.floor(cz);
+            if (mask.distance(x, z) <= Horizon.SEA_TURN_BACK - 30) dry = dry(world, x, z);
+            if (dry != null) break;
             double gx = mask.distance(x + 8, z) - mask.distance(x - 8, z), gz = mask.distance(x, z + 8) - mask.distance(x, z - 8);
             double len = Math.sqrt(gx * gx + gz * gz);
-            if (len < 1e-3) break;
-            cx -= gx / len * 4;
-            cz -= gz / len * 4;
+            if (len < 1e-3) {
+                // Inside the map, where the sea can still be: straight for the middle of town.
+                gx = cx - TOWN_X;
+                gz = cz - TOWN_Z;
+                len = Math.sqrt(gx * gx + gz * gz);
+                if (len < 4) break;
+            }
+            cx -= gx / len * 3;
+            cz -= gz / len * 3;
         }
-        // Then the nearest dry spot round there: a beach by choice.
-        int found = -1;
-        Vec3d anyLand = null;
-        int checks = 0;
-        for (int r = 0; r <= 160; r += 4) {
-            if (found >= 0 && r > found + 32) break;
-            int steps = r == 0 ? 1 : Math.max(8, (int) (2 * Math.PI * r / 4));
-            for (int i = 0; i < steps; i++) {
-                double a = i * 2 * Math.PI / steps;
-                int x = (int) Math.round(cx + Math.cos(a) * r), z = (int) Math.round(cz + Math.sin(a) * r);
-                if (mask.distance(x, z) > Horizon.SEA_TURN_BACK - 30) continue;
-                double coast = land.seaward(x, z);
-                if (coast > 0.05 || coast < -0.45) continue;
-                if (land.height(x, z) < ChinetsuTerrain.SEA + 0.5) continue;
-                if (found < 0) found = r;
-                if (++checks > 60) return anyLand;
-                BlockPos top = world.getTopPosition(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, new BlockPos(x, 0, z));
-                BlockState ground = world.getBlockState(top.down());
-                if (!ground.getFluidState().isEmpty() || top.getY() <= ChinetsuTerrain.SEA) continue;
-                if (world.getBlockState(top).isSolid() || world.getBlockState(top.up()).isSolid()) continue;
-                Vec3d at = Vec3d.ofBottomCenter(top);
-                if (ground.isOf(Blocks.SAND) || ground.isOf(Blocks.GRAVEL)) return at;
-                if (anyLand == null) anyLand = at;
+        if (dry == null) return null;
+        // Sand close by, the nearer the better: where the sea would have left you.
+        int bx = (int) Math.floor(dry.x), bz = (int) Math.floor(dry.z);
+        for (int r = 0; r <= 24; r += 2) {
+            for (int dx = -r; dx <= r; dx += 2) {
+                for (int dz = -r; dz <= r; dz += 2) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
+                    Vec3d at = dry(world, bx + dx, bz + dz);
+                    if (at == null) continue;
+                    BlockState ground = world.getBlockState(BlockPos.ofFloored(at).down());
+                    if (ground.isOf(Blocks.SAND) || ground.isOf(Blocks.GRAVEL)) return at;
+                }
             }
         }
-        return anyLand;
+        return dry;
+    }
+
+    /** Somewhere dry to lie at this column, with room to stand up, or null. */
+    private static Vec3d dry(ServerWorld world, int x, int z) {
+        BlockPos top = world.getTopPosition(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, new BlockPos(x, 0, z));
+        BlockState ground = world.getBlockState(top.down());
+        if (!ground.getFluidState().isEmpty() || top.getY() <= ChinetsuTerrain.SEA || ground.isAir()) return null;
+        if (world.getBlockState(top).isSolid() || world.getBlockState(top.up()).isSolid()) return null;
+        if (!world.getBlockState(top).getFluidState().isEmpty()) return null;
+        return Vec3d.ofBottomCenter(top);
     }
 
     /** Developer testing only. KOKUHAKU_STAGE=wave: out in a boat, south past the islands, just too far out. */
