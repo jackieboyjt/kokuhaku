@@ -373,6 +373,8 @@ public final class Town {
                     }
                     // Three more stand along the back wall: the rooms are a little too small.
                     for (int c = 0; c < 4; c++) list.add(new Seat(aisle(x0 + 3 * c, y, -57 + dz), null));
+                    // A homeroom has the whole class in it at once: five more desks, by the windows and the door (SchoolBuilder).
+                    for (int[] at : homeroomDesks(number)) list.add(new Seat(aisle(at[0], y, at[1] + 1), new Vec3d(at[0] + 0.5, y, at[1] + 0.5)));
                     seats.put(name, list);
                     int bx1 = side == 0 ? -607 : -586, bx2 = side == 0 ? -595 : -574;
                     rooms.put(name, new Room(bx1, -70 + dz, bx2, -57 + dz, y));
@@ -387,6 +389,15 @@ public final class Town {
     }
 
 
+    /** The extra desks in the two homerooms, as x and the chair's z: the front row's sixth, two by the windows, two by the door. */
+    public static int[][] homeroomDesks(int number) {
+        if (number != Schedule.HOMEROOM_2A && number != Schedule.HOMEROOM_2A + 1) return new int[0][];
+        int dz = 16;
+        return number == Schedule.HOMEROOM_2A
+                ? new int[][]{{-596, -64 + dz}, {-607, -64 + dz}, {-607, -58 + dz}, {-595, -61 + dz}, {-595, -58 + dz}}
+                : new int[][]{{-585, -64 + dz}, {-574, -64 + dz}, {-574, -58 + dz}, {-586, -61 + dz}, {-586, -58 + dz}};
+    }
+
     private void doorSign(int x, int y, int z, Direction facing, int number) {
         if (world == null) return;
         BlockPos pos = new BlockPos(x, y, z);
@@ -394,7 +405,8 @@ public final class Town {
         world.setBlockState(pos, Blocks.OAK_WALL_SIGN.getDefaultState().with(WallSignBlock.FACING, facing), Block.NOTIFY_LISTENERS | Block.FORCE_STATE);
         if (world.getBlockEntity(pos) instanceof SignBlockEntity sign) {
             String what = ROOM_NAMES[number - 1];
-            sign.setText(new SignText().withMessage(1, Text.literal("Room " + Schedule.roomKey(number))).withMessage(2, Text.literal(what)), true);
+            String form = com.kokuhaku.game.Years.formOf(number);
+            sign.setText(new SignText().withMessage(1, Text.literal("Room " + Schedule.roomKey(number))).withMessage(2, Text.literal(what)).withMessage(3, Text.literal(form)), true);
             sign.setWaxed(true);
             sign.markDirty();
         }

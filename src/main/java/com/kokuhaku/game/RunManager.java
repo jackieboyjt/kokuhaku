@@ -259,6 +259,8 @@ public final class RunManager {
         Phone.clear();
         Clothes.clear();
         Teachers.clear();
+        Homeroom.clear();
+        Years.clear();
         Festival.clear();
         TrainRide.clear();
         Accomplice.clear();
@@ -1228,6 +1230,8 @@ public final class RunManager {
         WorldEdge.tick(s, living(server));
         LunchScene.tick(server, s, living(server), town);
         SchoolLife.tick(server, s, living(server), town);
+        Homeroom.tick(server, s, living(server), town);
+        Years.tick(server, s, living(server), town);
         TrainRide.tick(s, living(server), town);
         if (ticks % 20 == 0) SkiSlope.tick(s, living(server), town);
         SkiTrip.tick(server, s);
@@ -1302,39 +1306,6 @@ public final class RunManager {
         }
     }
 
-    /** The register, heard only in 2A. It never counts or names who's missing among the living. */
-    private static void register(MinecraftServer server, RunState s) {
-        Town.Room room = town.rooms.get(Schedule.roomKey(Schedule.HOMEROOM_2A));
-        if (room == null) return;
-        List<ServerPlayerEntity> here = living(server).stream().filter(p -> room.contains(p.getPos())).toList();
-        if (here.isEmpty()) return;
-        String line = null;
-        // One morning a run there's a name on the list that isn't anyone's. Not if it falls on a day off.
-        int harukaDay = 15 + new Random(s.seed ^ 0x484152554B41L).nextInt(5);
-        if (s.day == harukaDay) {
-            line = "The register. At the end, a name you don't know: \"Haruka?\" Nobody answers. The teacher marks her present.";
-            s.notes.add("Day " + s.day + ": at the register, the teacher called for a Haruka. Nobody answered.");
-            s.markDirty();
-        }
-        if (line == null) {
-            for (int id : s.dead) {
-                Student st = Roster.get(id);
-                if (Routines.group(st) == 0 && s.registered.add(id)) {
-                    s.markDirty();
-                    line = "The register. The teacher gets to " + st.firstName() + ", stops, and goes on to the next name.";
-                    break;
-                }
-            }
-        }
-        if (line == null && s.dead.stream().anyMatch(id -> Routines.group(Roster.get(id)) == 0) && RANDOM.nextInt(3) == 0)
-            line = "The register. There are names the teacher skips now. Nobody looks at the empty desks.";
-        if (line == null && RANDOM.nextInt(7) == 0)
-            line = RANDOM.nextBoolean() ? "The register. Someone says \"Here\" for you before you can."
-                    : "The register. Every name, every answer. It still feels like one's missing.";
-        if (line == null) return;
-        for (ServerPlayerEntity p : here) announce(p, "", line, 0);
-    }
-
     private static void advanceMinute(MinecraftServer server, RunState s) {
         s.minute++;
         s.markDirty();
@@ -1355,7 +1326,7 @@ public final class RunManager {
         // The second years' ski trip: once the coaches have gone, there's nobody to teach and nobody to teach them.
         if (school && !SkiTrip.schoolOff(s)) {
             if (m == Schedule.HOMEROOM) announceAll(server, "Homeroom", "Room " + Schedule.roomKey(Schedule.HOMEROOM_2A));
-            if (m == Schedule.HOMEROOM + 3 && !Festival.on(s) && !Living.active(s) && !Kept.on(s)) register(server, s);
+            // The register is taken in the room itself now: see Homeroom.
             List<String> subjects = Schedule.subjects(s.seed, Schedule.weekday(s.day));
             for (int p = 0; p < Schedule.PERIOD_START.length; p++) {
                 int start = Schedule.PERIOD_START[p];
@@ -1393,6 +1364,8 @@ public final class RunManager {
         Rain.minute(server, s, living(server));
         Knock.minute(s, living(server));
         Teachers.update(server, s, town);
+        Years.update(server, s, town);
+        Years.minute(s, living(server));
         Festival.minute(server, s, living(server), town);
         SkiTrip.minute(server, s, living(server), town);
         Phone.minute(server, s, living(server), town);
@@ -1512,7 +1485,7 @@ public final class RunManager {
 
     /** The clock waits for whoever's still answering, once the last latecomers have had their chance. */
     private static boolean lessonHeld(RunState s) {
-        return !lessonPending.isEmpty() && s.minute >= lessonGraceEnd;
+        return !lessonPending.isEmpty() && s.minute >= lessonGraceEnd || Homeroom.holds(s);
     }
 
     /** In the room: your lesson starts. Not there when the grace period runs out: absent. */
@@ -1543,6 +1516,7 @@ public final class RunManager {
                     lessonAttended = true;
                     for (StudentEntity e : students(server)) if (e.getSkin() != s.livingWith) Routines.settle(e, s, town);
                     Teachers.settle(server, s, town);
+                    Years.settle(server, s, town);
                 }
                 StudentEntity partner = Living.partner(p, s);
                 if (partner != null) {
@@ -1600,7 +1574,7 @@ public final class RunManager {
     }
 
     /** Tells you where to be next, as a lesson ends. */
-    private static void announceNext(ServerPlayerEntity player, RunState s) {
+    static void announceNext(ServerPlayerEntity player, RunState s) {
         List<String> subjects = Schedule.subjects(s.seed, Schedule.weekday(s.day));
         for (int p = 0; p < Schedule.PERIOD_START.length; p++) {
             if (Schedule.PERIOD_START[p] > s.minute) {
@@ -1609,6 +1583,8 @@ public final class RunManager {
                 return;
             }
         }
+        if (Schedule.isSchoolDay(s.day) && s.minute < Schedule.AFTER_SCHOOL)
+            announce(player, "", "Next: homeroom, Room " + Schedule.roomKey(Schedule.HOMEROOM_2A) + ", then home.", 0);
     }
 
     private static boolean isAtSchool(ServerPlayerEntity p) {
@@ -3100,6 +3076,7 @@ public final class RunManager {
                 return;
             }
             if (Countryside.talk(player, s, student)) return;
+            if (Years.talk(player, s, student)) return;
             if (Teachers.isOne(student)) {
                 Teachers.talk(player, s, student);
                 return;
@@ -4063,6 +4040,7 @@ public final class RunManager {
             case "railmap" -> later(60, () -> RailSurvey.run(p.getServerWorld(), town));
             case "rides" -> later(60, () -> Stations.devRides(p, s));
             case "weekend" -> later(60, () -> Weekends.dev(p, s));
+            case "years" -> later(60, () -> Homeroom.dev(p, s));
             case "wave" -> later(60, () -> WorldEdge.dev(p, s));
             case "hurt" -> {
                 s.yen = "broke".equals(System.getenv("KOKUHAKU_MONEY")) ? 0 : s.yen;

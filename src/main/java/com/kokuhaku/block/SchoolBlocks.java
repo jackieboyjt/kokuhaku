@@ -78,6 +78,8 @@ public final class SchoolBlocks {
     /** 懸垂幕: a long cloth banner hung down the front from the parapet. Variant = its piece from the top + 8 x which banner. */
     public static final Block BANNER = register("school_banner", new Numbered(fitting(), new double[][]{{0.5, 0, 14.5, 15.5, 16, 16}}));
     public static final int BANNER_LENGTH = 6;
+    /** A homeroom's own things on its walls: variants 0-1 2-A's motto, 2-3 2-B's, 4 the cleaning rota, 5 the seating chart, 6-7 the class photos, 8 the month's events. */
+    public static final Block CLASS_WALL = register("class_wall", new Numbered(fitting(), new double[][]{{0, 0, 15, 16, 16, 16}}));
 
     /** Blocks whose textures have see-through parts. */
     public static final Block[] CUTOUT = {CLOCK, NAME, SLIDING_GATE, FLAG, ROOM_PLATE, BICYCLE};

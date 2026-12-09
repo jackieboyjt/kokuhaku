@@ -355,6 +355,11 @@ public class KokuhakuClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(Net.DIALOGUE, (client, handler, buf, sender) -> {
             NbtCompound nbt = buf.readNbt();
             client.execute(() -> {
+                // The scene's over: its last line comes down by itself.
+                if (nbt != null && nbt.getBoolean("Close")) {
+                    if (client.currentScreen instanceof DialogueScreen) client.setScreen(null);
+                    return;
+                }
                 if (client.currentScreen instanceof WalkScreen walk) walk.show(nbt);
                 else client.setScreen(new DialogueScreen(nbt));
             });

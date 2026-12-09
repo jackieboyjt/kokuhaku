@@ -816,11 +816,36 @@ public final class Mannerisms {
             }
         }
 
+        float bow = ease(s.act[StudentEntity.BOWING]) * still;
+        if (bow > 0.001f) bow(m, bow);
+
         m.jacket.copyTransform(m.body);
         m.rightSleeve.copyTransform(m.rightArm);
         m.leftSleeve.copyTransform(m.leftArm);
         m.rightPants.copyTransform(m.rightLeg);
         m.leftPants.copyTransform(m.leftLeg);
+    }
+
+    /** How far forward a bow goes at the front of the class, in radians: a proper one, not a nod. */
+    private static final float BOW_DEPTH = 0.62f, WAIST = 12f, SHOULDER = 10f;
+
+    /** From the waist, hands down by the thighs, eyes on the floor. The legs stay where they are. */
+    private static void bow(PlayerEntityModel<StudentEntity> m, float w) {
+        float a = BOW_DEPTH * w, cos = MathHelper.cos(a), sin = MathHelper.sin(a);
+        m.body.pitch += a;
+        m.body.pivotY = WAIST - WAIST * cos;
+        m.body.pivotZ = -WAIST * sin;
+        m.head.pivotY = m.body.pivotY;
+        m.head.pivotZ = m.body.pivotZ;
+        m.head.pitch = MathHelper.lerp(w, m.head.pitch, a + 0.25f);
+        m.head.yaw *= 1f - w;
+        float shoulderY = WAIST - SHOULDER * cos, shoulderZ = -SHOULDER * sin;
+        m.rightArm.pivotY = shoulderY;
+        m.rightArm.pivotZ = shoulderZ;
+        m.leftArm.pivotY = shoulderY;
+        m.leftArm.pivotZ = shoulderZ;
+        arm(m.rightArm, w, a, 0f, 0.05f);
+        arm(m.leftArm, w, a, 0f, -0.05f);
     }
 
     /**

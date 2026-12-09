@@ -65,6 +65,8 @@ public final class Routines {
             return scattered("hangout", hangoutFor(group(st), s), town, daily, 6);
         }
         if (m < leaveHome || m >= goHome || People.stayingHome(s, id)) return home(id, s, town);
+        // Monday assembly, out on the sports ground in your class's lines.
+        if (Years.assembly(s)) return com.kokuhaku.game.Homeroom.lineUp(st, s, town);
         if (m >= Schedule.AFTER_SCHOOL) return Rain.indoors(s) && s.mystery().clubs[id] == Club.TENNIS ? scattered("club", "gym", town, daily, 3) : club(s.mystery().clubs[id], town, daily);
         if (m >= Schedule.LUNCH && m < Schedule.PERIOD_START[4]) {
             Town.LunchSeat place = LunchHall.seatFor(id, s, town);
@@ -78,7 +80,8 @@ public final class Routines {
             int start = Schedule.PERIOD_START[p];
             if (m >= start && m < start + Schedule.PERIOD_LENGTH) return lesson(subjects.get(p), st, group, town, daily, s, p);
         }
-        if (m < Schedule.PERIOD_START[0]) return seat(st, group, Schedule.homeroomFor(group), town);
+        // Homeroom, first thing and last thing: everyone at their own desk in 2-A or 2-B.
+        if (m < Schedule.PERIOD_START[0] || m >= com.kokuhaku.game.Homeroom.CLOSING) return com.kokuhaku.game.Homeroom.seat(st, s, town);
         // A break between lessons: out in the hall by wherever you're due next.
         for (int p = 0; p < Schedule.PERIOD_START.length; p++) {
             if (Schedule.PERIOD_START[p] > m) {
@@ -163,7 +166,7 @@ public final class Routines {
         Target t = notClaimed(target(e.getSkin(), s, town));
         String key = t.key() + "@" + t.node();
         if (e.isHeadingTo(key)) return;
-        e.setRoute(key, WalkRoute.routeFor(e, town, t.node()), t.chair(), t.yaw());
+        e.setRoute(key, Years.inPlace(WalkRoute.routeFor(e, town, t.node()), t.key()), t.chair(), t.yaw());
     }
 
     /** Puts a student straight where the timetable has them: a lesson passes in a blink for you. */
@@ -175,7 +178,7 @@ public final class Routines {
         }
         Target t = notClaimed(target(e.getSkin(), s, town));
         BlockPos p = town.graph.pos(t.node());
-        Vec3d at = new Vec3d(p.getX() + 0.5, p.getY(), p.getZ() + 0.5);
+        Vec3d at = Years.place(new Vec3d(p.getX() + 0.5, p.getY(), p.getZ() + 0.5), t.key());
         e.placeAt("", at);
         e.setRoute(t.key() + "@" + t.node(), List.of(at), t.chair(), t.yaw());
     }

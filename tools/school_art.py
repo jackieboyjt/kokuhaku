@@ -314,7 +314,8 @@ def speaker():
 
 # ------------------------------------------------------------------------------------------------ room plates
 
-ROOMS = [("国語", "01"), ("数学", "02"), ("英語", "03"), ("社会", "04"), ("理科室", "05"), ("美術室", "06"),
+# 01-04 are the first and third years' own classrooms as well (Years.java): their plates say whose they are.
+ROOMS = [("１年Ａ組", "01"), ("１年Ｂ組", "02"), ("３年Ａ組", "03"), ("３年Ｂ組", "04"), ("理科室", "05"), ("美術室", "06"),
          ("音楽室", "07"), ("家庭科室", "08"), ("２年Ａ組", "09"), ("２年Ｂ組", "10"), ("多目的室", "11"), ("多目的室", "12"),
          ("図書室", ""), ("職員室", ""), ("保健室", ""), ("生徒会室", "")]
 
@@ -1096,6 +1097,176 @@ def banners():
     write_json(ROOT + "blockstates/school_banner.json", {"variants": v})
 
 
+# ------------------------------------------------------------------------------------------------ a homeroom's own walls
+
+WASHI = (246, 243, 234)
+INK = (22, 20, 24)
+MOTTOS = [("２年Ａ組", "一致団結"), ("２年Ｂ組", "笑顔満開")]
+TASKS = ["黒板", "窓", "床", "机", "廊下", "ゴミ"]
+
+
+def motto_picture(cls, words, seed):
+    """学級目標: the class's motto, brushed on a long strip of washi by whoever has the best hand, pinned over the board."""
+    w, h = 128, 64
+    im = surface(w, h, WASHI, 3, 0.04, seed)
+    a = np.asarray(im).astype(np.float32)
+    a[..., :3] += np.sin(np.arange(w) * 0.7)[None, :, None] * 1.5  # the fibres
+    im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGBA")
+    rect(im, (0, 0, w, 2), (176, 40, 44))
+    rect(im, (0, h - 2, w, h), (176, 40, 44))
+    vtext(im, 9, 6, 40, "学級目標", (176, 40, 44))
+    vtext(im, 9, 43, 60, cls[:2], (60, 60, 70))
+    for i, ch in enumerate(words):
+        text(im, (31 + i * 26.5, 33), ch, 25, INK, stroke=0.9, stroke_c=INK)
+    # the class's stamp in the corner, and a pin at each end
+    rect(im, (w - 11, h - 13, w - 4, h - 6), (196, 40, 40))
+    text(im, (w - 7.5, h - 9.5), cls[2], 5, (250, 230, 230))
+    for x in (4, w - 5):
+        ellipse(im, (x - 2, 3, x + 2, 7), (230, 200, 40))
+    return im
+
+
+def cork(w, h, seed):
+    a = np.zeros((h, w, 3), np.float32)
+    a[:] = (176, 128, 78)
+    a += np.random.default_rng(seed).normal(0, 9, (h, w, 1))
+    im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGB").convert("RGBA")
+    rect(im, (0, 0, w, 2), ALU)
+    rect(im, (0, h - 2, w, h), ALU)
+    rect(im, (0, 0, 2, h), ALU)
+    rect(im, (w - 2, 0, w, h), ALU)
+    return im
+
+
+def rota_wheel(seed):
+    """そうじ当番: the cleaning rota, two paper wheels on a pin. The inner one turns a notch every Monday."""
+    w = h = 64
+    im = cork(w, h, seed)
+    rect(im, (6, 3, w - 6, 12), WASHI)
+    fit_text(im, (8, 4, w - 8, 11), "そうじ当番", INK)
+    cx, cy, r = 32, 38, 23
+    ss = 4
+    big = Image.new("RGBA", (w * ss, h * ss), (0, 0, 0, 0))
+    d = ImageDraw.Draw(big)
+    d.ellipse([(cx - r) * ss, (cy - r) * ss, (cx + r) * ss, (cy + r) * ss], fill=rgb(WASHI), outline=rgb(INK), width=3)
+    colours = [(246, 200, 212), (250, 236, 160), (196, 220, 246), (200, 234, 196), (250, 214, 180), (222, 208, 246)]
+    ri = r - 10
+    for k in range(6):
+        d.pieslice([(cx - ri) * ss, (cy - ri) * ss, (cx + ri) * ss, (cy + ri) * ss], k * 60, k * 60 + 60, fill=rgb(colours[k]), outline=rgb(INK), width=2)
+    for k in range(6):
+        ang = math.radians(k * 60)
+        d.line([(cx + ri * math.cos(ang)) * ss, (cy + ri * math.sin(ang)) * ss, (cx + r * math.cos(ang)) * ss, (cy + r * math.sin(ang)) * ss], fill=rgb(INK), width=2)
+    im.alpha_composite(big.resize((w, h), Image.LANCZOS))
+    for k, task in enumerate(TASKS):
+        ang = math.radians(k * 60 + 30)
+        text(im, (cx + (r - 5.5) * math.cos(ang), cy + (r - 5.5) * math.sin(ang)), task, 5.5 if len(task) > 1 else 7, INK)
+        text(im, (cx + (ri - 5) * math.cos(ang), cy + (ri - 5) * math.sin(ang)), str(k + 1), 7, (40, 40, 50))
+    ellipse(im, (cx - 2, cy - 2, cx + 2, cy + 2), (200, 40, 40))
+    return im
+
+
+def seating_chart(seed):
+    """座席表: who sits where, in pencil, with a name crossed out here and there since the last change of seats."""
+    w = h = 64
+    rnd = random.Random(seed)
+    im = cork(w, h, seed)
+    rect(im, (4, 3, w - 4, h - 4), (250, 250, 246))
+    fit_text(im, (8, 4, w - 8, 11), "座席表", INK)
+    rect(im, (22, 12, 42, 15), (70, 110, 80))  # the board, at the top
+    for row in range(5):
+        for col in range(6):
+            x0, y0 = 6 + col * 9, 17 + row * 8
+            rect(im, (x0, y0, x0 + 8, y0 + 7), (250, 250, 246), outline=(120, 120, 130))
+            rect(im, (x0 + 1, y0 + 3, x0 + 2 + rnd.randint(3, 5), y0 + 4), (100, 100, 112))
+            if rnd.random() < 0.07:
+                rect(im, (x0 + 1, y0 + 1, x0 + 7, y0 + 6), (230, 230, 226))
+                ellipse(im, (x0 + 2, y0 + 1, x0 + 6, y0 + 5), (250, 250, 250))
+    return im
+
+
+def class_photo(cls, seed):
+    """The class photo from April, pinned to cork: everyone in rows on the steps by the gate, squinting, under the cherry."""
+    w = h = 64
+    rnd = random.Random(seed)
+    im = cork(w, h, seed)
+    rect(im, (5, 5, w - 5, h - 8), (250, 250, 246))
+    rect(im, (8, 8, w - 8, 44), (160, 190, 220))
+    blossom = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    for _ in range(26):  # the cherry tree behind them, out of focus
+        x, y = rnd.uniform(34, 56), rnd.uniform(8, 20)
+        ellipse(blossom, (int(x) - 3, int(y) - 3, int(x) + 3, int(y) + 3), rnd.choice([(246, 200, 214), (250, 216, 226), (236, 180, 198)]))
+    rect(blossom, (45, 16, 47, 34), (90, 70, 60))
+    im.alpha_composite(blossom.filter(ImageFilter.GaussianBlur(0.8)))
+    rect(im, (8, 34, w - 8, 44), (170, 162, 150))
+    for row, y in enumerate((24, 30, 37)):
+        for k in range(8 - row % 2):
+            x = 10 + k * 6 + (row % 2) * 3
+            rect(im, (x, y - 5, x + 4, y - 3), rnd.choice([(30, 28, 34), (30, 28, 34), (30, 28, 34), (80, 52, 34)]))
+            rect(im, (x, y - 3, x + 4, y), (232, 202, 178))
+            rect(im, (x - 1, y, x + 5, y + 5), (26, 30, 52))
+            rect(im, (x + 2, y, x + 3, y + 2), (40, 80, 170))
+    fit_text(im, (8, 46, w - 8, 53), cls + "　四月", INK)
+    return im
+
+
+def month_calendar(seed):
+    """行事予定: the month on one sheet, the festival ringed in red, the year's trips ruled across their days."""
+    w = h = 64
+    im = cork(w, h, seed)
+    rect(im, (4, 3, w - 4, h - 4), (250, 250, 246))
+    fit_text(im, (8, 4, w - 8, 11), "行事予定", INK)
+    for k, ch in enumerate("月火水木金土日"):
+        text(im, (8.5 + k * 7.8, 15), ch, 5, (200, 40, 40) if k >= 5 else INK)
+    for day in range(1, 31):
+        k = (day - 1) % 7
+        row = (day - 1) // 7
+        x, y = 8.5 + k * 7.8, 22 + row * 7.6
+        if day == 6:
+            ellipse(im, (int(x) - 4, int(y) - 4, int(x) + 4, int(y) + 4), (220, 60, 60))
+        text(im, (x, y), str(day), 4.5, (255, 255, 255) if day == 6 else (200, 40, 40) if k >= 5 else (60, 60, 70))
+    for day0, length, c in ((15, 4, (200, 60, 60)), (23, 2, (60, 150, 80))):
+        k, row = (day0 - 1) % 7, (day0 - 1) // 7
+        y = int(22 + row * 7.6 + 3)
+        rect(im, (int(5 + k * 7.8), y, int(5 + (k + length) * 7.8), y + 1), c)
+    return im
+
+
+def class_wall():
+    """Variants: 0-1 2-A's motto, 2-3 2-B's, 4 the cleaning rota, 5 the seating chart, 6 2-A's photo, 7 2-B's, 8 the month's events."""
+    alu = plain(ALU, 3, 0.1, 2101, bev=False, edges=0.9)
+    paper = plain(WASHI, 1, 0.0, 2102, bev=False)
+    pictures = {}
+    for k, (cls, words) in enumerate(MOTTOS):
+        pic = motto_picture(cls, words, 2110 + k)
+        pictures[2 * k] = pic.crop((0, 0, 64, 64))
+        pictures[2 * k + 1] = pic.crop((64, 0, 128, 64))
+    pictures[4] = rota_wheel(2120)
+    pictures[5] = seating_chart(2121)
+    pictures[6] = class_photo("２年Ａ組", 2122)
+    pictures[7] = class_photo("２年Ｂ組", 2123)
+    pictures[8] = month_calendar(2124)
+    for v, pic in pictures.items():
+        md = Model(DIR + "class_wall_%d" % v)
+
+        def face(w, h, c=pic):
+            return c.resize((w, h), Image.LANCZOS)
+        if v < 4:
+            # A strip of paper flat to the wall, the full width so the two halves meet.
+            md.box([0, 0, 15.6], [16, 16, 16], {"north": F(face, "face", False, 4), "up": F(paper, "top"), "down": F(paper, "under")})
+        else:
+            md.box([1, 1, 15], [15, 15, 16], {"north": F(face, "face", False, 4), "up": F(alu, "top"), "down": F(alu, "under"),
+                                            "east": F(alu, "side"), "west": F(alu, "side")})
+        md.build()
+    v = {}
+    for d, rot in FACINGS:
+        for i in range(16):
+            e = {"model": "kokuhaku:block/" + DIR + "class_wall_%d" % min(i, len(pictures) - 1)}
+            if rot:
+                e["y"] = rot
+            v["facing=%s,variant=%d" % (d, i)] = e
+    write_json(ROOT + "blockstates/class_wall.json", {"variants": v})
+
+
 if __name__ == "__main__":
     os.makedirs(ROOT + "textures/block/" + DIR, exist_ok=True)
     os.makedirs(ROOT + "models/block/" + DIR, exist_ok=True)
@@ -1121,4 +1292,5 @@ if __name__ == "__main__":
     outdoor_board()
     podium()
     banners()
+    class_wall()
     print("done")

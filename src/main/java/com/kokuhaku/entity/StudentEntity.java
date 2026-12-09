@@ -178,8 +178,10 @@ public class StudentEntity extends PathAwareEntity {
     public static final int STILL = 9, TILTED = 10, HELD_SELF = 11, DRUMMING = 12, TWITCHING = 13;
     /** A shape a long way behind you in the rain, under a black umbrella. */
     public static final int UNDER_UMBRELLA = 14;
+    /** Bowing from the waist: to the front of the class, first thing and last. */
+    public static final int BOWING = 15;
     /** The last of everything above, for anything that keeps one of something per kind. */
-    public static final int LAST_DOING = UNDER_UMBRELLA;
+    public static final int LAST_DOING = BOWING;
     /**
      * On the class ski trip: on their skis going down, over in the snow, or sat on the chairlift. Drawn their own
      * way (SkiPoses), so they're kept out of the visitor's things above.

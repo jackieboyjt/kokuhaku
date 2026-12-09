@@ -90,6 +90,7 @@ final class SchoolBuilder {
         long started = System.currentTimeMillis();
         SchoolBuilder b = new SchoolBuilder(world, town);
         b.classrooms();
+        b.homerooms();
         b.teacherDesks();
         b.cubbies();
         b.corridors();
@@ -143,6 +144,60 @@ final class SchoolBuilder {
             for (int dx = 0; dx <= 4 && boards < 2; dx++) {
                 for (int x : new int[]{mid - dx, mid + dx + 1}) {
                     if (boards < 2 && air(x, y + 1, back) && put(x, y + 2, back, SchoolBlocks.numbered(SchoolBlocks.NOTICES, Direction.NORTH, (number + boards) % 4), "notices", Direction.NORTH)) boards++;
+                }
+            }
+        }
+    }
+
+    /**
+     * The two second-year homerooms, where the whole class sits at once: the five extra desks it needs (Town.homeroomDesks),
+     * made the same as the room's own; the class's motto brushed on washi over the board beside the clock; and on the wall
+     * by the door the cleaning rota and the seating chart, the month's events and the class photo from April.
+     */
+    private void homerooms() {
+        for (int number : new int[]{com.kokuhaku.game.Schedule.HOMEROOM_2A, com.kokuhaku.game.Schedule.HOMEROOM_2A + 1}) {
+            String key = com.kokuhaku.game.Schedule.roomKey(number);
+            Town.Room r = town.rooms.get(key);
+            if (r == null) continue;
+            int y = r.y();
+            boolean a = number == com.kokuhaku.game.Schedule.HOMEROOM_2A;
+            BlockState chair = null, desk = null;
+            for (Town.Seat seat : town.seats.get(key)) {
+                if (seat.chair() == null) continue;
+                BlockPos c = BlockPos.ofFloored(seat.chair());
+                if (com.kokuhaku.game.Seats.isSeat(world.getBlockState(c))) {
+                    chair = world.getBlockState(c);
+                    desk = world.getBlockState(c.north());
+                    break;
+                }
+            }
+            if (chair != null) {
+                for (int[] at : Town.homeroomDesks(number)) {
+                    if (!air(at[0], y, at[1]) || !air(at[0], y, at[1] - 1) || !air(at[0], y + 1, at[1]) || !air(at[0], y + 1, at[1] - 1)) continue;
+                    set(at[0], y, at[1], chair);
+                    set(at[0], y, at[1] - 1, desk);
+                    count("homeroom desk");
+                }
+            }
+            // The motto over the board, to one side of the clock: two strips that meet.
+            int face = r.z1() + 1, clock = Integer.MIN_VALUE;
+            for (int x = r.x1(); x <= r.x2(); x++) if (get(x, y + 4, face).isOf(SchoolBlocks.CLOCK)) clock = x;
+            if (clock != Integer.MIN_VALUE) {
+                int motto = a ? 0 : 2;
+                for (int start : new int[]{clock - 3, clock + 2}) {
+                    if (!air(start, y + 4, face) || !air(start + 1, y + 4, face) || !solid(start, y + 4, r.z1()) || !solid(start + 1, y + 4, r.z1())) continue;
+                    put(start, y + 4, face, SchoolBlocks.numbered(SchoolBlocks.CLASS_WALL, Direction.SOUTH, motto), "motto", Direction.SOUTH);
+                    put(start + 1, y + 4, face, SchoolBlocks.numbered(SchoolBlocks.CLASS_WALL, Direction.SOUTH, motto + 1), "motto", Direction.SOUTH);
+                    break;
+                }
+            }
+            // The wall the doors are in: the room's side of the corridor.
+            int inside = a ? r.x2() : r.x1();
+            Direction out = a ? Direction.WEST : Direction.EAST;
+            int[][] sheets = {{r.z1() + 2, 4}, {r.z1() + 3, 5}, {r.z2() - 6, 8}, {r.z2() - 3, a ? 6 : 7}};
+            for (int[] sheet : sheets) {
+                for (int dz = 0; dz <= 2; dz++) {
+                    if (put(inside, y + 2, sheet[0] + dz, SchoolBlocks.numbered(SchoolBlocks.CLASS_WALL, out, sheet[1]), "class wall", out)) break;
                 }
             }
         }

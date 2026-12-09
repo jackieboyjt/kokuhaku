@@ -52,7 +52,7 @@ public final class Townsfolk {
     }
 
     private static List<StudentEntity> walkers(ServerWorld world) {
-        return new ArrayList<>(world.getEntitiesByType(Kokuhaku.STUDENT, e -> isOne(e) && !Teachers.isOne(e) && !Countryside.isFolk(e) && !FestivalNight.goer(e) && !e.hasVehicle() && !e.isAiDisabled()));
+        return new ArrayList<>(world.getEntitiesByType(Kokuhaku.STUDENT, e -> isOne(e) && !Teachers.isOne(e) && !Countryside.isFolk(e) && !Years.isOne(e) && !FestivalNight.goer(e) && !e.hasVehicle() && !e.isAiDisabled()));
     }
 
     /** They go in at night and come back out in the morning, wherever you aren't looking. */
@@ -102,7 +102,7 @@ public final class Townsfolk {
     public static void thinOut(MinecraftServer server, int day) {
         if (day < THIN_FROM) return;
         wanted = Math.max(0, wanted - THIN_BY);
-        List<StudentEntity> people = new ArrayList<>(server.getOverworld().getEntitiesByType(Kokuhaku.STUDENT, e -> isOne(e) && !Teachers.isOne(e) && !Countryside.isFolk(e) && !FestivalNight.goer(e) && !e.hasVehicle() && !e.isAiDisabled()));
+        List<StudentEntity> people = new ArrayList<>(server.getOverworld().getEntitiesByType(Kokuhaku.STUDENT, e -> isOne(e) && !Teachers.isOne(e) && !Countryside.isFolk(e) && !Years.isOne(e) && !FestivalNight.goer(e) && !e.hasVehicle() && !e.isAiDisabled()));
         java.util.Collections.shuffle(people, RANDOM);
         for (int i = 0; i < THIN_BY && i < people.size(); i++) people.get(i).discard();
     }
@@ -111,7 +111,7 @@ public final class Townsfolk {
     public static void thinTo(MinecraftServer server, int day) {
         if (day < THIN_FROM) return;
         wanted = Math.max(0, PEOPLE - THIN_BY * (day - THIN_FROM + 1));
-        List<StudentEntity> people = new ArrayList<>(server.getOverworld().getEntitiesByType(Kokuhaku.STUDENT, e -> isOne(e) && !Teachers.isOne(e) && !Countryside.isFolk(e) && !FestivalNight.goer(e) && !e.hasVehicle() && !e.isAiDisabled()));
+        List<StudentEntity> people = new ArrayList<>(server.getOverworld().getEntitiesByType(Kokuhaku.STUDENT, e -> isOne(e) && !Teachers.isOne(e) && !Countryside.isFolk(e) && !Years.isOne(e) && !FestivalNight.goer(e) && !e.hasVehicle() && !e.isAiDisabled()));
         java.util.Collections.shuffle(people, RANDOM);
         for (int i = wanted; i < people.size(); i++) people.get(i).discard();
     }
@@ -133,7 +133,7 @@ public final class Townsfolk {
     public static void tick(MinecraftServer server, RunState s, Town town) {
         if (streets.isEmpty()) return;
         comeAndGo(server, s, town);
-        for (StudentEntity e : server.getOverworld().getEntitiesByType(Kokuhaku.STUDENT, e -> isOne(e) && !Teachers.isOne(e) && !Countryside.isFolk(e) && !FestivalNight.goer(e))) {
+        for (StudentEntity e : server.getOverworld().getEntitiesByType(Kokuhaku.STUDENT, e -> isOne(e) && !Teachers.isOne(e) && !Countryside.isFolk(e) && !Years.isOne(e) && !FestivalNight.goer(e))) {
             if (e.hasVehicle() || e.hasRoute() || e.isTalking() || e.isAiDisabled() || RANDOM.nextInt(4) != 0) continue;
             int from = town.graph.nearest(e.getPos());
             BlockPos here = town.graph.pos(from);

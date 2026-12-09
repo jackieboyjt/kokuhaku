@@ -30,7 +30,7 @@ public final class Schedule {
     /** You can still walk in this many minutes after a lesson starts. After that you're absent. */
     public static final int LATE_GRACE = 5;
     public static final int LUNCH = 12 * 60 + 50;
-    public static final int AFTER_SCHOOL = 15 * 60 + 40;
+    public static final int AFTER_SCHOOL = 15 * 60 + 50;
     public static final int EVENING = 18 * 60;
     // Curfew depends on difficulty: see Difficulty.curfew.
 

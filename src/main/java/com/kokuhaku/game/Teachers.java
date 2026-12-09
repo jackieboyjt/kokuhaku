@@ -80,7 +80,7 @@ public final class Teachers {
     }
 
     /** The node at the front of a classroom, facing the rows. */
-    private static int front(Town town, int room) {
+    static int front(Town town, int room) {
         return fronts.computeIfAbsent(room, n -> findFront(town, n));
     }
 
@@ -119,6 +119,11 @@ public final class Teachers {
         if (!Schedule.isSchoolDay(s.day) || m < MORNING || m >= GOES_BACK) return new Object[]{"staff", town.place(STAFF_ROOM)};
         if (m >= Schedule.AFTER_SCHOOL) return new Object[]{"after", t.subject().equals("PE") ? town.place("gym") : town.place(STAFF_ROOM)};
         if (m >= Schedule.LUNCH && m < Schedule.PERIOD_START[4]) return new Object[]{"lunch", town.graph.wander(town.place("center:Cafeteria"), 3, daily)};
+        // Homeroom, first thing and last: the six form teachers at the front of their own rooms.
+        int home = Homeroom.teacherRoom(STAFF.indexOf(t), s);
+        if (home > 0) return new Object[]{"homeroom" + home, front(town, home)};
+        // Monday assembly: the coach up on the podium, everyone else along the side of the lines.
+        if (Years.assembly(s)) return new Object[]{"assembly", t.subject().equals("PE") ? town.graph.nearest(new Vec3d(-512, 22, -62)) : town.graph.wander(town.place("field"), 2, daily)};
         for (int p = 0; p < Schedule.PERIOD_START.length; p++) {
             int start = Schedule.PERIOD_START[p];
             if (m < start - 4 || m >= start + Schedule.PERIOD_LENGTH) continue;

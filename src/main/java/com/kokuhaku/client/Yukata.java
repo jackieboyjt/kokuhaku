@@ -33,7 +33,7 @@ public final class Yukata {
 
     /** The skin to draw: their own, or their own in a yukata if it's the festival. */
     public static Identifier dress(int skin, Identifier base) {
-        if (!ClientRun.active || ClientRun.day != Festival.DAY || skin < 0 || skin >= LAST_SKIN) return base;
+        if (!ClientRun.active || ClientRun.day != Festival.DAY || skin < 0 || skin >= LAST_SKIN && !com.kokuhaku.game.Years.isOne(skin)) return base;
         String key = base.toString();
         Identifier id = made.get(key);
         if (id != null) return id;

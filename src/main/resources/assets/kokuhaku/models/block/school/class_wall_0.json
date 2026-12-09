@@ -1,0 +1,1 @@
+{"textures":{"particle":"kokuhaku:block/school/class_wall_0","body":"kokuhaku:block/school/class_wall_0"},"elements":[{"from":[0,0,15.6],"to":[16,16,16],"faces":{"north":{"uv":[0.25,0.25,8.25,8.25],"texture":"#body"},"up":{"uv":[0.25,8.75,8.25,9.0],"texture":"#body"},"down":{"uv":[0.25,9.5,8.25,9.75],"texture":"#body"}}}]}

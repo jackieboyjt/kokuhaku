@@ -69,6 +69,7 @@ public class TimetableScreen extends Screen {
             rest.add(new String[]{Schedule.clock(Schedule.WAKE), "Wake up"});
             rest.add(new String[]{Schedule.clock(Schedule.HOMEROOM), "Homeroom, Room " + Schedule.roomKey(Schedule.HOMEROOM_2A)});
             rest.add(new String[]{Schedule.clock(Schedule.LUNCH), "Lunch"});
+            rest.add(new String[]{Schedule.clock(com.kokuhaku.game.Homeroom.CLOSING), "Homeroom again, Room " + Schedule.roomKey(Schedule.HOMEROOM_2A) + ", and goodbye"});
             rest.add(new String[]{Schedule.clock(Schedule.AFTER_SCHOOL), "After school: clubs, visiting houses. You can sleep now."});
             rest.add(new String[]{Schedule.clock(ClientRun.difficulty.curfew), "Curfew. Be inside your home. Don't be late."});
         }

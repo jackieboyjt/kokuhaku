@@ -21,7 +21,7 @@ public final class StudentSkins {
         return CLASSMATES[1 + Math.floorMod(id.hashCode(), CLASSMATES.length - 1)];
     }
 
-    private static final Identifier[] SKINS = new Identifier[74]; // the students, then the townsfolk, then the teachers, then the cook
+    private static final Identifier[] SKINS = new Identifier[94]; // the students, then the townsfolk, then the teachers, then the cook, then the first and third years
 
     static {
         for (int i = 0; i < SKINS.length; i++) {

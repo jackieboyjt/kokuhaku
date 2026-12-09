@@ -71,6 +71,16 @@ public final class Talk {
         ServerPlayNetworking.send(p, Net.DIALOGUE, buf);
     }
 
+    /** Takes down whatever line a scene left up, once the scene's over and it's been read. */
+    public static void close(ServerPlayerEntity p) {
+        open.remove(p.getUuid());
+        NbtCompound nbt = new NbtCompound();
+        nbt.putBoolean("Close", true);
+        PacketByteBuf buf = PacketByteBufs.create();
+        buf.writeNbt(nbt);
+        ServerPlayNetworking.send(p, Net.DIALOGUE, buf);
+    }
+
     public static void choose(ServerPlayerEntity p, int option) {
         List<Option> options = open.remove(p.getUuid());
         if (options == null || option < 0 || option >= options.size()) return;
