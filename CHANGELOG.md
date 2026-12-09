@@ -5,6 +5,14 @@ Versions before 1.3.0 weren't tagged at the time; their entries were written up 
 
 ## 1.7.2 — unreleased
 
+### New
+- **Weekend plans.** On a Saturday, a Sunday or a snow day, your phone goes in the morning: a girl who likes you (your girlfriend, if you have one) wants to meet you somewhere out of town, at a time. The foot bath at Yunotani, the jetty at Hamaura when the boats come in, the bench by the lighthouse at sunset, the top of the Inari gates, the bell at Koun-ji, the farm stand at Tanohara, an ema at Yamamiya, the ski ground. The plan sits in the corner of the screen, where and when and how to get there, and the arrow points the way. Go, and she's there waiting, and the afternoon is hers: she likes you more for it, it counts as time spent together, and on the way back she may tell you something she's never told anyone. If she's the one, she may let slip where she goes at night.
+- **Someone with something to tell you.** Some weekends a classmate who knows something won't say it in town. She texts you a place and a time and asks you to come alone. Don't tell anyone where you're going.
+- **Standing someone up.** If you don't go, she waits until it's over, and then she texts you. She likes you less for it, your girlfriend a lot less, and some of the class hear about it.
+- **She notices.** Out at the onsen or the lighthouse with somebody else, you may see a girl standing a long way off, watching, until you look straight at her. Later there's a text: who were you with at the lighthouse? Sometimes a photo of you there, taken from behind.
+- **Things to do out in the country.** The people out there will do more than talk now. At Yunotani, a bath at the inn (it heals you, and there's coffee milk after) and a box of onsen manju from the shop by the bridge, to give to a girl who likes you. At Hamaura, an hour fishing off the jetty, and the co-op buys what you catch. At the Inari shrine, an omikuji, and an omamori that keeps you safer for the night. At Koun-ji, lunch on the temple veranda, and incense for whoever's gone. At Tanohara, a morning's work in the fields for ¥1,000, or tea on the old woman's veranda. At Yamamiya, an ema with a girl's name on it, or a wish to get home safe. And the old lighthouse keeper might take you up to the gallery, and show you what he wrote in his log about two girls from your school on his bench.
+- **The weekend bus.** On days off the ticket machines on the platforms sell a bus ticket on from the line: out to Tanohara village, up the valley to Yunotani Onsen, and along the coast to the lighthouse. Ask the old man at the Tanohara bus stop.
+
 ### Fixed
 - You could find yourself sharing a house with a classmate, who came home every evening to the other bedroom. You live on your own now: nobody else is given a room in your house.
 

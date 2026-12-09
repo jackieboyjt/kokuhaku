@@ -293,7 +293,9 @@ public final class Stations {
         buf.writeVarInt(s.yen);
         buf.writeVarInt(s.minute);
         buf.writeVarInt(depart);
-        buf.writeVarInt(STOPS.size());
+        // On days off, the weekend buses come after the stops: the train to where they leave from, then the bus.
+        List<Weekends.Bus> buses = Weekends.buses(s);
+        buf.writeVarInt(STOPS.size() + buses.size());
         for (int i = 0; i < STOPS.size(); i++) {
             Stop stop = STOPS.get(i);
             buf.writeString(stop.name);
@@ -301,6 +303,13 @@ public final class Stations {
             buf.writeString(stop.romaji);
             buf.writeVarInt(i == from ? 0 : fare(from, i));
             buf.writeVarInt(i == from ? 0 : minutes(from, i));
+        }
+        for (Weekends.Bus b : buses) {
+            buf.writeString(b.name());
+            buf.writeString(b.kana());
+            buf.writeString(b.romaji());
+            buf.writeVarInt(busFare(from, b));
+            buf.writeVarInt(busMinutes(from, b));
         }
         buf.writeVarInt(pick);
         ServerPlayNetworking.send(p, Net.OPEN_TICKETS, buf);
@@ -310,11 +319,17 @@ public final class Stations {
     public static void ride(ServerPlayerEntity p, int to) {
         RunState s = RunManager.state(p.server);
         Integer from = asking.remove(p.getUuid());
-        if (from == null || to < 0 || to >= STOPS.size() || to == from || !s.started || s.status != RunState.Status.PLAYING) return;
+        List<Weekends.Bus> buses = Weekends.buses(s);
+        if (from == null || to < 0 || to >= STOPS.size() + buses.size() || to == from || !s.started || s.status != RunState.Status.PLAYING) return;
         if (RunManager.inScene(p) || RunManager.isOut(p)) return;
         Vec3d machine = Vec3d.ofCenter(STOPS.get(from).frame.at(LENGTH - 2, WIDTH - 2, TOP + 1));
         if (p.getPos().distanceTo(machine) > BOARDING_REACH) return;
-        int depart = nextTrain(s.minute), fare = fare(from, to);
+        Weekends.Bus bus = to >= STOPS.size() ? buses.get(to - STOPS.size()) : null;
+        int depart = nextTrain(s.minute), fare = bus != null ? busFare(from, bus) : fare(from, to);
+        if (bus != null && (depart < 0 || depart + (bus.via() == from ? 0 : minutes(from, bus.via())) > Weekends.LAST_BUS)) {
+            RunManager.announce(p, "", "The last weekend bus has gone. It leaves at " + Schedule.clock(Weekends.LAST_BUS) + ".", 0);
+            return;
+        }
         if (depart < 0) {
             RunManager.announce(p, "", "No more trains tonight. The first one's at " + Schedule.clock(FIRST) + ".", 0);
             return;
@@ -326,7 +341,37 @@ public final class Stations {
         s.yen -= fare;
         s.markDirty();
         RunManager.sendState(p, s);
-        journey(p, s, from, to, depart);
+        if (bus != null) busJourney(p, s, from, bus, depart);
+        else journey(p, s, from, to, depart);
+    }
+
+    /** A weekend bus: the train as far as the stop it leaves from (if you're not there already), then the bus. */
+    static int busFare(int from, Weekends.Bus b) {
+        return (from == b.via() ? 0 : fare(from, b.via())) + b.fare();
+    }
+
+    static int busMinutes(int from, Weekends.Bus b) {
+        return (from == b.via() ? 0 : minutes(from, b.via())) + b.minutes();
+    }
+
+    /** The ride out: the same dark as a train, a little longer for the bus, and off at its stop out in the country. */
+    static void busJourney(ServerPlayerEntity p, RunState s, int from, Weekends.Bus b, int depart) {
+        int minutes = Math.max(depart, Weekends.FIRST_BUS) - s.minute + busMinutes(from, b), arrive = s.minute + minutes;
+        int hold = HOLD_MIN + (int) (((from == b.via() ? 0 : distance(from, b.via())) + 250) * HOLD_PER_BLOCK), length = FADE_OUT + hold + FADE_IN;
+        boolean alone = s.party.size() == 1;
+        String info = (from == b.via() ? "Weekend bus" : "Chinetsu Line, then the weekend bus") + "  ·  " + (alone ? "arriving " + Schedule.clock(arrive) : minutes + " minutes");
+        Kokuhaku.LOG.info("Bus: {} to {}, {} minutes, {} ticks on screen", STOPS.get(from).name, b.place(), minutes, length);
+        RunManager.setBusy(p, true);
+        RunManager.sendJourney(p, length, b.kana() + "\n" + b.romaji() + "\n" + b.place() + "\n" + info + "\n");
+        RunManager.later(MOVE_AT, () -> {
+            if (p.isRemoved()) return;
+            Vec3d off = Weekends.ground(p.getServerWorld(), b.x(), b.y(), b.z());
+            if (off == null) off = new Vec3d(b.x(), b.y(), b.z());
+            p.fallDistance = 0;
+            p.teleport(p.getServerWorld(), off.x, off.y, off.z, b.yaw(), 0f);
+        });
+        if (alone) RunManager.later(MOVE_AT + 2, () -> RunManager.skipMinutes(p.server, s, minutes));
+        RunManager.later(length + SETTLE, () -> RunManager.setBusy(p, false));
     }
 
     /** The ride itself. Also the developer stage's way on, which doesn't pay. */

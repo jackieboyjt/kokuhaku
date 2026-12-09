@@ -191,6 +191,7 @@ public final class RunManager {
         toWake.clear();
         toGhost.clear();
         Outings.clear();
+        Weekends.clear();
         savedBags = new NbtCompound();
         Seats.clear();
         for (UUID id : watchers) {
@@ -1218,6 +1219,7 @@ public final class RunManager {
         Living.tick(server, s, living(server), ticks);
         Stalker.tick(s, living(server), town, !transitioning, ticks);
         Keepsakes.tick(s, living(server), !transitioning, ticks);
+        Weekends.tick(server, s, living(server), ticks);
         Fixation.tick(s, living(server), !transitioning, ticks);
         // Only the living keep you company: a watcher or a ghost at your shoulder doesn't count.
         Grab.tick(s, living(server), living(server), !transitioning, ticks);
@@ -1367,6 +1369,7 @@ public final class RunManager {
         Festival.minute(server, s, living(server), town);
         Phone.minute(server, s, living(server), town);
         Outings.minute(server, s, living(server));
+        Weekends.minute(server, s, living(server));
         Body.minute(s, living(server));
         Clothes.minute(server, s);
         Keepsakes.minute(server, s, living(server));
@@ -2048,7 +2051,7 @@ public final class RunManager {
                 continue;
             }
             // She's less likely to come for someone she thinks loves her back.
-            float chance = Festival.safeTonight(s) ? 0f : Romance.nightChance(s, ABDUCT_CHANCE[s.difficulty.ordinal()] * (1f - s.herFeeling() * 0.12f));
+            float chance = Festival.safeTonight(s) ? 0f : Romance.nightChance(s, ABDUCT_CHANCE[s.difficulty.ordinal()] * (1f - s.herFeeling() * 0.12f)) * Weekends.charm(s, p);
             // A chain holds whatever she's done to the lock.
             boolean chained = chainTonight;
             if (chained) chainUsed = true;
@@ -3082,6 +3085,7 @@ public final class RunManager {
             Favours.handIn(player, s, who);
             return;
         }
+        if (Weekends.talk(player, s, student, who)) return;
         if (s.devoted) {
             Devotion.plead(player, s, student);
             return;
@@ -3573,6 +3577,8 @@ public final class RunManager {
             if (train != null) return train;
             if (m < Festival.CLOSES) return tier(s, "Enjoy the School Festival on the sports field. Try the stalls. Fireworks at 19:00.", "The festival's on the sports field. Fireworks at 19:00.", "The festival.", "Everyone's here. So is she.");
         }
+        String plan = Weekends.objective(p, s);
+        if (plan != null) return plan;
         if (Schedule.isSnowDay(s.day) && m < Schedule.AFTER_SCHOOL) return tier(s, "School's shut for the snow. Everyone's out in town: ask around.", "No school. Ask around town.", "Footprints everywhere.", "Somebody's footprints stop at your door.");
         boolean school = Schedule.isSchoolDay(s.day);
         if (Favours.objective(s) != null && m >= Schedule.AFTER_SCHOOL) return Favours.objective();
@@ -3613,6 +3619,8 @@ public final class RunManager {
         if (calledDown.contains(p.getUuid())) return frontDoor(p.getServerWorld(), homeOf(s, p));
         if (m >= curfew - 150) return isHome(p, s) ? null : town.graph.pos(homeOf(s, p).inside());
         if (Festival.on(s) && m < Festival.CLOSES) return town.graph.pos(town.place(TrainRide.waiting() ? "station" : "field"));
+        BlockPos plan = Weekends.waypoint(p, s);
+        if (plan != null) return plan;
         boolean school = Schedule.isSchoolDay(s.day);
         if (!Living.active(s) && m >= Schedule.AFTER_SCHOOL && Favours.objective(s) != null) return Favours.target(s, p.getServerWorld());
         if (!Living.active(s) && school && (!s.found.contains(0) || Ward.noteDue(s))) return town.graph.pos(town.foyer);
@@ -4002,6 +4010,7 @@ public final class RunManager {
         switch (System.getenv("KOKUHAKU_STAGE")) {
             case "railmap" -> later(60, () -> RailSurvey.run(p.getServerWorld(), town));
             case "rides" -> later(60, () -> Stations.devRides(p, s));
+            case "weekend" -> later(60, () -> Weekends.dev(p, s));
             case "hurt" -> {
                 s.yen = "broke".equals(System.getenv("KOKUHAKU_MONEY")) ? 0 : s.yen;
                 p.teleport(p.getServerWorld(), -647.5, 22, -120.5, 0f, 0f);

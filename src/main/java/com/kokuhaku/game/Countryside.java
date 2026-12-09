@@ -112,6 +112,7 @@ public final class Countryside {
 
     public static void init() {
         CountryItems.init();
+        Weekends.init();
         ServerEntityEvents.ENTITY_LOAD.register((e, world) -> {
             if (ours(e) && !mine.contains(e.getUuid())) stray.add(e);
         });
@@ -277,7 +278,10 @@ public final class Countryside {
         }
         e.getNavigation().stop();
         Shift sh = who.r.now(clock(s));
-        Talk.say(player, who.r.name, CountryTalk.line(who.r.talk, s, clock(s), sh == null ? Act.INSIDE : sh.act()), e.getId(), Talk.leave(CountryTalk.reply()));
+        // And whatever they'll do for you, besides talk.
+        List<Talk.Option> options = new ArrayList<>(Weekends.folk(player, s, who.r.talk));
+        options.add(Talk.leave(CountryTalk.reply()));
+        Talk.say(player, who.r.name, CountryTalk.line(who.r.talk, s, clock(s), sh == null ? Act.INSIDE : sh.act()), e.getId(), options.toArray(Talk.Option[]::new));
         return true;
     }
 
