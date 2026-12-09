@@ -40,6 +40,17 @@ Versions before 1.3.0 weren't tagged at the time; their entries were written up 
 - The signposts along the country paths are pale birch boards now, so the place names in kana show up against the wood instead of disappearing into it.
 - The snow no longer comes up through the chairlift's loading deck in loose lumps.
 - Whoever waits at the bottom of the lift after dark stands out on the deck where you can see her, not hidden behind the bull wheel's column.
+- **The land doesn't stop any more.** Far out past the country, the hills rise into a ring of high, ledged mountains that close the view off on every land side. To the south the sea runs on to the horizon, with a scatter of rocky islands out past the cove.
+- **Haze in the distance.** Far things fade into a soft haze, so the mountains and the sea dissolve into the sky instead of ending at a hard line.
+- **The way back.** If you walk too far into the wild, or swim too far out, you'll be told so ("The path's gone. You should go back."), and the land and the sea gently turn you round after that.
+
+### Changed
+- The shrine at the festival is built of old stone: weathered stone-block paving and a stone plinth and steps under the hall.
+- The cliffs out in the country aren't bare grey walls any more: their faces are banded with darker rock, basalt and pale calcite, streaked with moss, with grass on their lips and ivy hanging down.
+- The ground under her room is country now, like the land round it, instead of a big flat bare square.
+
+### Fixed
+- Up on the mountain's lower slopes, the ground used to step up a few blocks at once in a dead straight line running east to west for most of a kilometre, with bare rock on one side and grass on the other. It's ramped and grassed over now.
 
 ## 1.7.0 — 8 December 2026
 

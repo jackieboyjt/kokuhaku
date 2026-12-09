@@ -76,6 +76,139 @@ final class TownEdge {
         com.kokuhaku.Kokuhaku.LOG.info("Town's edge banked up: {} columns of open ground raised against the hills there, by up to {} blocks ({} blocks of earth and stone), in {} ms",
                 columns, highest, blocks, System.currentTimeMillis() - started);
     }
+
+    /**
+     * Rows of the map where two pieces of it were laid side by side without being blended: along the row the ground
+     * steps up or down a few blocks at once, all along it, and the surface changes from bare rock to grass in a ruled
+     * line. Each is the row on the south side of the join.
+     */
+    private static final int[] JOINS = {-592};
+    /** How far from the ski run's line a join is left alone: the piste is groomed to its own levels. */
+    private static final int SKI_CLEAR = 45;
+    private static final double SKI_TOP_X = -291, SKI_TOP_Z = -621, SKI_HUT_X = -462, SKI_HUT_Z = -204;
+
+    private static double fromSkiRun(int x, int z) {
+        double vx = SKI_HUT_X - SKI_TOP_X, vz = SKI_HUT_Z - SKI_TOP_Z;
+        double t = Math.max(0, Math.min(1, ((x - SKI_TOP_X) * vx + (z - SKI_TOP_Z) * vz) / (vx * vx + vz * vz)));
+        double dx = x - (SKI_TOP_X + vx * t), dz = z - (SKI_TOP_Z + vz * t);
+        return Math.sqrt(dx * dx + dz * dz);
+    }
+
+    /** Whether a block is the bare rock of the map's high ground, which the grass below a join stops against in a line. */
+    private static boolean bare(BlockState s) {
+        return s.isOf(Blocks.STONE) || s.isOf(Blocks.TUFF) || s.isOf(Blocks.DEEPSLATE) || s.isOf(Blocks.COBBLED_DEEPSLATE) || s.isOf(Blocks.GRAVEL)
+                || s.isOf(Blocks.ANDESITE) || s.isOf(Blocks.COBBLESTONE) || s.isOf(Blocks.CALCITE) || s.isOf(Blocks.SMOOTH_BASALT);
+    }
+
+    /**
+     * Mends the map's joins: the lower side of each is ramped up to meet the higher over a few blocks to a couple of
+     * dozen, as far out as the step is high, so it can be walked; and the line where rock meets grass is broken up,
+     * the grass running ragged a few blocks onto the rock.
+     */
+    static void mend(ServerWorld world) {
+        long started = System.currentTimeMillis();
+        TownMask mask = TownMask.current();
+        Survey survey = new Survey(world, mask);
+        BlockPos.Mutable at = new BlockPos.Mutable();
+        int columns = 0, blocks = 0, highest = 0, ragged = 0, rows = 0;
+        for (int join : JOINS) {
+            int north = join - 1;
+            // Every column along the join where both sides are the map's.
+            int x0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE;
+            for (int[] c : mask.keptChunks()) {
+                if (c[1] == join >> 4 && mask.kept(c[0], north >> 4)) {
+                    x0 = Math.min(x0, c[0] << 4);
+                    x1 = Math.max(x1, (c[0] << 4) + 15);
+                }
+            }
+            if (x0 > x1) continue;
+            rows++;
+            int width = x1 - x0 + 1;
+            // How far the ground steps at the join, north side less south side; zero where either isn't the map's.
+            int[] step = new int[width];
+            for (int i = 0; i < width; i++) {
+                int a = survey.top(x0 + i, north), b = survey.top(x0 + i, join);
+                step[i] = a == Integer.MIN_VALUE || b == Integer.MIN_VALUE ? 0 : a - b;
+            }
+            for (int i = 0; i < width; i++) {
+                int x = x0 + i;
+                if (fromSkiRun(x, join) < SKI_CLEAR) continue;
+                // The step, eased along the join so neighbouring ramps don't stand off each other.
+                double sum = 0;
+                int n = 0;
+                for (int j = Math.max(0, i - 6); j <= Math.min(width - 1, i + 6); j++, n++) sum += step[j];
+                double eased = sum / n;
+                if (Math.abs(step[i]) < 2 && Math.abs(eased) < 2) continue;
+                int dir = eased > 0 ? 1 : -1; // the way the lower side lies: south when the north's higher
+                double rise = Math.abs(eased);
+                int reach = (int) Math.min(24, Math.max(6, 3 * rise));
+                int first = dir > 0 ? join : north, high = survey.top(x, first - dir);
+                boolean any = false;
+                for (int k = 0; k < reach; k++) {
+                    int z = first + dir * k;
+                    if (!mask.kept(x >> 4, z >> 4) || fromSkiRun(x, z) < SKI_CLEAR) break;
+                    double f = 1 - (k + 1.0) / (reach + 1.0);
+                    int add = (int) Math.round(rise * f * f * (3 - 2 * f));
+                    if (add <= 0) break;
+                    int top = survey.top(x, z);
+                    if (top == Integer.MIN_VALUE) break;
+                    // Never up past the high side's own ground.
+                    add = Math.min(add, high - top);
+                    if (add <= 0) continue;
+                    BlockState surface = world.getBlockState(at.set(x, top, z));
+                    if (!surface.isSolidBlock(world, at)) break;
+                    boolean snow = world.getBlockState(at.set(x, top + 1, z)).isOf(Blocks.SNOW);
+                    BlockState under = bare(surface) ? surface : Blocks.DIRT.getDefaultState();
+                    world.setBlockState(at.set(x, top, z), under, Block.NOTIFY_LISTENERS);
+                    for (int y = top + 1; y <= top + add; y++) {
+                        BlockState was = world.getBlockState(at.set(x, y, z));
+                        if (was.isIn(BlockTags.LOGS)) continue;
+                        if (!open(was) && !(was.getBlock() instanceof LeavesBlock)) continue;
+                        world.setBlockState(at, y == top + add ? surface : under, Block.NOTIFY_LISTENERS);
+                        blocks++;
+                    }
+                    // Whatever grew on the old ground and now stands in the new.
+                    BlockState above = world.getBlockState(at.set(x, top + add + 1, z));
+                    if (above.getBlock() instanceof PlantBlock || above.isOf(Blocks.SNOW)) world.setBlockState(at, Blocks.AIR.getDefaultState(), Block.NOTIFY_LISTENERS);
+                    if (snow && world.getBlockState(at).isAir()) world.setBlockState(at, Blocks.SNOW.getDefaultState(), Block.NOTIFY_LISTENERS);
+                    highest = Math.max(highest, add);
+                    any = true;
+                }
+                if (any) columns++;
+            }
+            // The ruled line between rock and grass, broken up: the grass runs a ragged few blocks onto the rock.
+            for (int i = 0; i < width; i++) {
+                int x = x0 + i;
+                if (fromSkiRun(x, join) < SKI_CLEAR) continue;
+                int a = survey.top(x, north), b = survey.top(x, join);
+                if (a == Integer.MIN_VALUE || b == Integer.MIN_VALUE) continue;
+                BlockState n = world.getBlockState(at.set(x, a, north)), s = world.getBlockState(at.set(x, b, join));
+                int dir, start;
+                BlockState green;
+                if (bare(n) && !bare(s) && s.isOpaqueFullCube(world, at.set(x, b, join))) {
+                    dir = -1;
+                    start = north;
+                    green = s;
+                } else if (bare(s) && !bare(n) && n.isOpaqueFullCube(world, at.set(x, a, north))) {
+                    dir = 1;
+                    start = join;
+                    green = n;
+                } else continue;
+                int run = 1 + mix(Math.floorDiv(x, 3), 17, join) % 5 + mix(x, 19, join) % 3;
+                for (int k = 0; k < run; k++) {
+                    int z = start + dir * k, top = survey.top(x, z);
+                    if (top == Integer.MIN_VALUE || !bare(world.getBlockState(at.set(x, top, z)))) break;
+                    BlockState over = world.getBlockState(at.set(x, top + 1, z));
+                    if (!over.isAir() && !over.isOf(Blocks.SNOW)) break;
+                    world.setBlockState(at.set(x, top, z), k == run - 1 && mix(x, 23, z) % 2 == 0 ? Blocks.COARSE_DIRT.getDefaultState() : green, Block.NOTIFY_LISTENERS);
+                    ragged++;
+                }
+            }
+        }
+        com.kokuhaku.Kokuhaku.LOG.info("Map's joins mended: {} rows, {} columns ramped by up to {} blocks ({} blocks of earth), {} blocks of grass run onto the rock, in {} ms",
+                rows, columns, highest, blocks, ragged, System.currentTimeMillis() - started);
+    }
+
     /** How many chunks in from the map's edge a face of earth is dressed as rock. */
     private static final int RING = 3;
     /** The least height of bare earth, in blocks, that makes a face. Lower steps are left to the greenery. */
