@@ -64,5 +64,21 @@
   "block.kokuhaku.breaker_cabinet": "Breaker Cabinet",
   "block.kokuhaku.breaker_panel": "Breaker Panel",
   "block.kokuhaku.meter_panel": "Meter Panel",
-  "block.kokuhaku.floodlight": "Floodlight"
+  "block.kokuhaku.floodlight": "Floodlight",
+  "block.kokuhaku.ac_unit": "Air Conditioner",
+  "block.kokuhaku.gas_meter": "Gas Meter",
+  "block.kokuhaku.nameplate": "Nameplate",
+  "block.kokuhaku.mailbox": "Mailbox",
+  "block.kokuhaku.drainpipe": "Drainpipe",
+  "block.kokuhaku.porch_roof": "Door Canopy",
+  "block.kokuhaku.awning": "Awning",
+  "block.kokuhaku.shop_sign": "Shop Sign",
+  "block.kokuhaku.noren": "Noren",
+  "block.kokuhaku.shutter": "Shutter",
+  "block.kokuhaku.window_bits": "Window Sill",
+  "block.kokuhaku.laundry": "Washing",
+  "block.kokuhaku.aerial": "Aerial",
+  "block.kokuhaku.room_plate": "Room Number",
+  "block.kokuhaku.mail_bank": "Mailboxes",
+  "block.kokuhaku.roof_ridge": "Ridge Tiles"
 }

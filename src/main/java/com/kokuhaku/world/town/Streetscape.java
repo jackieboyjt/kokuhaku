@@ -206,7 +206,7 @@ final class Streetscape {
     }
 
     /** Every walkway at street level in the town's path network, as x1 z1 x2 z2, crossings included. */
-    private static List<int[]> walkways() {
+    static List<int[]> walkways() {
         List<int[]> nodes = new ArrayList<>(), segs = new ArrayList<>();
         try (InputStream in = Streetscape.class.getResourceAsStream("/data/kokuhaku/town.txt")) {
             if (in == null) return segs;
@@ -237,7 +237,7 @@ final class Streetscape {
     }
 
     /** A number from a spot that's always the same for that spot. */
-    private static int hash(int x, int z, int salt) {
+    static int hash(int x, int z, int salt) {
         int v = x * 73856093 ^ z * 19349663 ^ salt * 83492791;
         v ^= v >>> 13;
         v *= 0x5bd1e995;

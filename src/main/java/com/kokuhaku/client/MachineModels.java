@@ -32,7 +32,7 @@ public final class MachineModels {
     public static void init() {
         ModelLoadingPlugin.register(ctx -> ctx.modifyModelAfterBake().register((model, context) -> {
             if (model == null || !(context.id() instanceof ModelIdentifier id) || !id.getNamespace().equals(Kokuhaku.MOD_ID)) return model;
-            if (id.getVariant().equals("inventory") || !MachineBlocks.LIT_MODELS.contains(id.getPath())) return model;
+            if (id.getVariant().equals("inventory") || !MachineBlocks.LIT_MODELS.contains(id.getPath()) && !com.kokuhaku.block.HouseBlocks.LIT_MODELS.contains(id.getPath())) return model;
             // Looked up here, not at start-up: the renderer (Indium, under Sodium) may register after this mod does.
             Renderer renderer = RendererAccess.INSTANCE.getRenderer();
             if (renderer == null) return model;
