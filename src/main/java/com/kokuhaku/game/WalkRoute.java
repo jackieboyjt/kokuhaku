@@ -164,6 +164,10 @@ final class WalkRoute {
     }
 
     private static List<Vec3d> straight(ServerWorld world, Vec3d a, Vec3d b, Entity who, double radius, boolean paved) {
+        return straight(world, a, b, who, radius, paved, false);
+    }
+
+    private static List<Vec3d> straight(ServerWorld world, Vec3d a, Vec3d b, Entity who, double radius, boolean paved, boolean overTheRoad) {
         double length = Math.sqrt(a.squaredDistanceTo(b.x, a.y, b.z));
         int steps = Math.max(1, (int) Math.ceil(length / CHECK));
         int every = Math.max(1, (int) Math.round(STEP / CHECK));
@@ -172,7 +176,7 @@ final class WalkRoute {
         for (int i = 0; i <= steps; i++) {
             double t = i / (double) steps, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t;
             Double g = ground(world, x, z, y, who);
-            if (g == null || Math.abs(g - y) > BIGGEST_STEP || !fits(world, x, g, z, radius) || isRoad(world, x, z) || ditch(g, a, b)) return null;
+            if (g == null || Math.abs(g - y) > BIGGEST_STEP || !fits(world, x, g, z, radius) || !overTheRoad && isRoad(world, x, z) || ditch(g, a, b)) return null;
             if (paved && (offThePavement(world, x, g, z) || Railway.nearLine(x))) return null;
             y = g;
             if (i % every == 0 || i == steps) out.add(new Vec3d(x, y, z));
@@ -219,7 +223,18 @@ final class WalkRoute {
         return roomy != null ? roomy : around(world, a, b, who, SNUG);
     }
 
+    /** Round a house's corner on the pavement, rather than up over its front step and down again, unless that's much further. */
     private static List<Vec3d> around(ServerWorld world, Vec3d a, Vec3d b, Entity who, double clearance) {
+        List<Vec3d> any = around(world, a, b, who, clearance, BIGGEST_STEP);
+        if (any == null || Math.abs(a.y - b.y) > LEVEL) return any;
+        List<Vec3d> level = around(world, a, b, who, clearance, LEVEL);
+        return level != null && level.size() <= any.size() + STEPS_SAVED ? level : any;
+    }
+
+    private static final double LEVEL = 0.1;
+    private static final int STEPS_SAVED = 4;
+
+    private static List<Vec3d> around(ServerWorld world, Vec3d a, Vec3d b, Entity who, double clearance, double biggestStep) {
         Double startY = ground(world, a.x, a.z, a.y, who);
         if (startY == null) return null;
         int goalX = (int) Math.floor(b.x), goalZ = (int) Math.floor(b.z);
@@ -245,7 +260,7 @@ final class WalkRoute {
                 int x = at.x() + d[0], z = at.z() + d[1];
                 if (x < minX || x > maxX || z < minZ || z > maxZ) continue;
                 Double g = ground(world, x + 0.5, z + 0.5, y, who);
-                if (g == null || Math.abs(g - y) > BIGGEST_STEP || !fits(world, x + 0.5, g, z + 0.5, clearance) || isRoad(world, x + 0.5, z + 0.5) || ditch(g, a, b)) continue;
+                if (g == null || Math.abs(g - y) > biggestStep || !fits(world, x + 0.5, g, z + 0.5, clearance) || isRoad(world, x + 0.5, z + 0.5) || ditch(g, a, b)) continue;
                 // No cutting across the corner of a wall.
                 if (d[0] != 0 && d[1] != 0 && (!fits(world, at.x() + 0.5, y, z + 0.5) || !fits(world, x + 0.5, y, at.z() + 0.5))) continue;
                 Cell next = new Cell(x, (int) Math.floor(g + 0.01), z);
@@ -336,6 +351,16 @@ final class WalkRoute {
             List<Vec3d> leg = straight(world, at, next, who);
             if (leg == null) {
                 List<Vec3d> cells = around(world, at, next, who);
+                // Only just room for a body (past the posts of a level crossing, say), or over a side street with no
+                // crossing marked: straight on, on the ground, as anyone would. Leaving the leg out instead had the walk
+                // cut a line through the air to wherever the next one that could be walked was, a hundred blocks on, a
+                // block up off the pavement and along the kerb.
+                List<Vec3d> across = cells == null ? straight(world, at, next, who, RADIUS, false, true) : null;
+                if (across != null) {
+                    route.addAll(across);
+                    at = route.get(route.size() - 1);
+                    continue;
+                }
                 if (cells == null) {
                     // Nothing on the ground reaches it: leave this leg out and aim for the one after.
                     if (i < waypoints.size() - 1) continue;

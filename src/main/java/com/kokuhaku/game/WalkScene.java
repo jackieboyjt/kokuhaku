@@ -34,8 +34,8 @@ public final class WalkScene {
     private static final double[] LOOK_AHEAD = {0, 0.75, 1.5};
     private static final double CLIMB_PER_TICK = 0.2, DOOR_REACH = 1.2, DOOR_CLOSES = 4, FLOATING = 0.4;
     /** How quickly someone drops in front of you, or comes back alongside, and how far from your height the ground under them can be. */
-    private static final double DROPS_IN_PER_TICK = 0.05, LEVEL_WITH_YOU = 0.9;
-    private static final float PIVOT_FROM = 30f, PIVOT_PER_TICK = 16f;
+    private static final double DROPS_IN_PER_TICK = 0.05, LEVEL_WITH_YOU = 0.9, TUCK_IN = 0.1, BACK_STEP = 0.2, MOST_BACK = 0.8;
+    private static final float PIVOT_FROM = 30f, PIVOT_PER_TICK = 16f, SIDLES = 35f;
     private static final float TURN_PER_TICK = 9f, MOST_NECK = 100f, NECK_PER_TICK = 11f;
     /** How far someone beside you drifts ahead or back of you, and in or out, as they walk; and how often, and for how long, they glance across at you. */
     private static final double DRIFT_ALONG = 0.35, DRIFT_ACROSS = 0.08;
@@ -305,13 +305,23 @@ public final class WalkScene {
             scene.beside[i] += Math.max(-DROPS_IN_PER_TICK, Math.min(DROPS_IN_PER_TICK, wantBeside - scene.beside[i]));
             // Nobody keeps exact step: each drifts a little ahead and back, in and out, at their own pace.
             double drift = DRIFT_ALONG * Math.sin(scene.age / 61.0 + i * 1.9), sway = DRIFT_ACROSS * Math.sin(scene.age / 27.0 + i * 2.6);
-            double ahead = AHEAD + drift * scene.beside[i] + (IN_FRONT + i * NEXT_IN_LINE - AHEAD) * (1 - scene.beside[i]);
-            double along = Math.min(1, progress + ahead / length);
-            Vec3d on = scene.path.at(along), way = scene.path.heading(along);
-            Vec3d flat = on.add(new Vec3d(-way.z, 0, way.x).multiply((i == 0 ? BESIDE + sway : -BESIDE - sway) * scene.beside[i]));
+            Vec3d on, flat;
+            double height, back = 0;
+            while (true) {
+                double ahead = AHEAD + drift * scene.beside[i] + (IN_FRONT + i * NEXT_IN_LINE - AHEAD) * (1 - scene.beside[i]) - back;
+                double along = Math.min(1, progress + ahead / length);
+                on = scene.path.at(along);
+                Vec3d way = scene.path.heading(along);
+                flat = on.add(new Vec3d(-way.z, 0, way.x).multiply((i == 0 ? BESIDE + sway : -BESIDE - sway) * scene.beside[i]));
+                Double under = WalkRoute.ground(world, flat.x, flat.z, first ? on.y : scene.feet[i].y, scene.player);
+                height = under != null && Math.abs(under - on.y) <= LEVEL_WITH_YOU ? under : on.y;
+                // Falling in behind you past a post or a corner: they tuck in sooner, rather than walk through it.
+                // Already in front and the corner's tight there: a step nearer you, where the way's been clear.
+                if (WalkRoute.fits(world, flat.x, height, flat.z) || back >= MOST_BACK) break;
+                if (scene.beside[i] > 0) scene.beside[i] = Math.max(0, scene.beside[i] - TUCK_IN);
+                else back += BACK_STEP;
+            }
             double from = first ? on.y : scene.feet[i].y;
-            Double under = WalkRoute.ground(world, flat.x, flat.z, from, scene.player);
-            double height = under != null && Math.abs(under - on.y) <= LEVEL_WITH_YOU ? under : on.y;
             Vec3d was = first ? new Vec3d(flat.x, height, flat.z) : scene.feet[i];
             Vec3d next = new Vec3d(flat.x, first ? height : from + Math.max(-CLIMB_PER_TICK, Math.min(CLIMB_PER_TICK, height - from)), flat.z);
             if (first && scene.joinFrom[i] == null) scene.bodyYaw[i] = yaw;
@@ -322,10 +332,20 @@ public final class WalkScene {
                 next = new Vec3d(start.x + (next.x - start.x) * eased, start.y + (next.y - start.y) * eased, start.z + (next.z - start.z) * eased);
                 if (first) was = start;
             }
+            Float turnTo = null;
+            // Facing the door, they turn round on the spot first, and only then step off: nobody sidles away from a door.
+            if (scene.joinFrom[i] != null && scene.age < JOIN_TICKS) {
+                Vec3d step = next.subtract(was);
+                float toward = (float) (Math.toDegrees(Math.atan2(step.z, step.x)) - 90);
+                if (step.horizontalLengthSquared() > 0.0004 && Math.abs(net.minecraft.util.math.MathHelper.wrapDegrees(toward - scene.bodyYaw[i])) > SIDLES) {
+                    next = was;
+                    turnTo = toward;
+                }
+            }
             scene.feet[i] = next;
             scene.furthest = Math.max(scene.furthest, next.distanceTo(at));
             Vec3d moved = next.subtract(was);
-            float facing = moved.horizontalLengthSquared() > 0.0004 ? (float) (Math.toDegrees(Math.atan2(moved.z, moved.x)) - 90) : yaw;
+            float facing = turnTo != null ? turnTo : moved.horizontalLengthSquared() > 0.0004 ? (float) (Math.toDegrees(Math.atan2(moved.z, moved.x)) - 90) : yaw;
             // A body turns at an easy pace, but swings round quicker when the way you're going has changed a lot.
             float off = net.minecraft.util.math.MathHelper.wrapDegrees(facing - scene.bodyYaw[i]), most = Math.abs(off) > PIVOT_FROM ? PIVOT_PER_TICK : TURN_PER_TICK;
             scene.bodyYaw[i] += Math.max(-most, Math.min(most, off));

@@ -542,10 +542,20 @@ public final class DevBot {
         walkTo(c, me, TOUR[tourAt % TOUR.length], stop);
     }
 
+    private static final int REPLAN_INDOORS = 200;
+    private static int straightAt = -1, straightFor;
+
     /** Waypoints as far as they go, then across the room. */
     private static void goStraightTo(MinecraftClient c, ClientPlayerEntity me, String name, BlockPos to) {
+        // Shuffling about without getting a step further along: look for the way again from here.
+        if (name.equals(goalName) && next == straightAt && ++straightFor >= REPLAN_INDOORS) goalName = "";
+        if (next != straightAt) {
+            straightAt = next;
+            straightFor = 0;
+        }
         // Close by, in a house with stairs in it: the blocks that are really there, not the waypoints.
         if (!name.equals(goalName)) {
+            straightFor = 0;
             List<Vec3d> path = search(c, me, to, INDOORS);
             if (!path.isEmpty()) {
                 goalName = name;
@@ -803,12 +813,17 @@ public final class DevBot {
         if (under.getBlock() instanceof net.minecraft.block.FenceBlock || under.getBlock() instanceof net.minecraft.block.WallBlock || under.getBlock() instanceof net.minecraft.block.FenceGateBlock) return false;
         // You can't step up onto a table or a chair, so a way over one is no way at all.
         if (com.kokuhaku.world.town.Furniture.at(c.world, p.down())) return false;
-        return open(c, p) && open(c, p.up()) && !under.getCollisionShape(c.world, p.down()).isEmpty();
+        // A rug is part of the floor: you stand in it, not on top of it a block up.
+        var floor = under.getCollisionShape(c.world, p.down());
+        return open(c, p) && open(c, p.up()) && !floor.isEmpty() && floor.getMax(Direction.Axis.Y) > RUG;
     }
+
+    private static final double RUG = 0.2;
 
     private static boolean open(MinecraftClient c, BlockPos p) {
         BlockState b = c.world.getBlockState(p);
-        return b.getBlock() instanceof DoorBlock || b.getCollisionShape(c.world, p).isEmpty();
+        var shape = b.getCollisionShape(c.world, p);
+        return b.getBlock() instanceof DoorBlock || shape.isEmpty() || shape.getMax(Direction.Axis.Y) <= RUG;
     }
 
     /** Round whatever's in the way: a short search over the blocks actually there. */
