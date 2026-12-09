@@ -59,6 +59,19 @@ public final class DevShots {
                 if (menuShot > 340 && menuShot % 7 == 0 && menuShot < 760) take();
                 return;
             }
+            // The title screen's shaders switch, pressed round every setting, with a look at each.
+            if ("shaders".equals(System.getenv("KOKUHAKU_MENUSHOTS2"))) {
+                if (menuShot % 150 == 60) take();
+                if (menuShot % 150 == 80 && menuShot < 800) {
+                    for (var child : title.children()) {
+                        if (child instanceof net.minecraft.client.gui.widget.ButtonWidget b && b.getMessage().getString().startsWith("Shaders")) {
+                            b.onPress();
+                            com.kokuhaku.Kokuhaku.LOG.info("MENUSHOT shaders now {}", b.getMessage().getString());
+                        }
+                    }
+                }
+                return;
+            }
             if ("profile".equals(System.getenv("KOKUHAKU_MENUSHOTS2"))) {
                 if (menuShot == 60) title.mouseClicked(title.width - 14 - 3 * 42 + 6 + 10, title.height - 14 - 36 + 10, 0);
                 if (menuShot == 90) take();

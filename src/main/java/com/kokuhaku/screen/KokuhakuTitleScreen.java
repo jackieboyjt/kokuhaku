@@ -110,6 +110,14 @@ public class KokuhakuTitleScreen extends Screen {
                 b -> client.setScreen(new HowToPlayScreen(this))));
         addDrawableChild(new MenuButton(x, y + below + (Party.isGuest(client) ? 72 : 48), 150, 20, KokuhakuClient.menuText("Settings"),
                 b -> client.setScreen(new SettingsScreen(this))));
+        // Shaders: click to go round Complementary, Photon and none. Switched there and then.
+        if (com.kokuhaku.client.Shaders.available()) {
+            addDrawableChild(new MenuButton(x, y + below + (Party.isGuest(client) ? 96 : 72), 150, 20,
+                    KokuhakuClient.menuText("Shaders  \u00b7  " + com.kokuhaku.client.Shaders.current().label()), b -> {
+                com.kokuhaku.client.Shaders.next();
+                b.setMessage(KokuhakuClient.menuText("Shaders  \u00b7  " + com.kokuhaku.client.Shaders.current().label()));
+            }));
+        }
         // The first time, the buttons come in one after another once the room's come up out of the dark.
         if (opened != 0L && System.currentTimeMillis() - opened < BUTTONS_AFTER_MS) {
             int i = 0;

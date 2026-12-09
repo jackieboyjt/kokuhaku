@@ -55,16 +55,13 @@ public final class KokuhakuMac extends JPanel {
     private static final String INSTANCE = "Kokuhaku", TRUE_NAME = "⸸ꙮᛉ⛧ᚦ⸸";
     private static final String DOWNLOAD_LIST = "downloads.txt", MAP_LIST = "map.txt", MAP_FOLDER = "kokuhaku-map";
     /**
-     * Which shaders, picked on the launcher: Complementary (the default), Photon (more realistic, but it wants a strong
-     * graphics card), or none. Name shown, file, where it comes from, and its SHA-1.
+     * Both packs are fetched; which is on is picked in the game, on its title screen (Shaders: Low, Medium and High are
+     * Complementary, Realistic is Photon). Name, file, where it comes from, and its SHA-1.
      */
     private static final String[][] SHADERS = {
             {"Complementary", "ComplementaryUnbound_r5.9.3.zip", "https://cdn.modrinth.com/data/R6NEzAwj/versions/B1kyfoUZ/ComplementaryUnbound_r5.9.3.zip", "2ee08300e1d6f039e63eae8484dddf57b3aaaf67"},
-            {"Photon (realistic)", "photon_v1.4.zip", "https://cdn.modrinth.com/data/lLqFfGNs/versions/BnGklH5y/photon_v1.4.zip", "96c7730f5891a42e39bbf1f0f5a98fa99628a7fe"},
-            {"Off", null, null, null},
+            {"Photon", "photon_v1.4.zip", "https://cdn.modrinth.com/data/lLqFfGNs/versions/BnGklH5y/photon_v1.4.zip", "96c7730f5891a42e39bbf1f0f5a98fa99628a7fe"},
     };
-    private static final String SHADER_CHOICE_FILE = "kokuhaku-shaders.txt";
-    private int shaderChoice = 0;
     /** Shaders want a good deal of memory: below this, the game runs without them. */
     private static final long SHADERS_NEED_GB = 12;
     private static final long GIVE_UP_MS = 240_000, GAME_SETTLES_MS = 4_000;
@@ -82,12 +79,11 @@ public final class KokuhakuMac extends JPanel {
 
     private final JFrame frame;
     private final Path pack;
-    private final Rectangle minBox = new Rectangle(W - 92, 0, 46, TITLE_H), closeBox = new Rectangle(W - 46, 0, 46, TITLE_H), launchBox = new Rectangle(SIDE_W + 48, H - 140, 220, 54),
-            shaderBox = new Rectangle(SIDE_W + 48 + 220 + 24, H - 140, 240, 54);
+    private final Rectangle minBox = new Rectangle(W - 92, 0, 46, TITLE_H), closeBox = new Rectangle(W - 46, 0, 46, TITLE_H), launchBox = new Rectangle(SIDE_W + 48, H - 140, 220, 54);
     private final Rectangle notesBox = new Rectangle(SIDE_W + 48, TITLE_H + 206, W - SIDE_W - 96, H - TITLE_H - 206 - 160);
     private final Font huge = new Font("Georgia", Font.PLAIN, 44), body = new Font("Helvetica Neue", Font.PLAIN, 14), small = new Font("Helvetica Neue", Font.PLAIN, 12), bold = new Font("Helvetica Neue", Font.BOLD, 14), button = new Font("Helvetica Neue", Font.BOLD, 17);
     private int selected = 0, hover = -1;
-    private boolean overLaunch, overMin, overClose, overShader;
+    private boolean overLaunch, overMin, overClose;
     private volatile boolean busy;
     private volatile String status = "";
     private volatile float progress = -1f;
@@ -136,7 +132,6 @@ public final class KokuhakuMac extends JPanel {
     private KokuhakuMac(JFrame frame, Path pack) {
         this.frame = frame;
         this.pack = pack;
-        shaderChoice = loadShaderChoice();
         setPreferredSize(new Dimension(W, H));
         setBackground(BACK);
         MouseAdapter mouse = new MouseAdapter() {
@@ -145,10 +140,9 @@ public final class KokuhakuMac extends JPanel {
                 overMin = minBox.contains(e.getPoint());
                 overClose = closeBox.contains(e.getPoint());
                 overLaunch = launchBox.contains(e.getPoint());
-                overShader = shaderBox.contains(e.getPoint());
                 hover = -1;
                 for (int i = 0; i < VERSIONS.length; i++) if (versionBox(i).contains(e.getPoint())) hover = i;
-                setCursor(Cursor.getPredefinedCursor((overLaunch || overShader) && !busy || hover >= 0 && ready(hover) ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
+                setCursor(Cursor.getPredefinedCursor(overLaunch && !busy || hover >= 0 && ready(hover) ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
                 repaint();
             }
 
@@ -158,10 +152,6 @@ public final class KokuhakuMac extends JPanel {
                 if (closeBox.contains(at)) System.exit(0);
                 else if (minBox.contains(at)) frame.setState(Frame.ICONIFIED);
                 else if (launchBox.contains(at)) launch();
-                else if (shaderBox.contains(at) && !busy) {
-                    shaderChoice = (shaderChoice + 1) % SHADERS.length;
-                    saveShaderChoice();
-                }
                 else if (hover >= 0 && ready(hover) && !busy) {
                     selected = hover;
                     notesScroll = 0;
@@ -828,53 +818,37 @@ public final class KokuhakuMac extends JPanel {
         }
     }
 
-    /** The shaders picked last time, kept beside Prism's own settings. */
-    private static int loadShaderChoice() {
-        try {
-            Path f = data().resolve(SHADER_CHOICE_FILE);
-            if (Files.exists(f)) {
-                String name = Files.readString(f).trim();
-                for (int i = 0; i < SHADERS.length; i++) if (SHADERS[i][0].equals(name)) return i;
-            }
-        } catch (Exception ignored) {
-        }
-        return 0;
-    }
-
-    private void saveShaderChoice() {
-        try {
-            Files.createDirectories(data());
-            Files.writeString(data().resolve(SHADER_CHOICE_FILE), SHADERS[shaderChoice][0]);
-        } catch (Exception ignored) {
-        }
-    }
-
-    /** Gets the picked shaderpack, and turns it on if this Mac has the memory for it, or turns shaders off. If that fails the game runs without. */
+    /**
+     * Gets both shaderpacks, and leaves whichever the game's title screen was last set to. The first time it's
+     * Complementary. On a Mac without the memory for them, shaders are kept off.
+     */
     private void ensureShader() {
         try {
-            String[] shader = SHADERS[shaderChoice];
-            Path config = game().resolve("config"), iris = config.resolve("iris.properties");
-            Files.createDirectories(config);
-            List<String> kept = new ArrayList<>();
-            if (Files.exists(iris)) for (String l : Files.readAllLines(iris)) if (!l.startsWith("shaderPack=") && !l.startsWith("enableShaders=") && !l.startsWith("maxShadowRenderDistance=")) kept.add(l);
-            if (shader[1] == null) {
-                kept.addAll(Arrays.asList("enableShaders=false", "shaderPack=" + SHADERS[0][1], "maxShadowRenderDistance=8"));
-                Files.write(iris, kept);
-                return;
-            }
-            Path packs = game().resolve("shaderpacks"), file = packs.resolve(shader[1]);
+            Path packs = game().resolve("shaderpacks");
             Files.createDirectories(packs);
-            if (!Files.exists(file)) {
+            for (String[] shader : SHADERS) {
+                Path file = packs.resolve(shader[1]);
+                if (Files.exists(file)) continue;
                 Path part = packs.resolve(shader[1] + ".part");
                 fetch(shader[2], part, "Getting the shaders");
                 if (!sha1(part).equals(shader[3])) {
                     Files.delete(part);
-                    return;
+                    continue;
                 }
                 Files.move(part, file);
             }
+            Path config = game().resolve("config"), iris = config.resolve("iris.properties");
+            Files.createDirectories(config);
+            List<String> was = Files.exists(iris) ? Files.readAllLines(iris) : List.of();
+            String packLine = was.stream().filter(l -> l.startsWith("shaderPack=")).findFirst().orElse(null);
+            String enabledLine = was.stream().filter(l -> l.startsWith("enableShaders=")).findFirst().orElse(null);
+            boolean ours = packLine != null && Arrays.stream(SHADERS).anyMatch(s -> packLine.equals("shaderPack=" + s[1]) && Files.exists(packs.resolve(s[1])));
+            List<String> kept = new ArrayList<>();
+            for (String l : was) if (!l.startsWith("shaderPack=") && !l.startsWith("enableShaders=") && !l.startsWith("maxShadowRenderDistance=")) kept.add(l);
             long gb = ((com.sun.management.OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean()).getTotalMemorySize() >> 30;
-            kept.addAll(Arrays.asList("enableShaders=" + (gb >= SHADERS_NEED_GB), "shaderPack=" + shader[1], "maxShadowRenderDistance=8"));
+            boolean room = gb >= SHADERS_NEED_GB;
+            String enabled = !room ? "enableShaders=false" : ours && enabledLine != null ? enabledLine : "enableShaders=true";
+            kept.addAll(Arrays.asList(enabled, ours ? packLine : "shaderPack=" + SHADERS[0][1], "maxShadowRenderDistance=8"));
             Files.write(iris, kept);
         } catch (Exception ignored) {
             // No internet, or Modrinth is down. Not worth stopping the game over.
@@ -1051,14 +1025,6 @@ public final class KokuhakuMac extends JPanel {
         g.setColor(busy ? GREY : Color.WHITE);
         String label = busy ? "Starting..." : "Launch";
         g.drawString(label, launchBox.x + (launchBox.width - g.getFontMetrics().stringWidth(label)) / 2, launchBox.y + launchBox.height / 2 + 6);
-
-        // Which shaders: click to go round them.
-        g.setFont(small);
-        g.setColor(DIM);
-        g.drawString("SHADERS", shaderBox.x, shaderBox.y + 18);
-        g.setFont(bold);
-        g.setColor(busy ? DIM : overShader ? PALE : GREY);
-        g.drawString(SHADERS[shaderChoice][0] + "  \u203a", shaderBox.x, shaderBox.y + 40);
 
         // What it's doing, and how far along.
         if (busy) {

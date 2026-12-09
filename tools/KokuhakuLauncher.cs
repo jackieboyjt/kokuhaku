@@ -31,15 +31,12 @@ public class KokuhakuLauncher : Form
     /// The game with shaders peaks at about 5.7 GB, and it needs some room above that.
     private const long ShadersNeedMb = 7000;
     // Fetched from Modrinth on each PC rather than packed in here.
-    // Which shaders, picked on the launcher: Complementary (the default), Photon (more realistic, but it wants a
-    // strong graphics card), or none. Name shown, file, where it comes from, and its SHA-1.
+    // Both packs are fetched; which is on is picked in the game, on its title screen (Shaders: Low, Medium and High
+    // are Complementary, Realistic is Photon). Name, file, where it comes from, and its SHA-1.
     private static readonly string[][] Shaders = {
         new[] { "Complementary", "ComplementaryUnbound_r5.9.3.zip", "https://cdn.modrinth.com/data/R6NEzAwj/versions/B1kyfoUZ/ComplementaryUnbound_r5.9.3.zip", "2ee08300e1d6f039e63eae8484dddf57b3aaaf67" },
-        new[] { "Photon (realistic)", "photon_v1.4.zip", "https://cdn.modrinth.com/data/lLqFfGNs/versions/BnGklH5y/photon_v1.4.zip", "96c7730f5891a42e39bbf1f0f5a98fa99628a7fe" },
-        new[] { "Off", null, null, null },
+        new[] { "Photon", "photon_v1.4.zip", "https://cdn.modrinth.com/data/lLqFfGNs/versions/BnGklH5y/photon_v1.4.zip", "96c7730f5891a42e39bbf1f0f5a98fa99628a7fe" },
     };
-    private const string ShaderChoiceFile = "kokuhaku-shaders.txt";
-    private int shaderChoice = 0;
     private const string DownloadList = "downloads.txt", MapList = "map.txt", MapFolder = "kokuhaku-map";
 
     private static readonly Color Back = Color.FromArgb(14, 12, 15), Side = Color.FromArgb(9, 8, 10), Bar = Color.FromArgb(18, 16, 19);
@@ -70,8 +67,8 @@ public class KokuhakuLauncher : Form
     private readonly Stopwatch clock = new Stopwatch();
     private readonly Font huge = new Font("Georgia", 34f), body = new Font("Segoe UI", 10f), small = new Font("Segoe UI", 8.5f), bold = new Font("Segoe UI Semibold", 10.5f), button = new Font("Segoe UI Semibold", 13f);
     private int selected = 0, hover = -1;
-    private Rectangle launchBox, minBox, closeBox, shaderBox;
-    private bool overLaunch, overMin, overClose, overShader, busy, launched;
+    private Rectangle launchBox, minBox, closeBox;
+    private bool overLaunch, overMin, overClose, busy, launched;
     private volatile string status = "";
     private volatile float progress = -1f;
 
@@ -266,70 +263,41 @@ public class KokuhakuLauncher : Form
         }
     }
 
-    /// <summary>The shaders picked last time, kept beside Prism's own settings.</summary>
-    private static int LoadShaderChoice()
-    {
-        try
-        {
-            string f = Path.Combine(Data(), ShaderChoiceFile);
-            if (File.Exists(f))
-            {
-                string name = File.ReadAllText(f).Trim();
-                for (int i = 0; i < Shaders.Length; i++) if (Shaders[i][0] == name) return i;
-            }
-        }
-        catch (Exception)
-        {
-        }
-        return 0;
-    }
-
-    private void SaveShaderChoice()
-    {
-        try
-        {
-            Directory.CreateDirectory(Data());
-            File.WriteAllText(Path.Combine(Data(), ShaderChoiceFile), Shaders[shaderChoice][0]);
-        }
-        catch (Exception)
-        {
-        }
-    }
-
-    /// <summary>Gets the picked shaderpack and turns it on, or turns shaders off. If that fails the game just runs without.</summary>
+    /// <summary>
+    /// Gets both shaderpacks, and leaves whichever the game's title screen was last set to. The first time it's
+    /// Complementary. On a PC without the memory to spare, shaders are kept off.
+    /// </summary>
     private void EnsureShader()
     {
         try
         {
-            string[] shader = Shaders[shaderChoice];
-            string config = Path.Combine(Game(), "config");
-            string iris = Path.Combine(config, "iris.properties");
-            Directory.CreateDirectory(config);
-            string[] kept = File.Exists(iris)
-                ? File.ReadAllLines(iris).Where(l => !l.StartsWith("shaderPack=") && !l.StartsWith("enableShaders=") && !l.StartsWith("maxShadowRenderDistance=")).ToArray()
-                : new string[0];
-            if (shader[1] == null)
-            {
-                File.WriteAllLines(iris, kept.Concat(new[] { "enableShaders=false", "shaderPack=" + Shaders[0][1], "maxShadowRenderDistance=8" }));
-                return;
-            }
             string packs = Path.Combine(Game(), "shaderpacks");
-            string pack = Path.Combine(packs, shader[1]);
             Directory.CreateDirectory(packs);
-            if (!File.Exists(pack))
+            foreach (string[] shader in Shaders)
             {
+                string pack = Path.Combine(packs, shader[1]);
+                if (File.Exists(pack)) continue;
                 string part = pack + ".part";
                 Fetch(shader[2], part, "Getting the shaders");
                 if (Sha1(part) != shader[3])
                 {
                     File.Delete(part);
-                    return;
+                    continue;
                 }
                 File.Move(part, pack);
             }
+            string config = Path.Combine(Game(), "config");
+            string iris = Path.Combine(config, "iris.properties");
+            Directory.CreateDirectory(config);
+            string[] was = File.Exists(iris) ? File.ReadAllLines(iris) : new string[0];
+            string packLine = was.FirstOrDefault(l => l.StartsWith("shaderPack="));
+            string enabledLine = was.FirstOrDefault(l => l.StartsWith("enableShaders="));
+            bool ours = packLine != null && Shaders.Any(s => packLine == "shaderPack=" + s[1] && File.Exists(Path.Combine(packs, s[1])));
+            string[] kept = was.Where(l => !l.StartsWith("shaderPack=") && !l.StartsWith("enableShaders=") && !l.StartsWith("maxShadowRenderDistance=")).ToArray();
             // Shaders are what tips a PC with little to spare into crashing, so they only go on when there's room.
-            string enabled = FreeMemoryMb() >= ShadersNeedMb ? "true" : "false";
-            File.WriteAllLines(iris, kept.Concat(new[] { "enableShaders=" + enabled, "shaderPack=" + shader[1], "maxShadowRenderDistance=8" }));
+            bool room = FreeMemoryMb() >= ShadersNeedMb;
+            string enabled = !room ? "enableShaders=false" : ours && enabledLine != null ? enabledLine : "enableShaders=true";
+            File.WriteAllLines(iris, kept.Concat(new[] { enabled, ours ? packLine : "shaderPack=" + Shaders[0][1], "maxShadowRenderDistance=8" }));
         }
         catch (Exception)
         {
@@ -588,8 +556,6 @@ public class KokuhakuLauncher : Form
         minBox = new Rectangle(ClientSize.Width - 92, 0, 46, TitleH);
         closeBox = new Rectangle(ClientSize.Width - 46, 0, 46, TitleH);
         launchBox = new Rectangle(SideW + 48, ClientSize.Height - 140, 220, 54);
-        shaderBox = new Rectangle(launchBox.Right + 24, launchBox.Y, 240, launchBox.Height);
-        shaderChoice = LoadShaderChoice();
 
         timer.Tick += (sender, args) => Tick();
         timer.Start();
@@ -1018,10 +984,9 @@ public class KokuhakuLauncher : Form
         overMin = minBox.Contains(e.Location);
         overClose = closeBox.Contains(e.Location);
         overLaunch = launchBox.Contains(e.Location);
-        overShader = shaderBox.Contains(e.Location);
         hover = -1;
         for (int i = 0; i < Versions.Length; i++) if (VersionBox(i).Contains(e.Location)) hover = i;
-        Cursor = (overLaunch || overShader) && !busy || hover >= 0 && Versions[hover].Ready ? Cursors.Hand : Cursors.Default;
+        Cursor = overLaunch && !busy || hover >= 0 && Versions[hover].Ready ? Cursors.Hand : Cursors.Default;
         base.OnMouseMove(e);
     }
 
@@ -1031,12 +996,6 @@ public class KokuhakuLauncher : Form
         if (closeBox.Contains(e.Location)) Close();
         else if (minBox.Contains(e.Location)) WindowState = FormWindowState.Minimized;
         else if (launchBox.Contains(e.Location)) Launch();
-        else if (shaderBox.Contains(e.Location) && !busy)
-        {
-            shaderChoice = (shaderChoice + 1) % Shaders.Length;
-            SaveShaderChoice();
-            Invalidate();
-        }
         else if (hover >= 0 && Versions[hover].Ready && !busy)
         {
             selected = hover;
@@ -1130,10 +1089,6 @@ public class KokuhakuLauncher : Form
         {
             g.DrawString(busy ? "Starting..." : "Launch", button, white, launchBox, centre);
         }
-
-        // Which shaders: click to go round them.
-        using (Brush dim = new SolidBrush(Dim)) g.DrawString("SHADERS", small, dim, shaderBox.X, shaderBox.Y + 6);
-        using (Brush name = new SolidBrush(busy ? Dim : overShader ? Pale : Grey)) g.DrawString(Shaders[shaderChoice][0] + "  \u203a", bold, name, shaderBox.X, shaderBox.Y + 24);
 
         // What it's doing, and how far along.
         if (busy)
