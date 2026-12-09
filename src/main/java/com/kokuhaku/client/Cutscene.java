@@ -30,9 +30,11 @@ import net.minecraft.util.math.Vec3d;
  * WALK: you walk along a route with people beside you, turning to whoever's talking.
  * RIDE: you stand in the carriage of the real train, carried along with it, watching the town go by.
  * JOURNEY: a ticket somewhere: the view eases to black, the train in the dark, and back up on the other platform.
+ * WAVE: too far out at sea. A roar behind you; you look round at it; it's over you, you're under and turning, and it goes black.
+ * ASHORE: you come round on your side on the sand, the sea going in and out, push yourself up, and stumble to your feet.
  */
 public final class Cutscene {
-    public enum Type { SLEEP, WAKE, BLACK, BAT, NIGHT, PEEK, CAR, WARD, JEALOUS, WALK, GRAB, RIDE, DRAG, TIED, JOURNEY }
+    public enum Type { SLEEP, WAKE, BLACK, BAT, NIGHT, PEEK, CAR, WARD, JEALOUS, WALK, GRAB, RIDE, DRAG, TIED, JOURNEY, WAVE, ASHORE }
 
     /** A camera pose at a point in the scene (time 0..1); the camera eases between them. */
     private record Key(float time, Vec3d pos, float yaw, float pitch, float roll) {
@@ -360,6 +362,10 @@ public final class Cutscene {
             case DRAG -> 0f;
             case TIED -> 0f;
             case JOURNEY -> Journey.blackness();
+            case WAVE -> p < WAVE_HIT ? 0f : Math.max(MathHelper.clamp((p - WAVE_HIT - 0.12f) / 0.22f, 0f, 1f),
+                    0.25f * (float) Math.abs(Math.sin((p - WAVE_HIT) * 40f)) * (p < WAVE_HIT + 0.1f ? 1f : 0f));
+            case ASHORE -> Math.max(wakeVeil(), Math.max(1f - MathHelper.clamp((p - 0.04f) / 0.24f, 0f, 1f),
+                    Math.max(Math.max(blink(p, 0.31f), blink(p, 0.37f)), 0.8f * blink(p, 0.6f))));
             case WAKE -> Math.max(wakeVeil(), Math.max(1f - MathHelper.clamp(p / 0.14f, 0f, 1f), Math.max(blink(p, 0.27f), blink(p, 0.33f))));
             case BAT -> {
                 if (p >= BAT_FINISH) yield 1f;
@@ -451,6 +457,23 @@ public final class Cutscene {
             MinecraftClient.getInstance().getSoundManager()
                     .play(PositionedSoundInstance.master(SoundEvents.BLOCK_NOTE_BLOCK_BELL.value(), 1.4f, 0.25f));
         }
+        if (type == Type.WAVE && nextSound == 0 && p > WAVE_HIT) {
+            nextSound = 1;
+            sound(SoundEvents.ENTITY_PLAYER_SPLASH_HIGH_SPEED, 0.5f, 1.2f);
+            sound(SoundEvents.AMBIENT_UNDERWATER_ENTER, 0.7f, 1.2f);
+        }
+        if (type == Type.ASHORE) {
+            // The sea going in and out, a cough, and the sand when you get up.
+            float[] at = {0.05f, 0.3f, 0.36f, 0.55f, 0.66f, 0.79f};
+            while (nextSound < at.length && p > at[nextSound]) {
+                switch (nextSound) {
+                    case 0 -> sound(SoundEvents.AMBIENT_UNDERWATER_EXIT, 0.6f, 0.6f);
+                    case 1, 2 -> sound(SoundEvents.ENTITY_PLAYER_HURT_DROWN, 0.8f + nextSound * 0.05f, 0.45f);
+                    default -> sound(SoundEvents.BLOCK_SAND_STEP, 0.8f, 0.6f);
+                }
+                nextSound++;
+            }
+        }
         if (type == Type.BAT) {
             while (nextSound < STEPS.length && p > STEPS[nextSound]) {
                 sound(SoundEvents.BLOCK_STONE_STEP, 0.6f, 0.25f + nextSound * 0.18f);
@@ -541,6 +564,8 @@ public final class Cutscene {
         Vec3d perp = new Vec3d(-dir.z, 0, dir.x);
         Vec3d mid = bedHead.add(bedFoot).multiply(0.5);
         if (type == Type.BAT) return batKeys(playerEye, playerYaw, playerPitch);
+        if (type == Type.WAVE) return waveKeys();
+        if (type == Type.ASHORE) return ashoreKeys(playerEye, playerYaw, playerPitch);
         if (type == Type.CAR) return carKeys(playerEye, playerYaw, playerPitch);
         if (type == Type.PEEK) {
             // Here standSpot is round the corner and bedFoot the way she went; walkPath is how you get there.
@@ -662,6 +687,53 @@ public final class Cutscene {
                 new Key(0.60f, ground, yaw + 50f, 35f, 80f),
                 new Key(0.74f, ground, herYaw, herPitch, 24f),
                 new Key(1f, ground, herYaw, herPitch, 20f),
+        };
+    }
+
+    /** When the wave reaches you, 0..1 through the scene. */
+    private static final float WAVE_HIT = 0.5f;
+
+    /**
+     * Treading water, then the roar: you look round over your shoulder at it, it's on you, and you go down into the
+     * dark, turning over. herPos is out where the wave comes from.
+     */
+    private static Key[] waveKeys() {
+        Vec3d toIt = herPos.subtract(startEye);
+        float itYaw = yawOf(toIt);
+        Vec3d away = new Vec3d(-toIt.x, 0, -toIt.z).normalize();
+        Vec3d under = startEye.add(away.multiply(1.6)).subtract(0, 1.9, 0);
+        Vec3d deeper = under.add(away.multiply(1.2)).subtract(0, 1.4, 0);
+        return new Key[]{
+                new Key(0f, startEye, startYaw, startPitch),
+                new Key(0.12f, startEye, startYaw, startPitch),
+                new Key(0.3f, startEye.add(0, 0.1, 0), itYaw, -8f, -6f),
+                new Key(WAVE_HIT - 0.04f, startEye.add(0, 0.35, 0), itYaw, -24f, -4f),
+                new Key(WAVE_HIT + 0.05f, under, itYaw + 140f, 40f, 60f),
+                new Key(0.75f, deeper, itYaw + 220f, 10f, 140f),
+                new Key(1f, deeper.subtract(0, 0.6, 0), itYaw + 280f, -30f, 200f),
+        };
+    }
+
+    /**
+     * Washed up: on your side with your cheek in the sand, the sea coming in and out in front of you. You roll onto
+     * your front, push up onto your hands, then your knees, stagger, and stand. herPos is out to sea.
+     */
+    private static Key[] ashoreKeys(Vec3d eye, float yaw, float pitch) {
+        Vec3d feet = eye.subtract(0, STANDING_EYE, 0);
+        Vec3d forward = Vec3d.fromPolar(0f, yaw);
+        Vec3d toSea = herPos.subtract(feet);
+        float seaYaw = yawOf(toSea);
+        Vec3d cheek = feet.add(forward.multiply(-0.5)).add(0, 0.22, 0);
+        return new Key[]{
+                new Key(0f, cheek, seaYaw, 4f, 78f),
+                new Key(0.34f, cheek.add(0, 0.02, 0), seaYaw + 6f, 2f, 76f),
+                new Key(0.44f, cheek.add(0, 0.04, 0), seaYaw + 10f, 8f, 70f),
+                new Key(0.54f, feet.add(forward.multiply(-0.2)).add(0, 0.55, 0), yaw, 62f, 8f),
+                new Key(0.64f, feet.add(forward.multiply(-0.1)).add(0, 0.95, 0), yaw, 38f, -5f),
+                new Key(0.72f, feet.add(0, 1.2, 0), yaw - 8f, 24f, 7f),
+                new Key(0.78f, feet.add(forward.multiply(0.12)).add(0, 1.05, 0), yaw + 6f, 34f, -9f),
+                new Key(0.88f, feet.add(0, 1.52, 0), yaw - 3f, 14f, 4f),
+                new Key(1f, eye, yaw, pitch),
         };
     }
 
@@ -855,9 +927,10 @@ public final class Cutscene {
             Vec3d at = startEye.add(back).add(0, -0.12, 0);
             return new double[]{at.x, at.y, at.z, startYaw + wrench, -16f + heave + wrench * 0.4f};
         }
-        Vec3d eye = type == Type.WAKE ? player.getCameraPosVec(tickDelta) : startEye;
-        float yawNow = type == Type.WAKE ? player.getYaw(tickDelta) : startYaw;
-        float pitchNow = type == Type.WAKE ? player.getPitch(tickDelta) : startPitch;
+        boolean live = type == Type.WAKE || type == Type.ASHORE;
+        Vec3d eye = live ? player.getCameraPosVec(tickDelta) : startEye;
+        float yawNow = live ? player.getYaw(tickDelta) : startYaw;
+        float pitchNow = live ? player.getPitch(tickDelta) : startPitch;
         Key[] k = keys(eye, yawNow, pitchNow);
         float p = progress();
         int i = 0;
@@ -873,6 +946,20 @@ public final class Cutscene {
         if (type == Type.PEEK && p > walkStart() && p < walkEnd()) {
             // A sprinting stride.
             pos = pos.add(0, (Math.abs(Math.sin((System.currentTimeMillis() - startMs) / 100.0)) * 0.1 - 0.05) * bobbing(), 0);
+        }
+        if (type == Type.WAVE && p > WAVE_HIT) {
+            // Under, and turning over: nothing's still, and nothing's the right way up.
+            double u = (System.currentTimeMillis() - startMs) / 1000.0;
+            yaw += (float) (Math.sin(u * 2.3) * 14);
+            pitch += (float) (Math.cos(u * 1.7) * 10);
+            roll += (float) (Math.sin(u * 1.3) * 25);
+        }
+        if (type == Type.ASHORE && p > 0.5f && p < 0.97f) {
+            // Legs that won't quite hold you yet.
+            double u = (System.currentTimeMillis() - startMs) / 1000.0;
+            float shaky = 1f - MathHelper.clamp((p - 0.85f) / 0.12f, 0f, 1f);
+            roll += (float) (Math.sin(u * 2.1) * 3.5 * shaky);
+            pos = pos.add(Math.sin(u * 1.6) * 0.04 * shaky, 0, Math.cos(u * 1.9) * 0.04 * shaky);
         }
         if (type == Type.BAT || type == Type.CAR) {
             // The whole world jolts with the hit, then settles.

@@ -1217,7 +1217,7 @@ public final class RunManager {
         Paths.tick();
         ForestScares.tick(s, living(server));
         Zones.tick(s, living(server));
-        WorldEdge.tick(living(server));
+        WorldEdge.tick(s, living(server));
         LunchScene.tick(server, s, living(server), town);
         SchoolLife.tick(server, s, living(server), town);
         TrainRide.tick(s, living(server), town);
@@ -2447,6 +2447,20 @@ public final class RunManager {
         buf.writeString(text);
         // Unease.SCARES: bat, night, car, ward. The quiet after them is kept here too.
         if (type == 3 || type == 4 || type == 6 || type == 7) hush(p, ticks);
+        ServerPlayNetworking.send(p, Net.CUTSCENE, buf);
+    }
+
+    /** A scene with no bed in it: the camera from here, looking at there. Cutscene.Type by its number. */
+    static void sendSceneAt(ServerPlayerEntity p, int type, Vec3d stand, Vec3d look, int ticks) {
+        PacketByteBuf buf = PacketByteBufs.create();
+        buf.writeVarInt(type);
+        for (var v : List.of(stand, look, stand, stand)) {
+            buf.writeDouble(v.x);
+            buf.writeDouble(v.y);
+            buf.writeDouble(v.z);
+        }
+        buf.writeVarInt(ticks);
+        buf.writeString("");
         ServerPlayNetworking.send(p, Net.CUTSCENE, buf);
     }
 
@@ -4038,6 +4052,7 @@ public final class RunManager {
             case "railmap" -> later(60, () -> RailSurvey.run(p.getServerWorld(), town));
             case "rides" -> later(60, () -> Stations.devRides(p, s));
             case "weekend" -> later(60, () -> Weekends.dev(p, s));
+            case "wave" -> later(60, () -> WorldEdge.dev(p, s));
             case "hurt" -> {
                 s.yen = "broke".equals(System.getenv("KOKUHAKU_MONEY")) ? 0 : s.yen;
                 p.teleport(p.getServerWorld(), -647.5, 22, -120.5, 0f, 0f);

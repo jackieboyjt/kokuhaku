@@ -1,40 +1,60 @@
 package com.kokuhaku.game;
 
 import com.kokuhaku.Kokuhaku;
+import com.kokuhaku.world.terrain.ChinetsuTerrain;
 import com.kokuhaku.world.terrain.Horizon;
 import com.kokuhaku.world.terrain.LandShape;
 import com.kokuhaku.world.terrain.TownMask;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.vehicle.BoatEntity;
+import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.sound.SoundEvents;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
-
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.Heightmap;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
- * The far edge of the country, seen from the player's side. Out on the slopes of the mountains round it all, or a
- * long way out to sea, you're told you should go back; go on anyway and the way leads you round and back, a little
- * more firmly the further you push. Never a wall, and never a word about why.
+ * The far edge of the country, seen from the player's side. Out on the slopes of the mountains round it all, you're
+ * told you should go back; go on anyway and the way leads you round and back, a little more firmly the further you
+ * push, on foot or riding anything. Out at sea it's the sea that decides: too far out, swimming or in a boat, and a
+ * wave comes in out of the dark, knocks you under, and you come round on the nearest beach, coughing up salt water.
+ * Never a wall, and never a word about why.
  */
 final class WorldEdge {
     /** How often it looks, in ticks, and how long before it says so again. */
     private static final int EVERY = 4, SAY_AGAIN = 20 * 40;
+    /** The scenes (Cutscene.Type WAVE and ASHORE), how long each runs, and when the wave reaches you (half way). */
+    private static final int WAVE_SCENE = 15, ASHORE_SCENE = 16, WAVE_TICKS = 110, HIT = WAVE_TICKS / 2, ASHORE_TICKS = 230;
     private static final Map<UUID, Integer> said = new HashMap<>();
+    /** Players a wave's already coming for, so it only comes once. */
+    private static final Set<UUID> underTheWave = new HashSet<>();
     private static int ticks = 0;
 
     private WorldEdge() {
     }
 
-    static void tick(List<ServerPlayerEntity> players) {
+    static void tick(RunState s, List<ServerPlayerEntity> players) {
         if (++ticks % EVERY != 0) return;
         for (ServerPlayerEntity p : players) {
             LandShape land = Zones.land(p.getServerWorld());
-            if (land == null || p.isSpectator() || p.hasVehicle() || RunManager.isGhost(p)) continue;
+            if (land == null || p.isSpectator() || RunManager.isGhost(p) || underTheWave.contains(p.getUuid())) continue;
             int x = p.getBlockX(), z = p.getBlockZ();
             TownMask mask = TownMask.current();
             double d = mask.distance(x, z);
-            boolean sea = p.isTouchingWater() || land.seaward(x, z) > 0;
+            Entity riding = p.getRootVehicle();
+            boolean sea = p.isTouchingWater() || riding instanceof BoatEntity || land.seaward(x, z) > 0;
             double warn = sea ? Horizon.SEA_TURN_BACK : Horizon.TURN_BACK, push = sea ? Horizon.SEA_PUSH_BACK : Horizon.PUSH_BACK;
             if (d < warn) continue;
             Integer last = said.get(p.getUuid());
@@ -48,13 +68,154 @@ final class WorldEdge {
             double gx = mask.distance(x + 8, z) - mask.distance(x - 8, z), gz = mask.distance(x, z + 8) - mask.distance(x, z - 8);
             double len = Math.sqrt(gx * gx + gz * gz);
             if (len < 1e-3) continue;
+            if (sea) {
+                wave(s, p, new Vec3d(gx / len, 0, gz / len));
+                continue;
+            }
             double strength = 0.06 + 0.22 * MathHelper.clamp((d - push) / 60, 0, 1);
-            p.addVelocity(-gx / len * strength, 0, -gz / len * strength);
-            p.velocityModified = true;
+            Entity moved = riding != null ? riding : p;
+            moved.addVelocity(-gx / len * strength, 0, -gz / len * strength);
+            moved.velocityModified = true;
+        }
+    }
+
+    /**
+     * Too far out. You hear it before you see it: a roar coming up behind you out of the dark, spray, you look round,
+     * and it's over you. Under, turning over, and the picture goes to black (Cutscene WAVE). When you come round
+     * you're lying on the nearest beach, and you get yourself up (Cutscene ASHORE). The boat, if you had one, is gone.
+     */
+    private static void wave(RunState s, ServerPlayerEntity p, Vec3d outward) {
+        UUID id = p.getUuid();
+        underTheWave.add(id);
+        ServerWorld world = p.getServerWorld();
+        Kokuhaku.LOG.info("World's edge: a wave took {} at {} {}", p.getGameProfile().getName(), p.getBlockX(), p.getBlockZ());
+        Vec3d from = p.getPos().add(outward.multiply(22)).add(0, 3, 0);
+        RunManager.sendSceneAt(p, WAVE_SCENE, p.getEyePos(), from, WAVE_TICKS);
+        world.playSound(null, p.getBlockPos(), SoundEvents.WEATHER_RAIN_ABOVE, SoundCategory.WEATHER, 2.5f, 0.5f);
+        // It comes in from further out, a wall of spray rolling towards you, higher as it comes.
+        for (int t = 0; t <= HIT; t += 2) {
+            int at = t;
+            RunManager.later(t, () -> {
+                if (p.isRemoved()) return;
+                Entity riding = p.getRootVehicle();
+                if (riding != null) riding.setVelocity(Vec3d.ZERO);
+                double back = 22 * (1 - at / (double) HIT);
+                Vec3d c = p.getPos().add(outward.multiply(back));
+                Vec3d across = new Vec3d(-outward.z, 0, outward.x);
+                double rise = 1.2 + 3.6 * at / (double) HIT;
+                for (int i = -12; i <= 12; i++) {
+                    Vec3d w = c.add(across.multiply(i * 0.9));
+                    world.spawnParticles(ParticleTypes.SPLASH, w.x, p.getY() + rise * 0.5, w.z, 14, 0.4, rise * 0.5, 0.4, 0.1);
+                    world.spawnParticles(ParticleTypes.CLOUD, w.x, p.getY() + rise, w.z, 2, 0.3, 0.2, 0.3, 0.02);
+                }
+                if (at % 8 == 0) world.playSound(null, p.getBlockPos(), SoundEvents.AMBIENT_UNDERWATER_LOOP_ADDITIONS_RARE, SoundCategory.WEATHER, 1.5f + at / 14f, 0.6f);
+            });
+        }
+        RunManager.later(HIT, () -> {
+            if (p.isRemoved()) return;
+            world.playSound(null, p.getBlockPos(), SoundEvents.ENTITY_PLAYER_SPLASH_HIGH_SPEED, SoundCategory.WEATHER, 3f, 0.5f);
+            world.spawnParticles(ParticleTypes.SPLASH, p.getX(), p.getY() + 1.5, p.getZ(), 240, 1.5, 1.5, 1.5, 0.3);
+            p.setAir(p.getMaxAir());
+        });
+        // Black by now: off the boat, onto the sand, and come round.
+        RunManager.later(WAVE_TICKS - 6, () -> {
+            if (p.isRemoved()) {
+                underTheWave.remove(id);
+                return;
+            }
+            Vec3d sea = ashore(p, world);
+            RunManager.sendSceneAt(p, ASHORE_SCENE, p.getPos(), sea, ASHORE_TICKS);
+            RunManager.later(ASHORE_TICKS + 10, () -> {
+                underTheWave.remove(id);
+                if (p.isRemoved()) return;
+                Zones.murmur(p, "Sand in your mouth. You keep coughing up the sea. Everything you're wearing is soaked through.");
+            });
+        });
+    }
+
+    /** Off the boat (the sea keeps it), and onto the nearest beach, facing up it. Returns a point out to sea. */
+    private static Vec3d ashore(ServerPlayerEntity p, ServerWorld world) {
+        Entity riding = p.getRootVehicle();
+        p.stopRiding();
+        if (riding instanceof BoatEntity) riding.discard();
+        p.setAir(p.getMaxAir());
+        p.extinguish();
+        p.fallDistance = 0;
+        Vec3d to = beach(world, p.getBlockX(), p.getBlockZ());
+        if (to == null) {
+            Kokuhaku.LOG.warn("World's edge: no beach found near {} {}; leaving {} where they are", p.getBlockX(), p.getBlockZ(), p.getGameProfile().getName());
+            to = p.getPos();
+        }
+        // Which way's the sea from here: away from the map.
+        TownMask mask = TownMask.current();
+        int x = (int) to.x, z = (int) to.z;
+        double gx = mask.distance(x + 8, z) - mask.distance(x - 8, z), gz = mask.distance(x, z + 8) - mask.distance(x, z - 8);
+        double len = Math.sqrt(gx * gx + gz * gz);
+        Vec3d out = len < 1e-3 ? new Vec3d(0, 0, 1) : new Vec3d(gx / len, 0, gz / len);
+        float inland = (float) (MathHelper.atan2(-out.z, -out.x) * 180 / Math.PI) - 90f;
+        p.teleport(world, to.x, to.y, to.z, inland, 12f);
+        p.setVelocity(Vec3d.ZERO);
+        Kokuhaku.LOG.info("World's edge: washed up at {} {} {}", (int) to.x, (int) to.y, (int) to.z);
+        return to.add(out.multiply(12));
+    }
+
+    /**
+     * The nearest land inside the turn-back line, a beach by choice. The land's shape says where to look without
+     * loading anything; only the best few spots are checked against the real blocks.
+     */
+    private static Vec3d beach(ServerWorld world, int x0, int z0) {
+        LandShape land = Zones.land(world);
+        TownMask mask = TownMask.current();
+        if (land == null) return null;
+        int found = -1;
+        Vec3d anyLand = null;
+        int checks = 0;
+        for (int r = 4; r <= 480; r += 4) {
+            if (found >= 0 && r > found + 48) break;
+            int steps = Math.max(8, (int) (2 * Math.PI * r / 4));
+            for (int i = 0; i < steps; i++) {
+                double a = i * 2 * Math.PI / steps;
+                int x = x0 + (int) Math.round(Math.cos(a) * r), z = z0 + (int) Math.round(Math.sin(a) * r);
+                if (mask.distance(x, z) > Horizon.SEA_TURN_BACK - 30) continue;
+                double coast = land.seaward(x, z);
+                if (coast > 0.05 || coast < -0.45) continue;
+                if (land.height(x, z) < ChinetsuTerrain.SEA + 0.5) continue;
+                if (found < 0) found = r;
+                if (++checks > 40) return anyLand;
+                BlockPos top = world.getTopPosition(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, new BlockPos(x, 0, z));
+                BlockState ground = world.getBlockState(top.down());
+                if (!ground.getFluidState().isEmpty() || top.getY() <= ChinetsuTerrain.SEA) continue;
+                if (!world.getBlockState(top).isAir() || !world.getBlockState(top.up()).isAir()) continue;
+                Vec3d at = Vec3d.ofBottomCenter(top);
+                if (ground.isOf(Blocks.SAND) || ground.isOf(Blocks.GRAVEL)) return at;
+                if (anyLand == null) anyLand = at;
+            }
+        }
+        return anyLand;
+    }
+
+    /** Developer testing only. KOKUHAKU_STAGE=wave: out in a boat, south past the islands, just short of too far. */
+    static void dev(ServerPlayerEntity p, RunState s) {
+        ServerWorld world = p.getServerWorld();
+        LandShape land = Zones.land(world);
+        TownMask mask = TownMask.current();
+        int x = -712, z = -120;
+        while (z < 3000 && (mask.distance(x, z) < Horizon.SEA_PUSH_BACK - 12 || land.seaward(x, z) <= 0.1)) z += 2;
+        BoatEntity boat = new BoatEntity(world, x + 0.5, ChinetsuTerrain.SEA + 0.1, z + 0.5);
+        boat.setYaw(0f);
+        world.spawnEntity(boat);
+        p.teleport(world, x + 0.5, ChinetsuTerrain.SEA + 0.5, z + 0.5, 0f, 0f);
+        p.startRiding(boat, true);
+        Kokuhaku.LOG.info("World's edge (dev): in a boat at {} {}, {} from the map; rowing south", x, z, (int) mask.distance(x, z));
+        for (int t = 20; t < 400; t += 5) {
+            RunManager.later(t, () -> {
+                if (p.getVehicle() instanceof BoatEntity b) b.setVelocity(0, 0, 0.35);
+            });
         }
     }
 
     static void clear() {
         said.clear();
+        underTheWave.clear();
     }
 }
