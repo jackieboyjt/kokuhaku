@@ -3,7 +3,7 @@
 Kokuhaku runs on Minecraft 1.20.1 (Fabric), launched through Prism Launcher.
 Versions before 1.3.0 weren't tagged at the time; their entries were written up afterwards.
 
-## 1.7.1 — unreleased
+## 1.7.1 — 9 December 2026
 
 ### New
 - **Proper vending machines.** The drinks machines round town are real machines now, two blocks tall and built in detail: a lit window with three shelves of sample cans and bottles, each with its price, a blue つめた～い or red あたたか～い label and a button with its little lamp; a lit brand header and poster; the coin and note slots, the red counter, the e-money pad, the change lever, the change cup and the take-out flap at the bottom. They come in four liveries, white, red, blue and green, and stay lit all night. They stand in pairs against shop walls, now and then with a cigarette machine, and often with the can and bottle bins beside them. Right-click either half to buy a drink, as before.
@@ -13,7 +13,6 @@ Versions before 1.3.0 weren't tagged at the time; their entries were written up 
 - **Level crossings.** The three places the roads cross the railway have yellow-and-black gates and warning posts with the crossbuck and two red lamps. When a train is coming the lamps flash in turn and the bell rings, then the gates come down; once it's gone they lift again. They go off whenever the cars are stopping for a train.
 - **Telephone poles and wires.** The poles along the streets are concrete now, with the yellow-and-black band, step bolts, a crossarm with insulators and a transformer on some, and the wires between them sag in a smooth curve.
 - **Street corners.** Orange curve mirrors look across the corners where streets meet, with 止まれ stop signs on some, speed limit signs along the kerbs, a bus stop where the bus waits, and white guardrail along stretches of the main road.
-
 - The hamlets are lived in now. In Tanohara the farmers work bent over in the paddies and the vegetable rows, an old woman sits out on her veranda, a dog keeps the yard and herons stalk the fields; in Hamaura the fishermen mend nets on the quay and take the boat out at dawn and in the afternoon, with gulls following it home; at Koun-ji the priest rakes the gravel and rings the bell at six, and someone tends a grave; up at Yamamiya the keeper sweeps under the cedars. They keep to the clock, go indoors at dusk and come out again in the morning.
 - Cats doze on roofs and verandas, and crows gather on the ridges at dusk, calling, before they fly off to roost.
 - You can talk to the country people. They don't have much to say, but some of them have noticed someone walking the lanes at night.
@@ -26,10 +25,16 @@ Versions before 1.3.0 weren't tagged at the time; their entries were written up 
 - **The Inari shrine.** Partway along the coast path, a big torii marks a path up the wooded hill. It climbs through the cedars under a tunnel of red torii, gate after gate, which splits into two tunnels side by side for a while. At the top is a small vermilion shrine in a mossy clearing, with stone foxes either side of the way and little torii left in piles. Nobody lights the lanterns any more. It's best not to go up at dusk.
 - **The old hospital.** South-west of Tanohara, where the fields give way to the woods, a path with no signpost leads to a hospital that closed years ago. Someone has pulled a gap in the fence. The car park has gone to grass. Inside there are three floors to explore: the lobby and reception, wards with rusted beds, the stairwell, paper everywhere, and a wheelchair left in a corridor. Most of the lights are dead, but not all of them. Mostly it's just empty. Sometimes it isn't.
 - **The ski ground's snow has a shape to it.** It isn't a flat white pad any more. Snow drifts up against the lodge, the booth, the fences and the lamp posts, deeper on the side the wind leaves alone, and lies a little uneven everywhere else. Trodden paths run between the lodge door, the ticket booth, the lift queue, the car park and the kamakura, worn down to packed snow and gravel in the middle. Ski tracks run in from the finish to the racks and the lift, and the snow cleared off the car park and the road is heaped up at the edges.
+- **The land doesn't stop any more.** Far out past the country, the hills rise into a ring of high, ledged mountains that close the view off on every land side. To the south the sea runs on to the horizon, with a scatter of rocky islands out past the cove.
+- **Haze in the distance.** Far things fade into a soft haze, so the mountains and the sea dissolve into the sky instead of ending at a hard line.
+- **The way back.** If you walk too far into the wild, or swim too far out, you'll be told so ("The path's gone. You should go back."), and the land and the sea gently turn you round after that.
 
 ### Changed
 - **The shrine above Tanohara has room to breathe.** Yamamiya is set back in a clearing among the cedars now. A stone-paved approach runs up from a red torii between a pair of stone komainu and two pairs of stone lanterns, past a water basin for washing your hands, to a raised stone platform with the hall on it, an offering box and a bell at its front, and lanterns under the eaves. A little hokora stands to one side.
 - **The ski ground at night.** The footprints in the snow come after you a step at a time now, toward wherever you're standing, so you can hear them coming. Whatever's at the bath is standing at the far side in the steam, where you can see her, before the water. The writing on the ticket window is your name, in the frost, the wrong way round. And at the top of the lift she's there to be seen from the chair well before you arrive, and leaves her footprints where she stood.
+- The shrine at the festival is built of old stone: weathered stone-block paving and a stone plinth and steps under the hall.
+- The cliffs out in the country aren't bare grey walls any more: their faces are banded with darker rock, basalt and pale calcite, streaked with moss, with grass on their lips and ivy hanging down.
+- The ground under her room is country now, like the land round it, instead of a big flat bare square.
 
 ### Fixed
 - The vending machines in the hamlets were the old kind and all faced the same way. They're the new machines now, facing the lane, and the tobacco shop has a cigarette machine.
@@ -40,16 +45,6 @@ Versions before 1.3.0 weren't tagged at the time; their entries were written up 
 - The signposts along the country paths are pale birch boards now, so the place names in kana show up against the wood instead of disappearing into it.
 - The snow no longer comes up through the chairlift's loading deck in loose lumps.
 - Whoever waits at the bottom of the lift after dark stands out on the deck where you can see her, not hidden behind the bull wheel's column.
-- **The land doesn't stop any more.** Far out past the country, the hills rise into a ring of high, ledged mountains that close the view off on every land side. To the south the sea runs on to the horizon, with a scatter of rocky islands out past the cove.
-- **Haze in the distance.** Far things fade into a soft haze, so the mountains and the sea dissolve into the sky instead of ending at a hard line.
-- **The way back.** If you walk too far into the wild, or swim too far out, you'll be told so ("The path's gone. You should go back."), and the land and the sea gently turn you round after that.
-
-### Changed
-- The shrine at the festival is built of old stone: weathered stone-block paving and a stone plinth and steps under the hall.
-- The cliffs out in the country aren't bare grey walls any more: their faces are banded with darker rock, basalt and pale calcite, streaked with moss, with grass on their lips and ivy hanging down.
-- The ground under her room is country now, like the land round it, instead of a big flat bare square.
-
-### Fixed
 - Looking out to sea from anywhere along the shore, the far edge of the water stood against a band of near-black under the horizon. The sea runs out into the haze and the sky now.
 - Up on the mountain's lower slopes, the ground used to step up a few blocks at once in a dead straight line running east to west for most of a kilometre, with bare rock on one side and grass on the other. It's ramped up now, and the grass and the rock run into each other along a wandering line.
 - North-west of town, where the forest meets the grassland below the mountain, the ground stopped in a straight wall twenty-odd blocks high and a third of a kilometre long. It's a slope you can see over now.
