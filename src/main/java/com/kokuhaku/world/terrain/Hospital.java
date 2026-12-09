@@ -68,10 +68,10 @@ final class Hospital extends Hamlets.Hamlet {
                 boolean park = z >= 96 && z <= 124 && x >= -1080 && x <= -1042;
                 if (park) {
                     // Asphalt, cracked, the grass coming up through it; the bays' lines nearly gone.
-                    BlockState s = h < 6 ? Blocks.GRASS_BLOCK.getDefaultState() : h < 8 ? Blocks.COARSE_DIRT.getDefaultState()
-                            : h < 14 ? Blocks.GRAY_CONCRETE.getDefaultState() : Blocks.BLACK_CONCRETE.getDefaultState();
+                    BlockState s = h < 5 ? Blocks.GRASS_BLOCK.getDefaultState() : h < 6 ? Blocks.COARSE_DIRT.getDefaultState()
+                            : h < 19 ? Blocks.GRAY_CONCRETE.getDefaultState() : Blocks.CYAN_TERRACOTTA.getDefaultState();
                     boolean line = (z == 100 || z == 120) && Math.floorMod(x, 4) == 0 || (z >= 101 && z <= 104 || z >= 116 && z <= 119) && Math.floorMod(x, 4) == 0;
-                    if (line && h % 3 != 0) s = Blocks.WHITE_CONCRETE.getDefaultState();
+                    if (line && h % 3 == 1) s = Blocks.LIGHT_GRAY_CONCRETE.getDefaultState();
                     p.set(x, g, z, s);
                     if (s.isOf(Blocks.GRASS_BLOCK) && h < 4) p.set(x, g + 1, z, Blocks.GRASS.getDefaultState());
                 } else if (z >= 93 && z <= 95 && x >= -1066 && x <= -1059) {
