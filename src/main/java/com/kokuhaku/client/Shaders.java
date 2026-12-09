@@ -55,6 +55,35 @@ public final class Shaders {
         return iris().getMethod("getIrisConfig").invoke(null);
     }
 
+    private static java.lang.invoke.MethodHandle packInUse;
+    private static Object irisApi;
+    private static boolean lookedForIris;
+
+    /**
+     * Whether a shader pack is drawing the world right now. A pack lights everyone itself, with real shadows, and
+     * wants the models' own normals to do it, so the game's own shading of characters stands aside while one is on.
+     */
+    public static boolean packInUse() {
+        if (!lookedForIris) {
+            lookedForIris = true;
+            if (FabricLoader.getInstance().isModLoaded("iris")) {
+                try {
+                    Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+                    irisApi = api.getMethod("getInstance").invoke(null);
+                    packInUse = java.lang.invoke.MethodHandles.publicLookup().findVirtual(api, "isShaderPackInUse", java.lang.invoke.MethodType.methodType(boolean.class));
+                } catch (Throwable t) {
+                    packInUse = null;
+                }
+            }
+        }
+        if (packInUse == null) return false;
+        try {
+            return (boolean) packInUse.invoke(irisApi);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     public static boolean available() {
         if (!FabricLoader.getInstance().isModLoaded("iris")) return false;
         try {

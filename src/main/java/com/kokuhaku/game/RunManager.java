@@ -4780,6 +4780,7 @@ public final class RunManager {
                 later(540, () -> Kokuhaku.LOG.info("STORY status {} caught {}", s.status, s.caught));
             });
             case "radio" -> later(60, () -> Radio.use(p, s));
+            case "lightshow" -> later(60, () -> DevLight.run(p, s, town));
             case "taken" -> later(60, () -> {
                 found(p);
                 taken(p, s);

@@ -18,6 +18,7 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.MathHelper;
 
 /**
  * The bedroom behind the main menu. Built from code into the world every time
@@ -39,7 +40,7 @@ public final class MenuRoom {
     public static final double SEAT_X = 2.5, SEAT_Z = 0.5;
     public static final net.minecraft.util.math.BlockPos CHAIR_POS = new net.minecraft.util.math.BlockPos(2, 100, 0);
     private static final int HALL_FAR = -46, HALL_LIT_FROM = -11, LANTERN_EVERY = 7, HALL_TOP = 103;
-    public static final net.minecraft.util.math.Vec3d HALL_START = new net.minecraft.util.math.Vec3d(-32.5, 100.06, 1.5), HALL_END = new net.minecraft.util.math.Vec3d(-12.5, 100.06, 1.5);
+    public static final net.minecraft.util.math.Vec3d HALL_START = new net.minecraft.util.math.Vec3d(-28.5, 100.06, 2.0), HALL_END = new net.minecraft.util.math.Vec3d(-12.5, 100.06, 2.0);
 
     private MenuRoom() {
     }
@@ -65,13 +66,26 @@ public final class MenuRoom {
     public static final int CLEAR_WEST = HALL_FAR - 64, CLEAR_EAST = MAX_X + 64, CLEAR_NORTH = MIN_Z - 64, CLEAR_SOUTH = MAX_Z + 64;
 
     /** How many times she heaves on the way down the hall. */
-    public static final int HEAVES = 12;
-    private static final double SURGE = 0.9;
+    public static final int HEAVES = 14;
+    /**
+     * Where in each heave you move: before YANK_FROM she's setting her feet and getting her grip, and after YANK_TO
+     * you've stopped, she's getting her breath, and nothing moves at all.
+     */
+    public static final double YANK_FROM = 0.1, YANK_TO = 0.52;
 
-    /** How far along you've got by this point of the drag: nearly nothing between heaves, then a lurch. */
+    /** How far along you've got by this point of the drag: nothing at all between heaves, then a lurch that dies away. */
     public static double pulled(double p) {
-        double around = 2 * Math.PI * HEAVES;
-        return Math.min(1.0, p + SURGE / around * (1 - Math.cos(around * p)));
+        if (p >= 1) return 1.0;
+        double at = Math.max(0, p) * HEAVES;
+        int heave = (int) at;
+        return (heave + yank(at - heave)) / HEAVES;
+    }
+
+    /** 0..1 through one heave's slide: it goes at once, as she throws her weight back, and dies away on the carpet. */
+    public static double yank(double phase) {
+        double t = MathHelper.clamp((phase - YANK_FROM) / (YANK_TO - YANK_FROM), 0, 1);
+        double s = Math.pow(t, 0.62);
+        return s * s * (3 - 2 * s);
     }
 
     public static BlockState chair() {

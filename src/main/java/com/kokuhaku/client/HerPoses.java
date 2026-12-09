@@ -49,38 +49,67 @@ final class HerPoses {
         m.jacket.copyTransform(m.body);
     }
 
-    /** Going backwards with your whole weight in one hand: heaving, stepping, and checking what's behind her. */
-    static void hauling(PlayerEntityModel<StudentEntity> m, float age, float pull, float look, int foot) {
-        float behind = Math.abs(look), shake = MathHelper.sin(age * 2.3f) * 0.035f * pull;
-        // Her body goes back as she heaves, so the arm has further to reach.
-        arm(m.rightArm, 1f, -0.55f - 0.55f * pull + shake, -0.1f, 0f);
-        // The free arm goes out behind her for balance, then feels for the wall.
-        arm(m.leftArm, 1f, 0.1f + 0.5f * pull + 0.65f * behind, 0f, -0.14f - 0.2f * behind);
-        // Eyes on you, teeth gritted when she heaves, and over her shoulder when she stops.
-        m.head.pitch = MathHelper.lerp(behind, -0.12f + 0.25f * pull, -0.3f);
-        m.head.yaw = MathHelper.lerp(behind, MathHelper.sin(age * 0.05f) * 0.1f, look * 1.35f);
-        m.head.roll = MathHelper.sin(age * 0.03f) * 0.1f * (1f - behind) + shake;
-        // One heel dug in behind her, the other planted, changing feet each heave.
-        m.rightLeg.pitch = foot * 0.5f * pull;
-        m.leftLeg.pitch = -foot * 0.42f * pull;
+    /** Hip height, and hips to shoulders, in model pixels: she bends at the hips, and her legs stay where they're planted. */
+    private static final float WAIST = 12f, SHOULDER = 10f;
+
+    /** From the hips, forward (or back, below zero). Head and arms go with the shoulders; the legs don't move. */
+    private static void bend(PlayerEntityModel<StudentEntity> m, float a) {
+        float cos = MathHelper.cos(a), sin = MathHelper.sin(a);
+        m.body.pitch = a;
+        m.body.pivotY = WAIST - WAIST * cos;
+        m.body.pivotZ = -WAIST * sin;
+        m.head.pivotY = m.body.pivotY;
+        m.head.pivotZ = m.body.pivotZ;
+        float shoulderY = WAIST - SHOULDER * cos, shoulderZ = -SHOULDER * sin;
+        m.rightArm.pivotY = shoulderY;
+        m.rightArm.pivotZ = shoulderZ;
+        m.leftArm.pivotY = shoulderY;
+        m.leftArm.pivotZ = shoulderZ;
+    }
+
+    /**
+     * Going backwards with your ankle in both fists: bent over it, then throwing her weight back as she steps,
+     * and bending to it again while she gets her breath, with her eyes on your face, or over her shoulder.
+     */
+    static void hauling(PlayerEntityModel<StudentEntity> m, float age, float look) {
+        float behind = Math.abs(look), effort = Dragging.effort();
+        float shake = MathHelper.sin(age * 2.3f) * 0.03f * effort;
+        bend(m, Dragging.lean);
+        // Both fists on the one ankle, arms all but straight, shaking with it as she heaves.
+        arm(m.rightArm, 1f, Dragging.armPitch + shake, Dragging.rightYaw, 0f);
+        arm(m.leftArm, 1f, Dragging.armPitch - shake, Dragging.leftYaw, 0f);
+        // Her eyes on yours; her head goes over on one side as she heaves, and round over her shoulder when she stops.
+        m.head.pitch = MathHelper.lerp(behind, Dragging.headPitch + shake, 0.05f);
+        m.head.yaw = MathHelper.lerp(behind, MathHelper.sin(age * 0.05f) * 0.08f, look * 1.25f);
+        m.head.roll = (0.2f * effort + MathHelper.sin(age * 0.03f) * 0.1f) * (1f - behind);
+        m.rightLeg.pitch = Dragging.rightLeg;
+        m.leftLeg.pitch = Dragging.leftLeg;
+        m.rightLeg.yaw = 0.05f;
+        m.leftLeg.yaw = -0.05f;
+        m.rightLeg.roll = 0f;
+        m.leftLeg.roll = 0f;
         m.rightPants.copyTransform(m.rightLeg);
         m.leftPants.copyTransform(m.leftLeg);
+        m.hat.copyTransform(m.head);
         sleeves(m);
     }
-    /** Dragged by the feet: your arms trail back past your head, and your head rolls with the floor. */
+
+    /**
+     * Dragged by one ankle, on your back: that leg up in her hands, the other trailing on the carpet, your arms
+     * over your head along the floor and left behind each time you're pulled, and once or twice one of them
+     * coming up at her. Your own head isn't drawn: you're looking out of it.
+     */
     static void dragged(PlayerEntityModel<StudentEntity> m, float age) {
-        // Your feet are up in her hands. You're looking out of the head.
         m.head.visible = false;
         m.hat.visible = false;
-        // One foot up in her hand. The other drags.
-        m.leftLeg.pitch = -0.6f;
-        m.rightLeg.pitch = -0.06f + MathHelper.sin(age * 0.5f) * 0.05f;
-        m.rightLeg.yaw = 0f;
+        m.leftLeg.pitch = -Dragging.raised;
         m.leftLeg.yaw = 0f;
-        arm(m.rightArm, 1f, -2.9f + MathHelper.sin(age * 0.3f) * 0.06f, 0f, 0.22f);
-        arm(m.leftArm, 1f, -2.95f + MathHelper.sin(age * 0.26f + 1f) * 0.06f, 0f, -0.22f);
-        m.head.pitch = 0.2f;
-        m.head.yaw = MathHelper.sin(age * 0.33f) * 0.45f;
+        m.leftLeg.roll = -0.04f;
+        m.rightLeg.pitch = Dragging.freeLeg;
+        m.rightLeg.yaw = 0.1f;
+        m.rightLeg.roll = Dragging.freeSpread;
+        arm(m.rightArm, 1f, Dragging.rightArm, 0f, Dragging.rightSplay);
+        arm(m.leftArm, 1f, Dragging.leftArm, 0f, Dragging.leftSplay);
         m.rightPants.copyTransform(m.rightLeg);
         m.leftPants.copyTransform(m.leftLeg);
         sleeves(m);

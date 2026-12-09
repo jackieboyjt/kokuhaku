@@ -38,9 +38,12 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
     private final PlayerEntityModel<StudentEntity> model;
     private final Random random = new Random();
     private static final double FACE_DISTANCE = 0.62;
+    private static final float SHADOW = 0.5f;
     /** How far through a throw the bat leaves her hand. */
     public static final float RELEASE = 0.5f;
     private static final float BAT_HANGS = 55f, WALK_BOB = 0.04f;
+    /** Dragged: the line of your body off the carpet, and how far back along you your shoulders are, which stay down. */
+    private static final float DRAGGED_HIGH = 0.14f, DRAGGED_PIVOT = 22f * 0.9375f / 16f;
     /** Her sprint, running away: strides a tick (radians), and how high each one carries her, in blocks. */
     private static final float SPRINT_RATE = 0.85f, SPRINT_LIFT = 0.11f;
     /** Hips on the seat, which puts their eyes level with yours when you're sat down too. */
@@ -68,7 +71,7 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
         super(ctx);
         this.heldItems = ctx.getHeldItemRenderer();
         this.model = new PlayerEntityModel<>(ctx.getPart(EntityModelLayers.PLAYER_SLIM), true);
-        this.shadowRadius = 0.5f;
+        this.shadowRadius = SHADOW;
     }
 
     @Override
@@ -373,6 +376,8 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
     public void render(StudentEntity entity, float yaw, float tickDelta, MatrixStack matrices,
                        VertexConsumerProvider consumers, int light) {
         int skin = skinOf(entity);
+        // The matrices as we're handed them, before anything's done to them: for working back to the world.
+        MatrixStack.Entry handed = matrices.peek();
 
         float bodyYaw = MathHelper.lerpAngleDegrees(tickDelta, entity.prevBodyYaw, entity.bodyYaw);
         float headYaw = MathHelper.lerpAngleDegrees(tickDelta, entity.prevHeadYaw, entity.headYaw);
@@ -397,7 +402,16 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
         model.hat.visible = true;
         int who = entity.getPeek();
         boolean dragged = who == StudentEntity.DRAGGED, tiedUp = who == StudentEntity.TIED;
-        if (who == StudentEntity.HAULING) HerPoses.hauling(model, age, Cutscene.heave(), Cutscene.heaveLook(), Cutscene.heaveFoot());
+        boolean hauling = who == StudentEntity.HAULING;
+        // Down the hall, the two of you are drawn where the scene's clock has you, so you and your eyes never part.
+        boolean hall = (dragged || hauling) && Dragging.on();
+        if (hall) {
+            exactly = dragged ? Dragging.feet() : Dragging.her();
+            bodyYaw = Dragging.yawOf(Dragging.way()) + (hauling ? 180f : 0f);
+        }
+        // The dispatcher puts a shadow where the entity is, which down the hall isn't quite where she's drawn.
+        shadowRadius = hall ? 0f : SHADOW;
+        if (hauling) HerPoses.hauling(model, age, Cutscene.heaveLook());
         if (dragged) HerPoses.dragged(model, age);
         if (tiedUp) HerPoses.tied(model);
         int peekNow = entity.getPeek();
@@ -534,7 +548,8 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
         boolean shape = peek != 0 && peek < StudentEntity.DRAGGED || peek == StudentEntity.HAULING && Cutscene.dragMasked();
         float r = shape ? 0.1f : 1f, g = r, b = r;
         // Out in the world she takes the light of where she's standing, not a cut-out's.
-        if (!com.kokuhaku.world.MenuRoom.holds(entity) && !MenuScene.isMenuGirl(entity)) {
+        boolean lit = (hall || !com.kokuhaku.world.MenuRoom.holds(entity)) && !MenuScene.isMenuGirl(entity);
+        if (lit) {
             CharacterLight.sample(entity, exactly, tickDelta, light);
             light = CharacterLight.light;
             r *= CharacterLight.r; g *= CharacterLight.g; b *= CharacterLight.b;
@@ -544,8 +559,15 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
         }
         // The candles reach this far: you've got to be able to see the ropes.
         if (tiedUp) light = LightmapTextureManager.pack(11, 0);
+        boolean shaded = lit && !glitch && !shape && CharacterShade.on();
+        float lyingNow = inTown ? Mannerisms.lying(entity) : 0f;
+        if (lit && !glitch && hold <= 0f && lyingNow < 0.05f && seated < 0.5f && CharacterShade.on()) contactShadow(entity, matrices, consumers, handed, exactly, bodyYaw, dragged, light);
 
         matrices.push();
+        if (hall) {
+            Vec3d off = exactly.subtract(entity.getLerpedPos(tickDelta));
+            matrices.translate(off.x, off.y, off.z);
+        }
         if (tiedUp && JumpscareScreen.youFall > 0f) {
             // Over the chair's left edge, you and it together, the same way the camera's going.
             matrices.translate(FALL_PIVOT_X, FALL_PIVOT_Y, 0);
@@ -595,13 +617,17 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
             matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(MathHelper.sin(phase) * 3.5f * sprinting));
             matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees((-16f - 4f * Math.abs(MathHelper.sin(phase))) * sprinting));
         }
-        if (who == StudentEntity.HAULING) {
-            // Bent to your ankle between heaves, thrown back into each one, and turning to look.
-            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(Cutscene.heaveLook() * 24f));
-            matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(MathHelper.lerp(Cutscene.heave(), -28f, 5f)));
+        if (hauling) {
+            // Down over the foot she's stood on, and turning to look over her shoulder.
+            matrices.translate(0, -Dragging.drop, 0);
+            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(Cutscene.heaveLook() * 14f));
         }
         if (dragged) {
-            matrices.translate(0, 0.14, 0);
+            // On your back; when she heaves, your hips come up off the carpet, your shoulders stay on it.
+            matrices.translate(0, DRAGGED_HIGH, 0);
+            matrices.translate(0, 0, DRAGGED_PIVOT);
+            matrices.multiply(RotationAxis.POSITIVE_X.rotation(Dragging.lift));
+            matrices.translate(0, 0, -DRAGGED_PIVOT);
             matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(90f));
         }
         if (inTheRoom) {
@@ -623,6 +649,8 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
         // A shape is the same shape whoever it is: one girl's outline for all of them.
         Identifier skinTexture = shape ? StudentSkins.texture(0) : Yukata.dress(skin, StudentSkins.texture(skin));
         VertexConsumer vc = consumers.getBuffer(RenderLayer.getEntityTranslucent(youItself ? MinecraftClient.getInstance().player.getSkinTexture() : skinTexture));
+        // A corner at a time, the way the blocks round her are lit.
+        if (shaded) vc = CharacterShade.wrap(vc, handed, entity.getLerpedPos(tickDelta), exactly, light, !dragged && lying < 0.5f, tickDelta);
         if (glitch) {
             // Chromatic ghosts either side, jittering, then the real girl.
             float jitter = (random.nextFloat() - 0.5f) * 0.12f;
@@ -646,7 +674,7 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
         if (wearsGlasses(skin) && !youItself && !shape) {
             matrices.push();
             model.head.rotate(matrices);
-            glasses.render(matrices, consumers, light, r, g, b);
+            glasses.render(matrices, shaded ? layer -> CharacterShade.again(consumers.getBuffer(layer)) : consumers, light, r, g, b);
             matrices.pop();
         }
         if (!held.isEmpty()) {
@@ -664,6 +692,45 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
         if (endRoom && JumpscareScreen.hearts) renderHearts(entity, matrices, consumers, age);
 
         super.render(entity, yaw, tickDelta, matrices, consumers, light); // name label
+    }
+
+    private static final Identifier SHADOW_TEXTURE = new Identifier("textures/misc/shadow.png");
+    private static final RenderLayer CONTACT = RenderLayer.getEntityShadow(SHADOW_TEXTURE);
+    /** Under her feet: across her, and front to back. Under you on the hall floor: the length of you. */
+    private static final float FEET_ACROSS = 0.34f, FEET_ALONG = 0.27f, BODY_ACROSS = 0.42f, BODY_ALONG = 1.05f, BODY_MIDDLE = 0.85f;
+
+    /**
+     * The dark right where she meets the ground, tighter and darker than the game's own round shadow: what makes
+     * her stand on the street and not float over it. Lying on the floor, it runs the length of you.
+     */
+    private void contactShadow(StudentEntity entity, MatrixStack matrices, VertexConsumerProvider consumers, MatrixStack.Entry handed, Vec3d at, float yaw, boolean lyingDown, int light) {
+        var world = entity.getWorld();
+        net.minecraft.util.math.BlockPos under = net.minecraft.util.math.BlockPos.ofFloored(at.x, at.y - 0.05, at.z);
+        var shape = world.getBlockState(under).getCollisionShape(world, under);
+        if (shape.isEmpty()) return;
+        double top = under.getY() + shape.getMax(net.minecraft.util.math.Direction.Axis.Y);
+        // Only when she's actually on it: not over a gap, or up in the air.
+        if (at.y - top > 0.2 || at.y - top < -0.3) return;
+        float lit = Math.max(LightmapTextureManager.getBlockLightCoordinates(light), LightmapTextureManager.getSkyLightCoordinates(light) - world.getAmbientDarkness());
+        float alpha = 0.5f * (0.35f + 0.65f * MathHelper.clamp(lit / 12f, 0f, 1f));
+        Vec3d from = entity.getLerpedPos(MinecraftClient.getInstance().getTickDelta());
+        matrices.push();
+        matrices.peek().getPositionMatrix().set(handed.getPositionMatrix());
+        matrices.peek().getNormalMatrix().set(handed.getNormalMatrix());
+        matrices.translate(at.x - from.x, top - from.y + 0.012, at.z - from.z);
+        matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180f - yaw));
+        float across = lyingDown ? BODY_ACROSS : FEET_ACROSS, along = lyingDown ? BODY_ALONG : FEET_ALONG;
+        if (lyingDown) matrices.translate(0, 0, BODY_MIDDLE);
+        VertexConsumer vc = consumers.getBuffer(CONTACT);
+        Matrix4f m = matrices.peek().getPositionMatrix();
+        Matrix3f n = matrices.peek().getNormalMatrix();
+        int a = MathHelper.clamp(Math.round(alpha * 255), 0, 255);
+        float[][] corners = {{-across, -along, 0, 0}, {-across, along, 0, 1}, {across, along, 1, 1}, {across, -along, 1, 0}};
+        for (float[] c : corners) {
+            vc.vertex(m, c[0], 0, c[1]).color(255, 255, 255, a).texture(c[2], c[3]).overlay(OverlayTexture.DEFAULT_UV)
+                    .light(LightmapTextureManager.MAX_LIGHT_COORDINATE).normal(n, 0, 1, 0).next();
+        }
+        matrices.pop();
     }
 
     /**

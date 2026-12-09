@@ -60,12 +60,25 @@ public final class ArmView {
         m.multiply(RotationAxis.POSITIVE_X.rotationDegrees(TILT));
         m.translate(0f, SHOULDER, 0f);
         DiffuseLighting.enableGuiDepthLighting();
+        // Your own arm in front of you is in the same light you are: not lit up bright in a dark room.
+        if (shade > 0.5f) shade *= around();
         VertexConsumer buffer = context.getVertexConsumers().getBuffer(RenderLayer.getEntityTranslucent(skin));
         int light = LightmapTextureManager.MAX_LIGHT_COORDINATE;
         arm.render(m, buffer, light, OverlayTexture.DEFAULT_UV, shade, shade, shade, 1f);
         sleeve.render(m, buffer, light, OverlayTexture.DEFAULT_UV, shade, shade, shade, 1f);
         context.draw();
         m.pop();
+    }
+
+    /** How light it is where your eyes are, 0..1, the way the world's own light falls off. Never quite black. */
+    private static float around() {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.world == null) return 1f;
+        net.minecraft.util.math.BlockPos at = net.minecraft.util.math.BlockPos.ofFloored(client.gameRenderer.getCamera().getPos());
+        int block = client.world.getLightLevel(net.minecraft.world.LightType.BLOCK, at);
+        int sky = Math.max(0, client.world.getLightLevel(net.minecraft.world.LightType.SKY, at) - client.world.getAmbientDarkness());
+        float lit = LightmapTextureManager.getBrightness(client.world.getDimension(), Math.max(block, sky));
+        return 0.3f + 0.7f * net.minecraft.util.math.MathHelper.clamp(lit * 1.25f, 0f, 1f);
     }
 
     /** Whether a player has the thin arms. */

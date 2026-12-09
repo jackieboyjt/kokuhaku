@@ -18,7 +18,8 @@ import java.util.List;
  */
 final class Hallway {
     private static final int DRAG_TICKS = 340, STEP = 1;
-    private static final double AHEAD = 0.58;
+    /** Where she stands past your feet: the client draws her to the inch, this is near enough for the server. */
+    private static final double AHEAD = 0.16;
     /** Low enough that you're properly sat on the chair, not hovering over it. */
     private static final double SEATED = 0.25;
     private static final List<Entity> bodies = new ArrayList<>();

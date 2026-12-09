@@ -60,13 +60,14 @@ public final class Cutscene {
     private static float lookYaw, lookPitch;
     /** Where you're looking from the chair, for the room scene to set. */
     public static float tiedPitch = 0f, tiedYaw = 180f, tiedShake = 0f, tiedRoll = 0f, tiedDrop = 0f, tiedSlide = 0f;
-    /** Your head, on the floor, a body's length behind your feet, looking up along yourself at her. */
-    private static final double DRAG_HEAD_BACK = 1.62, DRAG_HEAD_HIGH = 0.36, DRAG_PITCH = -36, DRAG_BUMP = 0.035;
     /** How far your eyes get, and when. You're not awake for most of this. */
     private static final float[][] DRAG_EYES = {{0f, 0f}, {0.1f, 0f}, {0.17f, 0.3f}, {0.23f, 0.05f}, {0.33f, 0f}, {0.42f, 0.55f}, {0.5f, 0.75f}, {0.57f, 0.1f}, {0.64f, 0f}, {0.72f, 1f}, {0.8f, 0.9f}, {0.87f, 0.15f}, {0.93f, 0f}, {1f, 0f}};
     private static final long CHAIR_FOREVER_MS = 3_600_000L;
     private static final float[] DRAG_SHOTS = {0.479f, 0.52f, 0.77f, 0.79f, 0.8125f, 0.84f};
     private static int heavesHeard = 0;
+    /** Developer testing only: KOKUHAKU_DRAG_FRAMES=n takes n shots down the hall; KOKUHAKU_DRAG_VIEW=side|behind watches it from outside. */
+    private static final int DRAG_FRAMES = Integer.parseInt(System.getenv().getOrDefault("KOKUHAKU_DRAG_FRAMES", "0"));
+    private static final String DRAG_VIEW = System.getenv().getOrDefault("KOKUHAKU_DRAG_VIEW", "");
     /** The way you walk in the PEEK scene, set just before it starts. */
     public static java.util.List<Vec3d> walkPath = java.util.List.of();
     private static long lastStep = 0;
@@ -180,6 +181,7 @@ public final class Cutscene {
         alarmPlayed = false;
         heavesHeard = 0;
         nextShot = 0;
+        if (t == Type.DRAG) Dragging.reset();
         client.options.hudHidden = true;
         if (t == Type.JEALOUS) {
             strikes = (int) head.x;
@@ -232,13 +234,37 @@ public final class Cutscene {
 
     /** Out of your own eyes: your legs going away from you, her at the end of them, and the ceiling sliding by. */
     private static double[] dragCamera() {
+        double[] eye = Dragging.camera(bobbing());
+        roll = Dragging.roll();
         float p = Math.min(1f, progress());
-        Vec3d way = herPos.subtract(standSpot).normalize();
-        Vec3d at = standSpot.lerp(herPos, MenuRoom.pulled(p)).subtract(way.multiply(DRAG_HEAD_BACK)).add(0, DRAG_HEAD_HIGH, 0);
-        float pull = heave();
-        double bump = Math.abs(Math.sin(System.currentTimeMillis() / 180.0)) * DRAG_BUMP * pull * bobbing();
-        roll = (float) (Math.sin(System.currentTimeMillis() / 520.0) * 3f * bobbing()) + pull * 1.5f;
-        return new double[]{at.x, at.y + bump, at.z, yawOf(way), DRAG_PITCH - pull * 3f};
+        String view = DRAG_VIEW.equals("cycle") ? new String[]{"", "side", "top"}[(int) (p * MenuRoom.HEAVES) % 3] : DRAG_VIEW;
+        if (DevShots.ON && !view.isEmpty()) {
+            // Developer testing only: from outside, to see the two of you. From in the wall, or the ceiling, which the camera sees through.
+            roll = 0f;
+            Vec3d way = Dragging.way();
+            Vec3d mid = Dragging.feet().subtract(way.multiply(0.55));
+            Vec3d side = new Vec3d(-way.z, 0, way.x);
+            if (view.equals("side")) {
+                Vec3d c = mid.add(side.multiply(1.9)).subtract(way.multiply(0.2)).add(0, 1.05, 0);
+                return new double[]{c.x, c.y, c.z, yawOf(side.multiply(-1)), 2f};
+            }
+            if (view.equals("top")) {
+                Vec3d c = mid.add(0, 3.4, 0);
+                return new double[]{c.x, c.y, c.z, yawOf(way), 89.9f};
+            }
+            Vec3d c = mid.subtract(way.multiply(2.2)).add(side.multiply(0.5)).add(0, 1.75, 0);
+            return new double[]{c.x, c.y, c.z, yawOf(way) - 8f, 30f};
+        }
+        return eye;
+    }
+
+    /** Where the drag runs from and to: for the hall scene's own sums. */
+    static Vec3d dragStart() {
+        return type == Type.DRAG ? standSpot : null;
+    }
+
+    static Vec3d dragEnd() {
+        return herPos;
     }
 
     private static float heavePhase() {
@@ -248,13 +274,7 @@ public final class Cutscene {
 
     /** 0..1: how hard she's pulling. Each heave is the first half of its turn; the rest is getting her breath and her grip. */
     public static float heave() {
-        if (type != Type.DRAG) return 0f;
-        return MathHelper.sin(MathHelper.PI * MathHelper.clamp(heavePhase() / 0.5f, 0f, 1f));
-    }
-
-    /** Which foot's behind her this time. */
-    public static int heaveFoot() {
-        return type == Type.DRAG && (int) (progress() * MenuRoom.HEAVES) % 2 == 1 ? -1 : 1;
+        return type == Type.DRAG ? Dragging.effort() : 0f;
     }
 
     /** -1..1: over which shoulder she's looking. Every other stop, and every stop once the end of the hall is close. */
@@ -274,6 +294,7 @@ public final class Cutscene {
 
     /** 1 with your eyes open, 0 shut. */
     public static float dragEyes() {
+        if (DevShots.ON && "open".equals(System.getenv("KOKUHAKU_DRAG_EYES"))) return 1f;
         float p = Math.min(1f, progress());
         for (int i = 1; i < DRAG_EYES.length; i++) {
             if (p < DRAG_EYES[i][0]) {
@@ -493,14 +514,21 @@ public final class Cutscene {
                 sound(SoundEvents.ENTITY_ZOMBIE_BREAK_WOODEN_DOOR, 0.5f, 1f);
             }
         }
-        if (type == Type.DRAG && (int) (p * MenuRoom.HEAVES + 0.92f) > heavesHeard) {
+        if (type == Type.DRAG && (int) (p * MenuRoom.HEAVES + 1f - (float) MenuRoom.YANK_FROM) > heavesHeard) {
             heavesHeard++;
             sound(SoundEvents.BLOCK_WOOL_STEP, 0.7f, 0.55f);
             sound(SoundEvents.BLOCK_WOOD_STEP, 0.6f, 0.65f);
             sound(SoundEvents.ENTITY_PLAYER_BREATH, 0.32f, 1.3f);
         }
         if (type == Type.DRAG) {
-            if (DevShots.ON && nextShot < DRAG_SHOTS.length && p > DRAG_SHOTS[nextShot]) {
+            if (DevShots.ON && DRAG_FRAMES > 0) {
+                // Developer testing only: a frame every so often, the whole way down.
+                if (p * DRAG_FRAMES >= nextShot) {
+                    nextShot++;
+                    DevShots.take();
+                    if (nextShot > DRAG_FRAMES) com.kokuhaku.Kokuhaku.LOG.info("DRAG DEVDONE");
+                }
+            } else if (DevShots.ON && nextShot < DRAG_SHOTS.length && p > DRAG_SHOTS[nextShot]) {
                 nextShot++;
                 DevShots.take();
             }
