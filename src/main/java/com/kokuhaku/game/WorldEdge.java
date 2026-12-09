@@ -194,24 +194,19 @@ final class WorldEdge {
         return anyLand;
     }
 
-    /** Developer testing only. KOKUHAKU_STAGE=wave: out in a boat, south past the islands, just short of too far. */
+    /** Developer testing only. KOKUHAKU_STAGE=wave: out in a boat, south past the islands, just too far out. */
     static void dev(ServerPlayerEntity p, RunState s) {
         ServerWorld world = p.getServerWorld();
         LandShape land = Zones.land(world);
         TownMask mask = TownMask.current();
         int x = -712, z = -120;
-        while (z < 3000 && (mask.distance(x, z) < Horizon.SEA_PUSH_BACK - 12 || land.seaward(x, z) <= 0.1)) z += 2;
+        while (z < 3000 && (mask.distance(x, z) < Horizon.SEA_PUSH_BACK + 3 || land.seaward(x, z) <= 0.1)) z += 2;
         BoatEntity boat = new BoatEntity(world, x + 0.5, ChinetsuTerrain.SEA + 0.1, z + 0.5);
         boat.setYaw(0f);
         world.spawnEntity(boat);
         p.teleport(world, x + 0.5, ChinetsuTerrain.SEA + 0.5, z + 0.5, 0f, 0f);
         p.startRiding(boat, true);
-        Kokuhaku.LOG.info("World's edge (dev): in a boat at {} {}, {} from the map; rowing south", x, z, (int) mask.distance(x, z));
-        for (int t = 20; t < 400; t += 5) {
-            RunManager.later(t, () -> {
-                if (p.getVehicle() instanceof BoatEntity b) b.setVelocity(0, 0, 0.35);
-            });
-        }
+        Kokuhaku.LOG.info("World's edge (dev): in a boat at {} {}, {} from the map", x, z, (int) mask.distance(x, z));
     }
 
     static void clear() {
