@@ -17,7 +17,9 @@ import net.minecraft.entity.LivingEntity;
  */
 public final class Haze {
     /** How far out, as a part of the view distance, the haze starts, and the nearest it ever starts. */
-    private static final float START = 0.42f, NEAREST = 28f;
+    private static final float START = 0.6f, NEAREST = 28f;
+    /** Where, as a part of the view distance, it's thick: short of the edge, which is drawn chunk by square chunk. */
+    private static final float END = 0.93f;
 
     private Haze() {
     }
@@ -31,6 +33,7 @@ public final class Haze {
         float ordinary = viewDistance - Math.min(Math.max(viewDistance / 10f, 4f), 64f);
         if (RenderSystem.getShaderFogStart() < ordinary - 0.5f || RenderSystem.getShaderFogEnd() < viewDistance - 0.5f) return;
         RenderSystem.setShaderFogStart(Math.max(NEAREST, viewDistance * START));
-        RenderSystem.setShaderFogEnd(viewDistance);
+        // Thick all the way out a little short of the last of what's drawn, so the square ends of it never show.
+        RenderSystem.setShaderFogEnd(viewDistance * END);
     }
 }

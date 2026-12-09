@@ -16,6 +16,7 @@
     "CreateSodiumMixin",
     "DisconnectedScreenAccessor",
     "DistanceHazeMixin",
+    "SeaHorizonMixin",
     "GameRendererMixin",
     "GlBlendStateAccessor",
     "InGameHudMixin",

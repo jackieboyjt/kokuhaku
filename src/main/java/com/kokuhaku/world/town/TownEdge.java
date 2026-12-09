@@ -97,7 +97,8 @@ final class TownEdge {
     /** Whether a block is the bare rock of the map's high ground, which the grass below a join stops against in a line. */
     private static boolean bare(BlockState s) {
         return s.isOf(Blocks.STONE) || s.isOf(Blocks.TUFF) || s.isOf(Blocks.DEEPSLATE) || s.isOf(Blocks.COBBLED_DEEPSLATE) || s.isOf(Blocks.GRAVEL)
-                || s.isOf(Blocks.ANDESITE) || s.isOf(Blocks.COBBLESTONE) || s.isOf(Blocks.CALCITE) || s.isOf(Blocks.SMOOTH_BASALT);
+                || s.isOf(Blocks.ANDESITE) || s.isOf(Blocks.COBBLESTONE) || s.isOf(Blocks.CALCITE) || s.isOf(Blocks.SMOOTH_BASALT)
+                || s.isOf(Blocks.GRAY_CONCRETE_POWDER) || s.isOf(Blocks.LIGHT_GRAY_CONCRETE_POWDER);
     }
 
     /**
@@ -176,36 +177,56 @@ final class TownEdge {
                 }
                 if (any) columns++;
             }
-            // The ruled line between rock and grass, broken up: the grass runs a ragged few blocks onto the rock.
+            // The ruled line between rock and grass, broken up: tongues of grass run up onto the rock and spills of
+            // the rock out onto the grass, along a wandering line, with coarse earth and moss where they meet.
+            survey = new Survey(world, mask);
             for (int i = 0; i < width; i++) {
                 int x = x0 + i;
                 if (fromSkiRun(x, join) < SKI_CLEAR) continue;
                 int a = survey.top(x, north), b = survey.top(x, join);
                 if (a == Integer.MIN_VALUE || b == Integer.MIN_VALUE) continue;
                 BlockState n = world.getBlockState(at.set(x, a, north)), s = world.getBlockState(at.set(x, b, join));
-                int dir, start;
-                BlockState green;
+                int toRock;
+                BlockState green, stone;
                 if (bare(n) && !bare(s) && s.isOpaqueFullCube(world, at.set(x, b, join))) {
-                    dir = -1;
-                    start = north;
+                    toRock = -1;
                     green = s;
+                    stone = n;
                 } else if (bare(s) && !bare(n) && n.isOpaqueFullCube(world, at.set(x, a, north))) {
-                    dir = 1;
-                    start = join;
+                    toRock = 1;
                     green = n;
+                    stone = s;
                 } else continue;
-                int run = 1 + mix(Math.floorDiv(x, 3), 17, join) % 5 + mix(x, 19, join) % 3;
-                for (int k = 0; k < run; k++) {
-                    int z = start + dir * k, top = survey.top(x, z);
-                    if (top == Integer.MIN_VALUE || !bare(world.getBlockState(at.set(x, top, z)))) break;
+                if (stone.isOf(Blocks.GRAVEL)) stone = Blocks.TUFF.getDefaultState();
+                // Where the line wanders to: up to sixteen blocks onto the rock, or a few out onto the grass.
+                int cell = Math.floorDiv(x, 18);
+                double t = (x - cell * 18) / 18.0;
+                t = t * t * (3 - 2 * t);
+                double wander = (mix(cell, 29, join) % 1000) / 1000.0 * (1 - t) + (mix(cell + 1, 29, join) % 1000) / 1000.0 * t;
+                int line = (int) Math.round(-6 + 22 * wander) + mix(x, 31, join) % 3 - 1;
+                int from = Math.min(0, line) - 2, to = Math.max(0, line) + 2;
+                for (int k = from; k <= to; k++) {
+                    // k counts blocks onto the rock from the join: 0 is the first row of rock, -1 the first of grass.
+                    int z = k >= 0 ? (toRock < 0 ? north - k : join + k) : (toRock < 0 ? join - k - 1 : north + k + 1);
+                    int top = survey.top(x, z);
+                    if (top == Integer.MIN_VALUE) continue;
+                    BlockState was = world.getBlockState(at.set(x, top, z));
                     BlockState over = world.getBlockState(at.set(x, top + 1, z));
-                    if (!over.isAir() && !over.isOf(Blocks.SNOW)) break;
-                    world.setBlockState(at.set(x, top, z), k == run - 1 && mix(x, 23, z) % 2 == 0 ? Blocks.COARSE_DIRT.getDefaultState() : green, Block.NOTIFY_LISTENERS);
+                    if (!over.isAir() && !over.isOf(Blocks.SNOW) && !(over.getBlock() instanceof PlantBlock)) continue;
+                    int fringe = Math.abs(k - line), roll = mix(x, 37, z) % 10;
+                    BlockState put = null;
+                    if (k < line && bare(was)) put = fringe <= 1 && roll < 5 ? (roll < 2 ? Blocks.MOSS_BLOCK : Blocks.COARSE_DIRT).getDefaultState() : green;
+                    else if (k >= line && !bare(was) && was.isOpaqueFullCube(world, at) && k < 0) {
+                        if (over.getBlock() instanceof PlantBlock) world.setBlockState(at.set(x, top + 1, z), Blocks.AIR.getDefaultState(), Block.NOTIFY_LISTENERS);
+                        put = fringe <= 1 && roll < 4 ? Blocks.COARSE_DIRT.getDefaultState() : roll == 9 ? Blocks.COBBLED_DEEPSLATE.getDefaultState() : stone;
+                    }
+                    if (put == null) continue;
+                    world.setBlockState(at.set(x, top, z), put, Block.NOTIFY_LISTENERS);
                     ragged++;
                 }
             }
         }
-        com.kokuhaku.Kokuhaku.LOG.info("Map's joins mended: {} rows, {} columns ramped by up to {} blocks ({} blocks of earth), {} blocks of grass run onto the rock, in {} ms",
+        com.kokuhaku.Kokuhaku.LOG.info("Map's joins mended: {} rows, {} columns ramped by up to {} blocks ({} blocks of earth), {} blocks along them turned from rock to grass or grass to rock, in {} ms",
                 rows, columns, highest, blocks, ragged, System.currentTimeMillis() - started);
     }
 

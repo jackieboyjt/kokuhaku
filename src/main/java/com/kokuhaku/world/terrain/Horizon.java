@@ -19,7 +19,7 @@ public final class Horizon {
     /** How far past the start of the ring you're told to go back, and how far before you're gently walked back. */
     public static final double TURN_BACK = INNER + 30, PUSH_BACK = INNER + 90;
     /** Out at sea, where the islands are, and where the water's too far out. */
-    static final double ISLANDS_FROM = 140;
+    static final double ISLANDS_FROM = 90;
     public static final double SEA_TURN_BACK = INNER + 20, SEA_PUSH_BACK = INNER + 70;
 
     private Horizon() {
@@ -70,7 +70,8 @@ public final class Horizon {
     static double islands(LandShape l, int x, int z, double d, double h, double coast) {
         if (coast < 0.9 || d < ISLANDS_FROM) return h;
         double n = LandShape.fbm(l.stacks, x / 300.0 + 900, z / 300.0 - 400, 3) + 0.05 * l.detail.sample(x / 30.0, z / 30.0);
-        double rim = 0.5;
+        // Fewer the nearer in, so the bay itself stays open.
+        double rim = 0.5 + 0.12 * (1 - LandShape.smooth(ISLANDS_FROM, ISLANDS_FROM + 60, d));
         if (n < rim) return h;
         double body = LandShape.smooth(rim, rim + 0.05, n), top = LandShape.SEA + 14 + 70 * LandShape.smooth(rim, rim + 0.3, n);
         return Math.max(h, MathHelper.lerp(body, h, top + 3 * l.detail.sample(x / 11.0, z / 11.0)));
