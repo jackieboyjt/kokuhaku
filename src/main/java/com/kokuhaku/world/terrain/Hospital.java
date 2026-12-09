@@ -296,9 +296,10 @@ final class Hospital extends Hamlets.Hamlet {
         // The door, if it's still there, open.
         if (seed % 3 != 1) {
             int dz = north ? CW : CE;
-            Hamlets.door(p, rx + 2, f, dz, north ? Direction.SOUTH : Direction.NORTH, Blocks.BIRCH_DOOR, seed % 2 == 0);
-            p.set(rx + 2, f, dz, p.get(rx + 2, f, dz).with(DoorBlock.OPEN, true));
-            p.set(rx + 2, f + 1, dz, p.get(rx + 2, f + 1, dz).with(DoorBlock.OPEN, true));
+            BlockState door = Blocks.BIRCH_DOOR.getDefaultState().with(DoorBlock.FACING, north ? Direction.SOUTH : Direction.NORTH).with(DoorBlock.OPEN, true)
+                    .with(DoorBlock.HINGE, seed % 2 == 0 ? net.minecraft.block.enums.DoorHinge.RIGHT : net.minecraft.block.enums.DoorHinge.LEFT);
+            p.set(rx + 2, f, dz, door.with(DoorBlock.HALF, net.minecraft.block.enums.DoubleBlockHalf.LOWER));
+            p.set(rx + 2, f + 1, dz, door.with(DoorBlock.HALF, net.minecraft.block.enums.DoubleBlockHalf.UPPER));
         }
     }
 
