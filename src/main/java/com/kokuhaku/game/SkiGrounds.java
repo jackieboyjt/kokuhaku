@@ -189,7 +189,7 @@ final class SkiGrounds extends Zones.Zone {
         Vec3d bottom = SkiResort.LIFT_BOTTOM, top = SkiResort.LIFT_TOP;
         Vec3d dir = new Vec3d(top.x - bottom.x, 0, top.z - bottom.z).normalize();
         // On the deck where you would wait for the chair, a step up the line from the wheel and its column, and to one side.
-        Vec3d at = bottom.add(dir.multiply(0.8)).add(new Vec3d(-dir.z, 0, dir.x).multiply(1.1));
+        Vec3d at = bottom.add(dir.multiply(0.8)).add(new Vec3d(dir.z, 0, -dir.x).multiply(1.1));
         if (c.p().squaredDistanceTo(at) < 16 * 16) return;
         if (Zones.figure(c, new Vec3d(at.x, SkiResort.onTheSnow(c.world(), at.x, at.z).getY(), at.z), Zones.FACING,
                 "She waited at the bottom of the ski lift after dark, where you'd get on, and watched you.")) {

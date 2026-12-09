@@ -513,7 +513,8 @@ public final class Country {
         // Read facing back down the path toward whoever's coming: where it goes on to, and where it came from.
         Direction toward = start ? along : along.getOpposite();
         String[] ahead = (start ? w.toSign : w.fromSign).split("\\|"), behind = (start ? w.fromSign : w.toSign).split("\\|");
-        BlockState board = Blocks.MANGROVE_WALL_SIGN.getDefaultState();
+        // Pale boards: the kana come out thin and small, and dark wood swallowed them.
+        BlockState board = Blocks.BIRCH_WALL_SIGN.getDefaultState();
         Direction face = toward.getOpposite();
         plot.sign(x + face.getOffsetX(), y + 2, z + face.getOffsetZ(), face, board, arrow(face, toward) + " " + ahead[0], ahead.length > 1 ? ahead[1] : "");
         plot.sign(x + toward.getOffsetX(), y + 2, z + toward.getOffsetZ(), toward, board, arrow(toward, face) + " " + behind[0], behind.length > 1 ? behind[1] : "");

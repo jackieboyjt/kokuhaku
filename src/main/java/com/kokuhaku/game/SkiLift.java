@@ -169,8 +169,9 @@ final class SkiLift {
         int floor = middle.getY();
         String key = bottom ? "bottom" : "top";
         // The deck, level, a little longer than the wheel, the snow cleared down to it and the ground made up under it.
-        for (int a = -5; a <= 4; a++) {
-            for (int b = -4; b <= 4; b++) {
+        // In half steps: the deck lies across the grid at an angle, and whole steps would miss cells for the snow to come up through.
+        for (double a = -5; a <= 4; a += 0.5) {
+            for (double b = -4; b <= 4; b += 0.5) {
                 BlockPos at = BlockPos.ofFloored(rope.x + dir.x * a + side.x * b, floor, rope.z + dir.z * a + side.z * b);
                 for (int y = floor - 1; y >= floor - 8; y--) {
                     BlockState s = world.getBlockState(at.withY(y));
