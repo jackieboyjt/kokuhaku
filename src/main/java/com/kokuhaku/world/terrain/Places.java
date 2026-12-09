@@ -14,8 +14,8 @@ import net.minecraft.util.math.Direction;
 /**
  * The bigger places out in the country, past the hamlets: Yunotani, a hot-spring town at the head of a valley in the
  * hills west of town; Tsubakizaki lighthouse on the headland far along the coast east of Hamaura; the Inari shrine on
- * the wooded hill above the shore, up a path under a tunnel of red torii; and the old Yamane hospital, empty for
- * years, at the edge of the woods south-west of Tanohara.
+ * the wooded hill above the shore, up a path under a tunnel of red torii; the old Yamane hospital, empty for
+ * years, at the edge of the woods south-west of Tanohara; and the substation off the lane east of town.
  *
  * Planned with the hamlets, the same every run, and joined to the paths the same way: each is a hamlet as far as the
  * country is concerned, levelled into the land on its own yards and built a chunk at a time from the plan alone.
@@ -33,6 +33,7 @@ final class Places {
         c.hamlets.add(new Lighthouse(c));
         c.hamlets.add(new ToriiPath(c));
         c.hamlets.add(new Hospital(c));
+        c.hamlets.add(new Substation(c));
     }
 
     /** The paths out to them, from the paths there are. */
@@ -48,6 +49,8 @@ final class Places {
         c.way(ToriiPath.TWIN, "", "", false, false, ToriiPath.TWIN_ROUTE);
         // From the west end of Tanohara's lane, across the fields to the old hospital. Nobody's put up a sign for it.
         c.way("byouin", Hamlets.TANOHARA, "", false, false, p(-981, 2), p(-992, 12), p(-1004, 30), p(-1016, 54), p(-1025, 80), p(-1030, 100), p(-1033, 111), p(-1042, 112));
+        // Off the lane down the east side of town, a few yards of track to the substation's gate.
+        c.way("henden", Hamlets.TOWN, Substation.SIGN, true, false, p(-399, -12), p(-396, -12), p(-393, -12), p(-391, -12));
         String dump = System.getenv("KOKUHAKU_PLACES_MAP");
         if (dump != null) map(c, dump);
     }

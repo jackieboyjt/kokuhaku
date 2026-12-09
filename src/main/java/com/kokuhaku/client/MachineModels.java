@@ -67,6 +67,11 @@ public final class MachineModels {
 
         @Override
         public void emitBlockQuads(BlockRenderView view, BlockState state, BlockPos pos, Supplier<Random> random, RenderContext ctx) {
+            // With the power off, the windows and screens are as dark as everything else.
+            if (state != null && state.contains(com.kokuhaku.block.MachineBlock.DARK) && state.get(com.kokuhaku.block.MachineBlock.DARK)) {
+                super.emitBlockQuads(view, state, pos, random, ctx);
+                return;
+            }
             ctx.pushTransform(q -> {
                 float u = (q.u(0) + q.u(1) + q.u(2) + q.u(3)) / 4, v = (q.v(0) + q.v(1) + q.v(2) + q.v(3)) / 4;
                 if (u > u0 && u < u1 && v > v0 && v < v1) {

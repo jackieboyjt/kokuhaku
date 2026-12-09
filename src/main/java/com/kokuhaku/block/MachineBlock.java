@@ -25,6 +25,8 @@ import java.util.Map;
  * cell above it, so the top half can be clicked and walked into too.
  */
 public class MachineBlock extends HorizontalFacingBlock {
+    /** Lit machines only: the power's off, so its windows and screens are dark and it gives no light. */
+    public static final net.minecraft.state.property.BooleanProperty DARK = net.minecraft.state.property.BooleanProperty.of("dark");
     private final Map<Direction, VoxelShape> outline = new EnumMap<>(Direction.class), collision = new EnumMap<>(Direction.class);
     private final boolean tall;
 
@@ -36,11 +38,16 @@ public class MachineBlock extends HorizontalFacingBlock {
             outline.put(d, turned(outlineBoxes, d));
             collision.put(d, VoxelShapes.combineAndSimplify(turned(collisionBoxes, d), VoxelShapes.fullCube(), net.minecraft.util.function.BooleanBiFunction.AND));
         }
-        setDefaultState(getStateManager().getDefaultState().with(FACING, Direction.NORTH));
+        setDefaultState(getStateManager().getDefaultState().with(FACING, Direction.NORTH).with(DARK, false));
     }
 
     public boolean tall() {
         return tall;
+    }
+
+    /** Whether it's lit when it has power: the drinks, cigarette and ticket machines. */
+    public boolean lights() {
+        return getDefaultState().getLuminance() > 0;
     }
 
     /** The boxes turned from facing north to facing d, the way the blockstate turns the model. */
@@ -66,7 +73,7 @@ public class MachineBlock extends HorizontalFacingBlock {
 
     @Override
     protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
-        builder.add(FACING);
+        builder.add(FACING, DARK);
     }
 
     @Override

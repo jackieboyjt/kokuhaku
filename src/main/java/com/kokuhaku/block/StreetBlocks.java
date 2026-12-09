@@ -112,7 +112,7 @@ public final class StreetBlocks {
     /** The horizontal three-lamp head, blue-green, yellow and red, hung from the end of the arm. Double: lamps both ways. */
     public static final Block CAR_SIGNAL = register("car_signal", new CarSignal(metal().luminance(s -> s.get(LIGHT) == Light.OFF ? 0 : 10)));
     /** The pedestrian head: the red standing figure over the blue-green walking one, on its post. */
-    public static final Block PED_SIGNAL = register("ped_signal", new PedSignal(metal().luminance(s -> 6)));
+    public static final Block PED_SIGNAL = register("ped_signal", new PedSignal(metal().luminance(s -> s.get(WALK) == Walk.OFF ? 0 : 6)));
 
     /** A concrete telephone pole: plain at the foot, the yellow-and-black band, step bolts higher up, and the cap. */
     public static final Block UTILITY_POLE = register("utility_pole", new UtilityPole(concrete()));

@@ -43,6 +43,8 @@ public class Kokuhaku implements ModInitializer {
         ModBlocks.init();
         com.kokuhaku.block.StreetBlocks.init();
         com.kokuhaku.block.PlaceBlocks.init();
+        com.kokuhaku.block.LightBlocks.init();
+        com.kokuhaku.block.PowerBlocks.init();
         ModItems.init();
         ModSounds.init();
         com.kokuhaku.game.Countryside.init();

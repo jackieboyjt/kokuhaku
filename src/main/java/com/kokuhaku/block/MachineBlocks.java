@@ -32,7 +32,7 @@ public final class MachineBlocks {
     public static final Block DRINK_BLUE = register("drink_machine_blue", upright(12));
     public static final Block DRINK_GREEN = register("drink_machine_green", upright(12));
     public static final Block CIGARETTE = register("cigarette_machine", upright(10));
-    public static final Block TICKET = register("ticket_machine", new MachineBlock(metal().luminance(s -> 9), true,
+    public static final Block TICKET = register("ticket_machine", new MachineBlock(metal().luminance(s -> s.get(MachineBlock.DARK) ? 0 : 9), true,
             new double[][]{{0.3, 0, 3.6, 15.7, 31, 16}}, new double[][]{{0.5, 0, 4, 15.5, 16, 16}}));
     /** Four capsule machines, two on two, on a stand with its sign. alt: the other set of prizes. */
     public static final Block GACHAPON = register("gachapon", new Gachapon(metal()));
@@ -61,7 +61,7 @@ public final class MachineBlocks {
     }
 
     private static MachineBlock upright(int light) {
-        return new MachineBlock(metal().luminance(s -> light), true, UPRIGHT, UPRIGHT_SOLID);
+        return new MachineBlock(metal().luminance(s -> s.get(MachineBlock.DARK) ? 0 : light), true, UPRIGHT, UPRIGHT_SOLID);
     }
 
     /** Forces the class to load so the blocks register during mod init. */
@@ -213,7 +213,7 @@ public final class MachineBlocks {
 
         @Override
         protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
-            builder.add(FACING, ALT);
+            builder.add(FACING, DARK, ALT);
         }
     }
 }
