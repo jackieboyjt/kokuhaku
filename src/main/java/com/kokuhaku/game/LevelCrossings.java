@@ -31,8 +31,8 @@ import java.util.List;
 final class LevelCrossings {
     /** The middle of the line the train runs on, and the ground level. */
     private static final int TRACK_X = -715, GROUND = 22;
-    /** Each crossing's road, as the kerb rows north and south of it. */
-    private static final int[][] ROADS = {{-182, -176}, {-147, -141}, {-87, -79}};
+    /** Each crossing's road, as the kerb rows north and south of it; the last two are Minamidai's, down in the valley (tools/neighbourhood.py). */
+    private static final int[][] ROADS = {{-182, -176}, {-147, -141}, {-87, -79}, {64, 70}, {117, 123}};
     /** How far from the middle of the line a gate or a post may stand, east and west: clear of both tracks. */
     private static final int[] EAST = {-704, -703, -702, -701}, WEST = {-722, -723, -724, -725};
     /** Ticks: the lamps flash in turn this fast, and the gates wait this long after they start before coming down. */

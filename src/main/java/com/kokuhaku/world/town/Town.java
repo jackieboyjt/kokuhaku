@@ -50,7 +50,7 @@ public final class Town {
             "Music", "Home Economics", "Homeroom 2-A", "Homeroom 2-B", "", ""};
     public static final int LOCKERS = 42;
     /** Crossings are three blocks wide, so one each side of the line is the stripes; two takes in a wide turn. */
-    private static final int CROSSING_COUNT = 20, ON_THE_STRIPES = 1;
+    private static final int CROSSING_COUNT = 26, ON_THE_STRIPES = 1;
     public static final int WIDE_TURN = 2;
 
     /** bedHead/bedFoot are the two blocks of the home's bed; a and b are opposite corners of the bedroom. */
@@ -149,6 +149,7 @@ public final class Town {
         if (world != null) TownEdge.dress(world);
         if (world != null) TownEdge.drain(world);
         if (world != null) Greenery.grow(world);
+        if (world != null) Neighbourhood.build(world);
         if (world != null) Streetscape.dress(world);
         if (world != null) HouseBuilder.build(world, this);
         // KOKUHAKU_SCHOOL_BARE=1, developer testing only: the school as the map has it, to compare.
