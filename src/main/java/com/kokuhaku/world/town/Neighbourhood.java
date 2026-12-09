@@ -69,7 +69,7 @@ final class Neighbourhood {
         // The ground first, under everything; then the surfaces; then what stands on them.
         for (String[] l : spec) {
             if (Set.of("ROAD", "PAVE", "LANE", "PATH", "STREAM", "PARK", "GREEN").contains(l[0])) n.level(n.box(l));
-            if (l[0].equals("HOUSE")) n.levelLot(n.box(l));
+            if (l[0].equals("HOUSE") || l[0].equals("FLATS")) n.levelLot(n.box(l));
         }
         n.retainingWalls();
         for (String[] l : spec) {
@@ -92,12 +92,14 @@ final class Neighbourhood {
                     n.fill(b, STREET, Blocks.AIR.getDefaultState());
                 }
                 case "TUNNEL" -> n.tunnel(b);
+                case "OPEN" -> n.open(b);
                 case "HOUSE" -> n.house(b, Direction.byName(switch (l[5]) {
                     case "N" -> "north";
                     case "S" -> "south";
                     case "E" -> "east";
                     default -> "west";
                 }), Integer.parseInt(l[6]), Integer.parseInt(l[7]), Integer.parseInt(l[8]));
+                case "FLATS" -> n.flats(b, Direction.byName(l[5].equals("N") ? "north" : l[5].equals("E") ? "east" : l[5].equals("W") ? "west" : "south"), Integer.parseInt(l[6]));
                 case "PARK" -> n.park(b);
                 case "GREEN" -> n.green(b);
                 default -> {
@@ -109,6 +111,7 @@ final class Neighbourhood {
             int[] b = n.box(l);
             if (l[0].equals("PAINT")) n.paint(b);
             if (l[0].equals("ZEBRA")) n.zebra(b, l[5].equals("Z"));
+            if (l[0].equals("BED")) n.bed(Integer.parseInt(l[1]), Integer.parseInt(l[2]), Integer.parseInt(l[3]), Integer.parseInt(l[4]));
         }
         com.kokuhaku.Kokuhaku.LOG.info("Neighbourhood: Minamidai built, {} houses ({} left as hillside), {} blocks, in {} ms",
                 n.houses, n.skipped, n.placed, System.currentTimeMillis() - started);
@@ -516,6 +519,36 @@ final class Neighbourhood {
         return state(lot.x(u, v), y, lot.z(u, v));
     }
 
+    /** A way through whatever stands there at head height (a railing, a hedge), paved, the ends of what's cut tidied up. */
+    private void open(int[] b) {
+        for (int x = b[0]; x <= b[2]; x++) {
+            for (int z = b[1]; z <= b[3]; z++) {
+                set(x, SURFACE, z, Blocks.BRICKS.getDefaultState());
+                for (int y = STREET; y <= STREET + 3; y++) set(x, y, z, Blocks.AIR.getDefaultState());
+            }
+        }
+        for (int x = b[0] - 1; x <= b[2] + 1; x++) {
+            for (int z = b[1] - 1; z <= b[3] + 1; z++) {
+                for (int y = STREET; y <= STREET + 3; y++) {
+                    BlockPos p = new BlockPos(x, y, z);
+                    BlockState s = world.getBlockState(p), joined = Block.postProcessState(s, world, p);
+                    if (joined != s) world.setBlockState(p, joined, FLAGS);
+                }
+            }
+        }
+    }
+
+    private static final Block[] BEDS = {Blocks.LIGHT_BLUE_BED, Blocks.WHITE_BED, Blocks.PINK_BED, Blocks.GRAY_BED, Blocks.GREEN_BED, Blocks.YELLOW_BED};
+
+    /** Somebody's bed, against the back wall downstairs: the town's list of homes has it as theirs. */
+    private void bed(int hx, int hz, int fx, int fz) {
+        Direction facing = Direction.fromVector(Integer.signum(hx - fx), 0, Integer.signum(hz - fz));
+        if (facing == null) return;
+        BlockState bed = BEDS[hash(hx, hz, 9) % BEDS.length].getDefaultState().with(net.minecraft.block.BedBlock.FACING, facing);
+        set(fx, STREET, fz, bed.with(net.minecraft.block.BedBlock.PART, net.minecraft.block.enums.BedPart.FOOT));
+        set(hx, STREET, hz, bed.with(net.minecraft.block.BedBlock.PART, net.minecraft.block.enums.BedPart.HEAD));
+    }
+
     private void house(int[] b, Direction front, int yard, int depth, int seed) {
         Lot lot = new Lot(b[0], b[1], b[2], b[3], front);
         // Left as hillside: the lot wasn't levelled.
@@ -602,7 +635,7 @@ final class Neighbourhood {
             put(lot, w / 2, y, v1, pane);
             put(lot, w / 2 - 1, y, v1, pane);
         }
-        // The front door, a step up to it and a little tiled roof over it.
+        // The front door, and a little tiled roof over it.
         Direction in = out.getOpposite();
         BlockState lower = Blocks.DARK_OAK_DOOR.getDefaultState().with(DoorBlock.FACING, in).with(DoorBlock.HINGE, DoorHinge.LEFT).with(DoorBlock.HALF, DoubleBlockHalf.LOWER);
         put(lot, door, b0, v0, lower);
@@ -610,8 +643,9 @@ final class Neighbourhood {
         // Beside the door, a frosted panel to light the hall.
         put(lot, door + 1, b0, v0, style[0] == Blocks.DARK_OAK_PLANKS ? Blocks.DARK_OAK_PLANKS.getDefaultState() : style[0].getDefaultState());
         put(lot, door + 1, b0 + 1, v0, Blocks.WHITE_STAINED_GLASS_PANE.getDefaultState().with(paneSide(along), true).with(paneSide(along.getOpposite()), true));
-        put(lot, door, b0, v0 - 1, Blocks.SMOOTH_STONE_SLAB.getDefaultState());
-        put(lot, door + 1, b0, v0 - 1, Blocks.SMOOTH_STONE_SLAB.getDefaultState());
+        // The doorstep's flush with the path: a step up would shut the door off from the street for anyone working out which way is out.
+        put(lot, door, SURFACE, v0 - 1, Blocks.SMOOTH_STONE.getDefaultState());
+        put(lot, door + 1, SURFACE, v0 - 1, Blocks.SMOOTH_STONE.getDefaultState());
         for (int du = -1; du <= 2; du++) put(lot, door + du, b0 + 2, v0 - 1, HouseBlocks.of(HouseBlocks.PORCH_ROOF, out, seed % 2));
         // The balcony: a slab floor over the front door's side of the house, railings round it.
         if (balcony && v0 >= 2) {
@@ -624,6 +658,116 @@ final class Neighbourhood {
             }
         }
         roof(lot, u0, u1, v0, v1, top, gable, colour, style[1]);
+    }
+
+    /** A storey of the flats, floor to floor. */
+    private static final int FLAT_STOREY = 3, BAY = 4;
+
+    /**
+     * A block of flats, the mid-rise kind at the edge of any Japanese town: white render, a balcony along every
+     * floor at the front behind a frosted glass screen, a concrete fin between each flat's balcony, sliding windows
+     * full width behind, the stair tower at one end in glass, an open corridor along the back, and a flat roof with
+     * a parapet. The ground floor has the entrance with its glass doors, under a canopy.
+     */
+    private void flats(int[] b, Direction front, int storeys) {
+        Lot lot = new Lot(b[0], b[1], b[2], b[3], front);
+        if (!levelled.contains(key(b[0], b[1])) || !levelled.contains(key(b[2], b[3]))) return;
+        int w = lot.width(), d = lot.depth();
+        // The building stands back a row from the front: that row is the balconies.
+        int v0 = 1, v1 = d - 2, u0 = 0, u1 = w - 1, top = STREET + storeys * FLAT_STOREY, stair = u1 - 1;
+        Direction along = lot.along(), out = front, in = front.getOpposite();
+        BlockState wall = Blocks.WHITE_CONCRETE.getDefaultState(), band = Blocks.SMOOTH_STONE.getDefaultState(),
+                fin = Blocks.LIGHT_GRAY_CONCRETE.getDefaultState(), floor = Blocks.SMOOTH_STONE.getDefaultState();
+        BlockState pane = Blocks.GLASS_PANE.getDefaultState().with(paneSide(along), true).with(paneSide(along.getOpposite()), true);
+        BlockState frosted = Blocks.WHITE_STAINED_GLASS_PANE.getDefaultState().with(paneSide(along), true).with(paneSide(along.getOpposite()), true);
+        BlockState sidePane = Blocks.GLASS_PANE.getDefaultState().with(paneSide(out), true).with(paneSide(in), true);
+        for (int u = 0; u < w; u++) for (int v = 0; v < d; v++) put(lot, u, SURFACE, v, Blocks.GRASS_BLOCK.getDefaultState());
+        // The shell, floor by floor.
+        for (int u = u0; u <= u1; u++) {
+            for (int v = v0; v <= v1; v++) {
+                boolean edge = u == u0 || u == u1 || v == v0 || v == v1;
+                put(lot, u, SURFACE, v, floor);
+                for (int y = STREET; y <= top; y++) {
+                    int k = (y - STREET) % FLAT_STOREY;
+                    BlockState s;
+                    if (y == top) s = edge ? band : Blocks.LIGHT_GRAY_CONCRETE.getDefaultState();
+                    else if (k == FLAT_STOREY - 1 && y > STREET) s = edge ? band : floor;
+                    else if (!edge) s = Blocks.AIR.getDefaultState();
+                    else s = wall;
+                    put(lot, u, y, v, s);
+                }
+                if (!edge && (u - u0) % BAY == 2 && v == (v0 + v1) / 2) {
+                    for (int f = 0; f < storeys; f++) if ((u * 7 + f * 3) % 5 != 0) put(lot, u, STREET + f * FLAT_STOREY + 1, v, Blocks.LIGHT.getDefaultState().with(net.minecraft.block.LightBlock.LEVEL_15, 10));
+                }
+            }
+        }
+        for (int u = u0 + 1; u < stair - 1; u++) put(lot, u, top, v0 - 1, band);
+        // The parapet round the roof.
+        for (int u = u0; u <= u1; u++) for (int v = v0; v <= v1; v++) {
+            if (u == u0 || u == u1 || v == v0 || v == v1) put(lot, u, top + 1, v, Blocks.SMOOTH_STONE_SLAB.getDefaultState());
+        }
+        // The stair tower at the far end: glass up the front, its own door at the bottom.
+        for (int f = 0; f < storeys; f++) {
+            int y0 = STREET + f * FLAT_STOREY;
+            // Front: each flat's balcony, its sliding windows, and a fin between it and the next.
+            for (int u = u0 + 1; u <= u1 - 1; u++) {
+                boolean finHere = (u - u0) % BAY == 0;
+                if (u >= stair - 1) {
+                    // The stair tower: glass the height of it.
+                    for (int y = y0; y < y0 + 2; y++) put(lot, u, y, v0, u == stair - 1 ? wall : pane);
+                    continue;
+                }
+                if (f == 0 && u <= 4) continue;
+                if (!finHere) for (int y = y0; y < y0 + 2; y++) put(lot, u, y, v0, pane);
+                // The balcony out front: its floor, a frosted screen along it, and the fin between flats.
+                if (f > 0) {
+                    put(lot, u, y0 - 1, v0 - 1, band);
+                    put(lot, u, y0, v0 - 1, finHere ? fin : frosted);
+                    if (finHere) put(lot, u, y0 + 1, v0 - 1, fin);
+                }
+            }
+            // The back: a small window for each flat's kitchen, and its door off the corridor.
+            for (int u = u0 + 1; u <= u1 - 1; u++) {
+                int bay = (u - u0) % BAY;
+                if (u >= stair - 1) continue;
+                if (bay == 1) {
+                    BlockState door = Blocks.IRON_DOOR.getDefaultState().with(DoorBlock.FACING, front).with(DoorBlock.HALF, DoubleBlockHalf.LOWER);
+                    put(lot, u, y0, v1, door);
+                    put(lot, u, y0 + 1, v1, door.with(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+                } else if (bay == 3) {
+                    put(lot, u, y0 + 1, v1, frosted);
+                }
+                // The corridor along the back, a walkway with a solid parapet.
+                if (f > 0) {
+                    put(lot, u, y0 - 1, v1 + 1, Blocks.SMOOTH_STONE_SLAB.getDefaultState().with(SlabBlock.TYPE, SlabType.TOP));
+                    put(lot, u, y0, v1 + 1, Blocks.SMOOTH_STONE_SLAB.getDefaultState());
+                }
+            }
+            // The ends: a window each floor.
+            for (int u : new int[]{u0, u1}) put(lot, u, y0 + 1, (v0 + v1) / 2, sidePane);
+        }
+        // The entrance on the ground floor at the front, under a canopy: glass doors, and the block's name.
+        for (int u = 1; u <= 4; u++) {
+            for (int y = STREET; y < STREET + 2; y++) put(lot, u, y, v0, u == 2 || u == 3 ? Blocks.AIR.getDefaultState() : pane);
+            put(lot, u, STREET + 2, v0 - 1, Blocks.SMOOTH_STONE_SLAB.getDefaultState().with(SlabBlock.TYPE, SlabType.TOP));
+            put(lot, u, SURFACE, v0 - 1, Blocks.SMOOTH_STONE.getDefaultState());
+            put(lot, u, SURFACE, v0, Blocks.SMOOTH_STONE.getDefaultState());
+        }
+        BlockState glassDoor = Blocks.IRON_DOOR.getDefaultState().with(DoorBlock.FACING, in).with(DoorBlock.HALF, DoubleBlockHalf.LOWER);
+        put(lot, 2, STREET, v0, glassDoor.with(DoorBlock.HINGE, DoorHinge.LEFT));
+        put(lot, 2, STREET + 1, v0, glassDoor.with(DoorBlock.HINGE, DoorHinge.LEFT).with(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+        put(lot, 3, STREET, v0, glassDoor.with(DoorBlock.HINGE, DoorHinge.RIGHT));
+        put(lot, 3, STREET + 1, v0, glassDoor.with(DoorBlock.HINGE, DoorHinge.RIGHT).with(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+        // On the roof: the water tank on its stand, and the lift motor room.
+        for (int du = 0; du < 3; du++) for (int dv = 0; dv < 3; dv++) {
+            put(lot, u1 - 3 + du, top + 1, v0 + 1 + dv, Blocks.LIGHT_GRAY_CONCRETE.getDefaultState());
+            put(lot, u1 - 3 + du, top + 2, v0 + 1 + dv, Blocks.LIGHT_GRAY_CONCRETE.getDefaultState());
+        }
+        put(lot, 4, top + 1, v1 - 2, Blocks.IRON_BARS.getDefaultState());
+        put(lot, 5, top + 1, v1 - 2, Blocks.IRON_BARS.getDefaultState());
+        put(lot, 4, top + 2, v1 - 2, Blocks.WHITE_TERRACOTTA.getDefaultState());
+        put(lot, 5, top + 2, v1 - 2, Blocks.WHITE_TERRACOTTA.getDefaultState());
+        houses++;
     }
 
     private static net.minecraft.state.property.BooleanProperty paneSide(Direction d) {

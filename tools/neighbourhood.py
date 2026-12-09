@@ -48,7 +48,7 @@ LANE_Z = (96, 98)          # a narrow lane west off S1, asphalt with no kerbs
 LANE_X = (-800, -744)
 RIVER = (-807, -804)       # the stream's water, and the path along it
 RIVER_PATH = (-803, -801)
-RIVER_Z = (40, 132)
+RIVER_Z = (26, 132)
 TUNNEL_X = (-744, -739)    # inside: walls one further out each side
 TUNNEL_Z = (-30, 20)
 
@@ -78,7 +78,18 @@ rect('LANE', LANE_X[0], LANE_Z[0], LANE_X[1], LANE_Z[1])
 rect('STREAM', RIVER[0], RIVER_Z[0], RIVER[1], RIVER_Z[1])
 rect('PATH', RIVER_PATH[0], RIVER_Z[0], RIVER_PATH[1], RIVER_Z[1])
 rect('TUNNEL', TUNNEL_X[0], TUNNEL_Z[0], TUNNEL_X[1], TUNNEL_Z[1], claim=False)
+# The old town's south pavement has a railing along it: a gap in it, paved through to the tunnel's mouth.
+rect('OPEN', TUNNEL_X[0], -32, TUNNEL_X[1], -31)
 # A small park off the square by the tunnel mouth, on the levelled foot of the hill.
+# A block of flats, five storeys, at the foot of the ridge beside the park, its balconies to the south; a path from
+# its doors to the riverside path.
+rect('FLATS', -797, 23, -777, 34, 'S', 5)
+rect('PATH', -800, 35, -793, 36)
+# Two more on the old town's west edge, on the open ground past the west street, facing it across front gardens,
+# with a way through the railing to each one's doors. (Pavements.java has moved that railing out by then.)
+for z1, z2, storeys in ((-160, -140, 4), (-125, -103, 5)):
+    rect('FLATS', -793, z1, -782, z2, 'E', storeys, claim=False)
+    rect('OPEN', -781, z1 + 2, -774, z1 + 3, claim=False)
 rect('PARK', -774, 24, -758, 44)
 
 
@@ -130,6 +141,7 @@ crossing(W, S3_ROAD[0], W, S3_ROAD[1])
 # a strip of garden, and the house. Sizes and finishes vary from a seed per lot.
 FACING = {'N': (0, -1), 'S': (0, 1), 'E': (1, 0), 'W': (-1, 0)}
 lots = []
+houses = []
 
 
 def lot_row(front, edge, a, b, seed=0, most=99):
@@ -162,6 +174,7 @@ def lot_row(front, edge, a, b, seed=0, most=99):
             if free(x1 - 1, z1, x2 + 1, z2) if front in 'NS' else free(x1, z1 - 1, x2, z2 + 1):
                 rect('HOUSE', x1, z1, x2, z2, front, yard, depth, h)
                 lots.append((x1, z1, x2, z2))
+                houses.append((x1, z1, x2, z2, front, yard, depth, h))
                 n += width + gap
                 placed = True
                 break
@@ -200,6 +213,7 @@ lot_row('S', S3_N[0] - 1, S3_X[0] + 6, S1_W[0] - 2, seed=44)
 
 # ------------------------------------------------------------------ walkways for town.txt
 nodes, links, index = [], [], {}
+gates = set()
 
 
 def node(x, z, y=Y, soft=0):
@@ -254,11 +268,42 @@ for (x1, z1, x2, z2) in crossings:
     else:
         link(node(x1 - 2, z1), node(x2 + 2, z1))
 
+# Homes: every other house has somebody living in it, a bed against the back wall downstairs. The way in runs from
+# the hall, out through the front door and down the garden path, to the pavement past the gate.
+def lot_xz(h, u, v):
+    """The same frame as Neighbourhood.Lot: u along the street, v back from the front of the lot."""
+    x1, z1, x2, z2, front = h[:5]
+    return {'S': (x1 + u, z2 - v), 'N': (x2 - u, z1 + v), 'E': (x2 - v, z1 + u), 'W': (x1 + v, z2 - u)}[front]
+
+
+home_specs = []
+for n_house, h in enumerate(houses):
+    if n_house % 2:
+        continue
+    x1, z1, x2, z2, front, yard, depth, seed = h
+    w = (x2 - x1 + 1) if front in 'NS' else (z2 - z1 + 1)
+    v0, v1 = yard, yard + depth - 1
+    door = 1 if (seed >> 12) % 2 == 0 else w - 3
+    bu = w - 2 if door <= 1 else 1
+    head, foot = lot_xz(h, bu, v1 - 1), lot_xz(h, bu, v1 - 2)
+    spec.append('BED %d %d %d %d' % (head + foot))
+    inside = node(*lot_xz(h, door, v0 + 2))
+    porch = node(*lot_xz(h, door, max(0, v0 - 2)))
+    gate = node(*lot_xz(h, door, -1))
+    link(inside, porch)
+    link(porch, gate)
+    a, b = lot_xz(h, 1, v0 + 1), lot_xz(h, w - 2, v1 - 1)
+    home_specs.append((head, foot, a, b, inside))
+    gates.add(gate)
+
 # Lines that meet at a corner or a crossing's end are joined wherever two of their points are close.
 linked = set(tuple(sorted(l)) for l in links)
+in_lot = lambda x, z: any(l[0] <= x <= l[2] and l[1] <= z <= l[3] for l in lots)
 for i, (ax, ay, az, _) in enumerate(nodes):
     for j in range(i + 1, len(nodes)):
         bx, by, bz, _ = nodes[j]
+        if in_lot(ax, az) or in_lot(bx, bz):
+            continue
         if ay == by and (ax - bx) ** 2 + (az - bz) ** 2 <= 16 and (i, j) not in linked:
             links.append((i, j))
             linked.add((i, j))
@@ -309,9 +354,11 @@ out = [BEGIN]
 out += ['NODE %d %d %d %d' % f for f in fresh]
 out += ['LINK %d %d' % (remap[a], remap[b]) for a, b in links if remap[a] != remap[b]]
 out += ['LINK %d %d' % e for e in extra]
+out += ['HOME %d %d %d %d %d %d %d %d %d %d' % (hd[0], Y, hd[1], ft[0], ft[1], a[0], a[1], b[0], b[1], remap[i]) for hd, ft, a, b, i in home_specs]
 out += ['CROSS %d %d %d %d' % c for c in crossings]
 out += [END]
 # NODE lines must come before anything that counts them: the block goes in after the old nodes... but LINK, HOME and
 # CROSS lines only refer to nodes by index, so after everything is fine, as long as old indices don't move.
 open(TOWN, 'w').write('\n'.join(town + out) + '\n')
+print('%d homes' % len(home_specs))
 print('%d spec lines, %d houses, %d new nodes, %d links, %d crossings, joined at %s' % (len(spec), len(lots), len(fresh), len(links) + len(extra), len(crossings), extra))

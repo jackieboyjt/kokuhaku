@@ -552,6 +552,12 @@ public final class RunManager {
                 }
             }
             if (house == null) house = choices.get(0);
+            // KOKUHAKU_HOME=n, developer testing only: the first player lives in home n's house.
+            String forced = i == 0 ? System.getenv("KOKUHAKU_HOME") : null;
+            if (forced != null) {
+                int want = Integer.parseInt(forced);
+                for (List<Town.Home> c : choices) if (c.stream().anyMatch(h -> h.index() == want)) house = c;
+            }
             choices.remove(house);
             homes[Roster.TOTAL + i] = house.get(0).index();
             Kokuhaku.LOG.info("Player {}'s house: home {}, {} bedroom(s), nobody else in it", i, house.get(0).index(), house.size());
