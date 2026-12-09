@@ -423,7 +423,8 @@ public class KokuhakuTitleScreen extends Screen {
         context.drawCenteredTextWithShadow(textRenderer, KokuhakuClient.menuText(line), 0, 0, flicker);
         context.getMatrices().pop();
 
-        if (idle >= IDLE_QUIT_MS && !quitting) {
+        // Not while the dev shots are pressing the shaders switch: a headless client is far too slow for it.
+        if (idle >= IDLE_QUIT_MS && !quitting && System.getenv("KOKUHAKU_MENUSHOTS2") == null) {
             quitting = true;
             client.scheduleStop();
         }

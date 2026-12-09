@@ -107,7 +107,11 @@ public final class Shaders {
         try {
             Object config = config();
             Class<?> k = config.getClass();
-            if (c.profile() != null) profile(c.file(), c.profile());
+            iris().getMethod("clearShaderPackOptionQueue").invoke(null);
+            if (c.profile() != null) {
+                java.util.Properties set = profile(c.file(), c.profile());
+                if (set != null) iris().getMethod("queueShaderPackOptionsFromProperties", java.util.Properties.class).invoke(null, set);
+            }
             Files.writeString(FabricLoader.getInstance().getConfigDir().resolve(PICKED), c.label());
             if (c.file() != null) k.getMethod("setShaderPackName", String.class).invoke(config, c.file());
             k.getMethod("setShadersEnabled", boolean.class).invoke(config, c.file() != null);
@@ -121,35 +125,26 @@ public final class Shaders {
     }
 
     /**
-     * Writes one of the pack's own profiles into its options file, where Iris keeps what's been changed: each option
-     * the profile names, as the profile has it. Anything else already in there is kept.
+     * One of the pack's own profiles, as the settings it makes: each option the profile names, as the profile has it.
+     * Iris is given them as if they'd been set in its shader menu, so they're applied on the reload and kept.
      */
-    private static void profile(String file, String profile) throws Exception {
+    private static java.util.Properties profile(String file, String profile) throws Exception {
         String line = null;
         try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(packs().resolve(file).toFile())) {
             var entry = zip.getEntry("shaders/shaders.properties");
-            if (entry == null) return;
+            if (entry == null) return null;
             for (String l : new String(zip.getInputStream(entry).readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).split("\\R")) {
                 if (l.replace(" ", "").startsWith("profile." + profile + "=")) line = l.substring(l.indexOf('=') + 1);
             }
         }
-        if (line == null) return;
-        java.util.LinkedHashMap<String, String> set = new java.util.LinkedHashMap<>();
+        if (line == null) return null;
+        java.util.Properties set = new java.util.Properties();
         for (String token : line.trim().split("\\s+")) {
             if (token.isEmpty() || token.startsWith("profile.")) continue;
-            if (token.contains("=")) set.put(token.substring(0, token.indexOf('=')), token.substring(token.indexOf('=') + 1));
-            else if (token.startsWith("!")) set.put(token.substring(1), "false");
-            else set.put(token, "true");
+            if (token.contains("=")) set.setProperty(token.substring(0, token.indexOf('=')), token.substring(token.indexOf('=') + 1));
+            else if (token.startsWith("!")) set.setProperty(token.substring(1), "false");
+            else set.setProperty(token, "true");
         }
-        Path options = packs().resolve(file + ".txt");
-        List<String> out = new ArrayList<>();
-        if (Files.exists(options)) {
-            for (String l : Files.readAllLines(options)) {
-                int eq = l.indexOf('=');
-                if (eq < 0 || !set.containsKey(l.substring(0, eq).trim())) out.add(l);
-            }
-        }
-        set.forEach((k, v) -> out.add(k + "=" + v));
-        Files.write(options, out);
+        return set;
     }
 }
