@@ -877,8 +877,10 @@ public final class Countryside {
                 Vec3d now = e.getPos();
                 stillFor = lastPos != null && lastPos.squaredDistanceTo(now) < 0.25 ? stillFor + 1 : 0;
                 lastPos = now;
-                if (stillFor > 4 && !watched(live.world, now, SEEN_FROM)) {
-                    Vec3d to = target();
+                Vec3d to = target();
+                // Caught on the jetty a few yards short: nobody notices it nudged the last bit.
+                boolean nearly = to != null && to.squaredDistanceTo(now) < 36;
+                if (stillFor > 4 && (nearly || !watched(live.world, now, SEEN_FROM))) {
                     if (to != null) e.refreshPositionAndAngles(to.x, to.y, to.z, e.getYaw(), 0f);
                     stillFor = 0;
                 }

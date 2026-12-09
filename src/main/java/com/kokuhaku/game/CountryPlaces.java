@@ -355,10 +355,10 @@ final class CountryPlaces {
                 .ground("hull", -404, 21, 186, -90f).ground("coop", -374, 22, 165, 0f).ground("coop-2", -372, 22, 165, 30f).ground("shop", -401, 22, 152, 0f);
         h.way("j1", "mend-1").way("j1", "mend-2").way("j0", "mend-3").way("beach", "hull").way("se", "coop", "coop-2").way("x", "shop");
         // The boat: tied up off the corner of the quay, out past the rock with the torii, to the fishing ground.
-        h.ground("board", -362, 22, 178).air("moor", -359.5, 19.4, 181.5, 180f)
-                .air("o1", -357, 19.4, 193).air("o2", -366, 19.4, 210).air("o3", -380, 19.4, 232);
+        h.ground("board", -362, 22, 178).air("moor", -357.5, 19.4, 180.5, 180f)
+                .air("o0", -356.5, 19.4, 184.5).air("o1", -357, 19.4, 193).air("o2", -366, 19.4, 210).air("o3", -380, 19.4, 232);
         h.way("j2", "board");
-        h.boat("boat", "boatman", "moor", "board", "o1", "o2", "o3");
+        h.boat("boat", "boatman", "moor", "board", "o0", "o1", "o2", "o3");
         // Where the birds go.
         h.top("bollard-1", -362, 178).top("bollard-2", -348, 187).top("light", -352, 180).top("roof-net", -410, 170)
                 .top("coop-roof", -374, 170).top("lamp-x", -372, 152).top("lamp-n", -396, 126)
