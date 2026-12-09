@@ -32,3 +32,4 @@ tools/launcher/map.txt.bak
 # Local tool output
 /logs/
 /.claude/worktrees/
+__pycache__/
