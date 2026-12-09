@@ -61,6 +61,8 @@ public final class DevShots {
             }
             // The title screen's shaders switch, pressed round every setting, with a look at each.
             if ("shaders".equals(System.getenv("KOKUHAKU_MENUSHOTS2"))) {
+                // Shaders make a headless client slow: the mouse wanders so the menu doesn't give up on us.
+                org.lwjgl.glfw.GLFW.glfwSetCursorPos(client.getWindow().getHandle(), 400 + menuShot % 2, 300);
                 if (menuShot % 150 == 60) take();
                 if (menuShot % 150 == 80 && menuShot < 800) {
                     for (var child : title.children()) {
