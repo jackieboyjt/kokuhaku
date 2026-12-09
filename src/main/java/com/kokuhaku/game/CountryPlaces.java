@@ -342,25 +342,25 @@ final class CountryPlaces {
         h.ground("n", -397, 22, 128).ground("x", -397, 22, 150).ground("xw", -409, 22, 150).ground("x-a", -391, 22, 150)
                 .ground("xc", -381, 22, 151).ground("xe", -376, 22, 151)
                 .ground("s", -397, 22, 164).ground("sw", -410, 22, 164).ground("se", -376, 22, 164)
-                .ground("quay", -370, 22, 172).ground("quay-s", -370, 22, 176).ground("j0", -370, 22, 180).ground("j1", -363, 22, 180).ground("j2", -355, 22, 180)
+                .ground("quay", -370, 22, 172).ground("quay-s", -370, 22, 176).ground("j0", -369, 22, 177).ground("j1", -365, 22, 177).ground("j2", -362, 22, 177)
                 .ground("lane-end", -397, 22, 177).ground("beach", -399, 21, 182);
         h.way("n", "x", "s", "lane-end", "beach").way("xw", "x", "x-a", "xc", "xe").way("sw", "s", "se", "quay", "quay-s", "j0", "j1", "j2");
         // Their doors, front and inside.
         h.ground("a-door", -391, 22, 149).ground("a-in", -391, 23, 145).ground("b-door", -409, 22, 152).ground("b-in", -409, 23, 156)
                 .ground("c-door", -381, 22, 153).ground("c-in", -381, 23, 157);
         h.way("x-a", "a-door", "a-in").way("xw", "b-door", "b-in").way("xc", "c-door", "c-in");
-        // Sat on the edge of the jetty, legs over the water; the boats pulled up on the sand; the co-op; the tobacco shop.
-        h.seat("mend-1", -365.5, 22, 181.75, 0f).seat("mend-2", -361.5, 22, 181.75, 0f).seat("mend-3", -367.5, 22, 181.75, 0f)
-                .seat("cat-jetty", -363.5, 22, 180.6, 10f)
+        // Sat on the edge of the quay, legs over the side; the boats pulled up on the sand; the co-op; the tobacco shop.
+        h.seat("mend-1", -365.5, 21, 178.75, 0f).seat("mend-2", -363.5, 21, 178.75, 0f).seat("mend-3", -367.5, 21, 178.75, 0f)
+                .seat("cat-jetty", -369.5, 21, 178.6, 10f)
                 .ground("hull", -404, 21, 186, -90f).ground("coop", -374, 22, 165, 0f).ground("coop-2", -372, 22, 165, 30f).ground("shop", -401, 22, 152, 0f);
         h.way("j1", "mend-1").way("j1", "mend-2").way("j0", "mend-3").way("beach", "hull").way("se", "coop", "coop-2").way("x", "shop");
-        // The boat: tied up off the end of the jetty, out past the rock with the torii, to the fishing ground.
-        h.ground("board", -354, 22, 181).air("moor", -354.5, 19.4, 184.5, 180f)
+        // The boat: tied up off the corner of the quay, out past the rock with the torii, to the fishing ground.
+        h.ground("board", -362, 22, 178).air("moor", -359.5, 19.4, 181.5, 180f)
                 .air("o1", -357, 19.4, 193).air("o2", -366, 19.4, 210).air("o3", -380, 19.4, 232);
         h.way("j2", "board");
         h.boat("boat", "boatman", "moor", "board", "o1", "o2", "o3");
         // Where the birds go.
-        h.top("bollard-1", -364, 179).top("bollard-2", -356, 181).top("light", -352, 180).top("roof-net", -410, 170)
+        h.top("bollard-1", -362, 178).top("bollard-2", -348, 187).top("light", -352, 180).top("roof-net", -410, 170)
                 .top("coop-roof", -374, 170).top("lamp-x", -372, 152).top("lamp-n", -396, 126)
                 .air("cove", -366, 31, 202).air("cove-2", -386, 29, 196).air("sea", -330, 52, 270).air("hills", -425, 72, 100);
 
@@ -431,8 +431,8 @@ final class CountryPlaces {
         k.way("gate", "mid", "hall-step", "hall-in").way("mid", "s1").way("mid", "s2").way("mid", "s3")
                 .way("mid", "west", "s4", "s6").way("mid", "east", "s5", "s7", "ne", "back", "back-out").way("east", "bell");
         // Through the gap in the east wall, up onto the cemetery's terrace, along the first aisle.
-        k.ground("cem-in", -268, 41, -138).ground("cem-top", -263, 42, -138)
-                .ground("grave-1", -263, 42, g1, -90f).ground("grave-2", -263, 42, g2, -90f).ground("cem-s", -263, 42, -122);
+        k.ground("cem-in", -267, 41, -138).ground("cem-top", -260, 47, -138)
+                .ground("grave-1", -263, 46, g1, -90f).ground("grave-2", -263, 46, g2, -90f).ground("cem-s", -263, 46, -122);
         k.way("east", "cem-in", "cem-top", "grave-1", "grave-2", "cem-s");
         k.seat("veranda", -277.5, 43, -133.5, 180f);
         k.top("wall-w", -296, -130).top("wall-n", -290, -145).top("tower", -273, -139).top("stone-1", -262, g1).top("stone-2", -258, -137)

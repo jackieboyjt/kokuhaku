@@ -141,7 +141,7 @@ public final class Countryside {
 
     /** Every tick of a run: wakes the places someone's near, puts the rest to sleep, and moves everyone along. */
     public static void tick(MinecraftServer server, RunState s, int ticks) {
-        long started = System.nanoTime();
+        long started = cpu();
         ServerWorld world = server.getOverworld();
         if (!stray.isEmpty()) {
             for (Entity e : stray) if (!e.isRemoved()) e.discard();
@@ -149,6 +149,8 @@ public final class Countryside {
         }
         int minute = clock(s);
         boolean think = ticks % THINK_EVERY == 0;
+        if (think) probe(world);
+        resolving = 0;
         if (think) {
             for (Place p : PLACES) {
                 double near = nearest(world, p.x, p.z);
@@ -163,8 +165,13 @@ public final class Countryside {
                 }
             }
         }
-        for (Live l : live.values()) l.tick(s, minute, think);
-        long took = System.nanoTime() - started;
+        for (Live l : live.values()) {
+            long t0 = cpu();
+            l.tick(s, minute, think);
+            long took = cpu() - t0;
+            if (LOG && took > 20_000_000) Kokuhaku.LOG.info("Countryside: {} took {} ms (thinking {})", l.place.name, took / 1_000_000, think);
+        }
+        long took = cpu() - started;
         spent += took;
         worst = Math.max(worst, took);
         if (++timed % LOG_EVERY == 0) {
@@ -177,10 +184,49 @@ public final class Countryside {
                     else animals++;
                 }
             }
-            Kokuhaku.LOG.info("Countryside: {} awake {}, {} people, {} animals, {} birds out; {} us a tick on average, {} us at worst",
+            Kokuhaku.LOG.info("Countryside: {} awake {}, {} people, {} animals, {} birds out; {} us of the server's time a tick on average, {} us at worst",
                     live.size(), live.keySet(), people, animals, birds, spent / LOG_EVERY / 1000.0, worst / 1000.0);
             spent = 0;
             worst = 0;
+        }
+    }
+
+    private static final java.lang.management.ThreadMXBean THREADS = java.lang.management.ManagementFactory.getThreadMXBean();
+
+    /** Time this thread's actually spent working: on a busy machine the clock on the wall counts everyone else's turns too. */
+    private static long cpu() {
+        return THREADS.isCurrentThreadCpuTimeSupported() ? THREADS.getCurrentThreadCpuTime() : System.nanoTime();
+    }
+
+    private static long resolving;
+    private static final long RESOLVE_BUDGET = 2_000_000;
+    private static final java.util.Set<String> probed = new java.util.HashSet<>();
+
+    /** Developer testing only (KOKUHAKU_PROBE="x1,z1,x2,z2,yTop;..."): logs the height of the first solid block below yTop round an area. */
+    private static void probe(ServerWorld world) {
+        String all = System.getenv("KOKUHAKU_PROBE");
+        if (all == null) return;
+        for (String one : all.split(";")) {
+            if (probed.contains(one)) continue;
+            int[] v = java.util.Arrays.stream(one.split(",")).mapToInt(Integer::parseInt).toArray();
+            if (!world.isChunkLoaded(v[0] >> 4, v[1] >> 4) || !world.isChunkLoaded(v[2] >> 4, v[3] >> 4)) continue;
+            probed.add(one);
+            Kokuhaku.LOG.info("PROBE {} (x {}.., rows z)", one, v[0]);
+            for (int z = v[1]; z <= v[3]; z++) {
+                StringBuilder row = new StringBuilder();
+                for (int x = v[0]; x <= v[2]; x++) {
+                    int y = v[4];
+                    while (y > v[4] - 20) {
+                        BlockPos at = new BlockPos(x, y, z);
+                        BlockState st = world.getBlockState(at);
+                        if (!st.getCollisionShape(world, at).isEmpty() || st.isOf(Blocks.WATER)) break;
+                        y--;
+                    }
+                    BlockState st = world.getBlockState(new BlockPos(x, y, z));
+                    row.append(String.format("%3d%s", y, st.isOf(Blocks.WATER) ? "~" : st.getBlock() instanceof net.minecraft.block.SlabBlock ? "_" : " "));
+                }
+                Kokuhaku.LOG.info("PROBE z{} {}", z, row);
+            }
         }
     }
 
@@ -245,7 +291,7 @@ public final class Countryside {
         private static final Vec3d MISSING = new Vec3d(0, -999, 0);
         /** The first thought after waking: everyone's already where they'd be, rather than coming out of the door. */
         boolean waking = true;
-        int rungOn = -1;
+        int rungOn = -1, dumps;
         LandShape land;
 
         Live(Place place, ServerWorld world) {
@@ -268,7 +314,21 @@ public final class Countryside {
             for (Actor a : actors) a.tick();
             if (!think) return;
             for (BoatRun b : boats.values()) b.think(minute);
-            for (Actor a : actors) a.think(s, minute);
+            for (Actor a : actors) {
+                long t0 = cpu();
+                a.think(s, minute);
+                long took = cpu() - t0;
+                if (LOG && took > 5_000_000) Kokuhaku.LOG.info("Countryside: {} {} took {} ms to think", place.name, a.r.id, took / 1_000_000);
+            }
+            if (LOG && ++dumps % 15 == 0) {
+                for (Actor a : actors) {
+                    Entity e = a.entity();
+                    Shift sh = a.r.now(minute);
+                    Kokuhaku.LOG.info("Countryside:   {} {} {} at {}", place.name, a.r.id, sh == null ? "-" : sh.act() + " " + spotFor(sh, minute)
+                            + (a instanceof Person p ? " going " + p.going + (p.settled ? " settled" : "") + (p.e != null && p.e.hasRoute() ? " walking" : "") : ""),
+                            e == null ? "nowhere" : String.format("%.1f %.1f %.1f", e.getX(), e.getY(), e.getZ()));
+                }
+            }
             waking = false;
             if (place.bell != null && minute == place.bellAt && rungOn != s.day) {
                 rungOn = s.day;
@@ -309,7 +369,13 @@ public final class Countryside {
             if (sp == null) return null;
             int bx = MathHelper.floor(sp.x()), bz = MathHelper.floor(sp.z());
             if (!world.isChunkLoaded(bx >> 4, bz >> 4)) return null;
+            // Finding the ground's cheap, but a whole place waking at once finds a lot of it: a few a tick, the rest after.
+            if (resolving > RESOLVE_BUDGET) return null;
+            long r0 = cpu();
             Vec3d at = resolve(sp, bx, bz);
+            long took = cpu() - r0;
+            resolving += took;
+            if (LOG && took > 10_000_000) Kokuhaku.LOG.info("Countryside: finding {} at {} took {} ms", name, place.name, took / 1_000_000);
             found.put(name, at == null ? MISSING : at);
             if (at == null) Kokuhaku.LOG.warn("Countryside: {} has nowhere to be at {} ({} {} {})", place.name, name, sp.x(), sp.y(), sp.z());
             return at;
@@ -326,6 +392,9 @@ public final class Countryside {
             return !world.getBlockState(pos).getCollisionShape(world, pos).isEmpty();
         }
 
+        private static final int[] SEAT_HEIGHTS = {0, 1, -1, 2, -2, 3, -3, -4, -5, -6};
+        private static final int[][] AROUND = {{0, 0}, {0, -1}, {0, 1}, {-1, 0}, {1, 0}, {-1, -1}, {1, 1}, {-1, 1}, {1, -1}};
+
         private Vec3d resolve(Spot sp, int bx, int bz) {
             int hint = (int) Math.floor(sp.y());
             switch (sp.fit()) {
@@ -333,16 +402,30 @@ public final class Countryside {
                     return new Vec3d(sp.x(), sp.y(), sp.z());
                 }
                 case GROUND -> {
-                    for (int y = hint + 4; y >= hint - 6; y--) {
-                        BlockPos at = new BlockPos(bx, y, bz);
-                        if (RunManager.standable(world, at)) return new Vec3d(sp.x(), surface(at.down()), sp.z());
+                    // Where it says, or failing that the nearest block beside it that'll do.
+                    for (int[] d : AROUND) {
+                        if (!world.isChunkLoaded((bx + d[0]) >> 4, (bz + d[1]) >> 4)) continue;
+                        // Nearest the height it's given first, so it's the yard and not the roof over it.
+                        for (int k = 0; k <= 12; k++) {
+                            int y = hint + ((k & 1) == 0 ? k / 2 : -(k + 1) / 2);
+                            BlockPos at = new BlockPos(bx + d[0], y, bz + d[1]);
+                            if (RunManager.standable(world, at)) return new Vec3d(sp.x() + d[0], surface(at.down()), sp.z() + d[1]);
+                        }
                     }
                     return null;
                 }
                 case SEAT -> {
-                    for (int y = hint + 3; y >= hint - 6; y--) {
-                        BlockPos at = new BlockPos(bx, y, bz);
-                        if (solid(at) && !solid(at.up())) return new Vec3d(sp.x(), surface(at), sp.z());
+                    // A seat can hang out over its edge (legs over the side of the jetty): the edge is then just behind it.
+                    double rad = Math.toRadians(sp.yaw());
+                    int back = (int) Math.round(Math.cos(rad)), side = (int) Math.round(Math.sin(rad));
+                    int[][] tries = {{0, 0}, {side, -back}};
+                    for (int[] d : tries) {
+                        if (!world.isChunkLoaded((bx + d[0]) >> 4, (bz + d[1]) >> 4)) continue;
+                        for (int k : SEAT_HEIGHTS) {
+                            int y = hint + k;
+                            BlockPos at = new BlockPos(bx + d[0], y, bz + d[1]);
+                            if (solid(at) && !solid(at.up())) return new Vec3d(sp.x(), surface(at), sp.z());
+                        }
                     }
                     return null;
                 }
@@ -608,10 +691,11 @@ public final class Countryside {
             String door = r.inside != null ? r.inside : r.home;
             Vec3d at = live.spot(door);
             // Nobody about to see them go: they've gone in.
-            if (at == null || !anyoneWithin(live.world, e.getPos(), 48)) {
+            if (!anyoneWithin(live.world, e.getPos(), 48)) {
                 remove();
                 return;
             }
+            if (at == null) return;
             if (!door.equals(going)) {
                 leave(Act.INSIDE);
                 walkTo(door);
