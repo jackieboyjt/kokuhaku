@@ -3,6 +3,11 @@
 Kokuhaku runs on Minecraft 1.20.1 (Fabric), launched through Prism Launcher.
 Versions before 1.3.0 weren't tagged at the time; their entries were written up afterwards.
 
+## 1.7.2 — unreleased
+
+### Fixed
+- You could find yourself sharing a house with a classmate, who came home every evening to the other bedroom. You live on your own now: nobody else is given a room in your house.
+
 ## 1.7.1 — 9 December 2026
 
 ### New

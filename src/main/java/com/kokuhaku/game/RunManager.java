@@ -304,7 +304,7 @@ public final class RunManager {
         for (int i = 1; i <= Town.LOCKERS; i++) lockers.add(i);
         Collections.shuffle(lockers, new Random(s.seed));
         for (int i = 0; i < s.party.size(); i++) s.lockers[i] = lockers.get(i);
-        s.homes = assignHomes(s, town);
+        s.homes = assignHomes(s, town, server.getOverworld());
         // Alone only: there's only one of you for her to keep.
         s.devoted = devoted && s.party.size() == 1;
         if (s.devoted) {
@@ -505,22 +505,51 @@ public final class RunManager {
         if (p.getInventory().count(ModItems.ROOM_KEY) == 0) p.getInventory().setStack(1, new ItemStack(ModItems.ROOM_KEY));
     }
 
-    /** Everyone lives in the district the mystery says they do; players get whatever's left, anywhere. */
-    private static int[] assignHomes(RunState s, Town town) {
+    /**
+     * Everyone lives in the district the mystery says they do. Players get a house to themselves: a house can hold
+     * two bedrooms behind the one front door, and whichever player's house it is, nobody else is given the other
+     * one. Their houses are picked first, out of what the classmates' districts can spare.
+     */
+    private static int[] assignHomes(RunState s, Town town, ServerWorld world) {
         Random r = new Random(s.seed ^ 0x48304D45L);
         Map<Traits.District, List<Town.Home>> free = new EnumMap<>(Traits.District.class);
         for (Town.Home h : town.homes) free.computeIfAbsent(h.district(), d -> new ArrayList<>()).add(h);
         free.values().forEach(list -> Collections.shuffle(list, r));
         int[] homes = new int[Roster.TOTAL + Roster.MAX_PARTY];
+        // Houses: every bedroom behind the same front door is one house.
+        Map<Object, List<Town.Home>> houses = new java.util.LinkedHashMap<>();
+        for (Town.Home h : town.homes) {
+            BlockPos door = frontDoor(world, h);
+            houses.computeIfAbsent(door != null ? door : (Object) h.bedHead(), k -> new ArrayList<>()).add(h);
+        }
+        Map<Traits.District, Integer> need = new EnumMap<>(Traits.District.class);
+        for (int i : Roster.active(s.party.size())) need.merge(s.mystery().districts[i], 1, Integer::sum);
+        List<List<Town.Home>> choices = new ArrayList<>(houses.values());
+        Collections.shuffle(choices, r);
+        // Smallest houses first, so as few bedrooms as possible stand empty.
+        choices.sort(java.util.Comparator.comparingInt(List::size));
+        for (int i = 0; i < s.party.size(); i++) {
+            List<Town.Home> house = null;
+            for (List<Town.Home> c : choices) {
+                Map<Traits.District, Integer> takes = new EnumMap<>(Traits.District.class);
+                c.forEach(h -> takes.merge(h.district(), 1, Integer::sum));
+                boolean spare = takes.entrySet().stream().allMatch(e -> free.get(e.getKey()).size() - e.getValue() >= need.getOrDefault(e.getKey(), 0));
+                if (spare) {
+                    house = c;
+                    break;
+                }
+            }
+            if (house == null) house = choices.get(0);
+            choices.remove(house);
+            homes[Roster.TOTAL + i] = house.get(0).index();
+            Kokuhaku.LOG.info("Player {}'s house: home {}, {} bedroom(s), nobody else in it", i, house.get(0).index(), house.size());
+            for (Town.Home h : house) free.get(h.district()).remove(h);
+        }
         for (int i : Roster.active(s.party.size())) {
             List<Town.Home> district = free.get(s.mystery().districts[i]);
             if (district.isEmpty()) district = free.values().stream().filter(l -> !l.isEmpty()).findFirst().orElseThrow();
             homes[i] = district.remove(0).index();
         }
-        List<Town.Home> rest = new ArrayList<>();
-        free.values().forEach(rest::addAll);
-        Collections.shuffle(rest, r);
-        for (int i = 0; i < s.party.size(); i++) homes[Roster.TOTAL + i] = rest.get(i).index();
         return homes;
     }
 
