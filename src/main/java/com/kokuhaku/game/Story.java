@@ -12,7 +12,8 @@ import net.minecraft.server.network.ServerPlayerEntity;
  * It says why. It never says how, and nothing here should ever start to.
  */
 public final class Story {
-    private static final int[] NOTE_DAYS = {3, 6, 9, 12};
+    /** A Wednesday a week. */
+    private static final int[] NOTE_DAYS = {3, 10, 17, 24};
     public static final int CARD_FROM = 1, BOOK_FROM = 2, CHART_FROM = 3, LETTER_FROM = 4;
 
     private static final String[][] NOTES = {

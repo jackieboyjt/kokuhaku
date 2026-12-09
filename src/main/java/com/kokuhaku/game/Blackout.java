@@ -19,7 +19,8 @@ import java.util.Random;
  * long as it takes someone to climb the stairs, and one place to choose.
  */
 final class Blackout {
-    private static final int DAY = 11, AT = Schedule.EVENING + 60, DARK_TICKS = 20 * 90;
+    /** The fourth Thursday. */
+    private static final int DAY = 25, AT = Schedule.EVENING + 60, DARK_TICKS = 20 * 90;
     private static final Random RANDOM = new Random();
     private static final String[] PLACES = {"Under the bed.", "In the wardrobe.", "Behind the door."};
 

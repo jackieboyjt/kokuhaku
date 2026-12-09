@@ -26,7 +26,7 @@ public class DifficultyScreen extends Screen {
     private static final String ACCOMPLICE_OFF = "Mode: Together", ACCOMPLICE_ON = "Mode: The Accomplice";
     private static boolean devoted = false, accomplice = false;
     private static final Identifier HEART = new Identifier(KokuhakuClient.MOD_ID, "textures/entity/heart.png");
-    private static final String[] BEGGING = {"Please.", "Play with me.", "Just two weeks.", "I'll be so good to you.", "Don't go. Don't go. Don't go.", "You'll love it here.", "I've made up your room.", "You can't leave me here."};
+    private static final String[] BEGGING = {"Please.", "Play with me.", "Just a month.", "I'll be so good to you.", "Don't go. Don't go. Don't go.", "You'll love it here.", "I've made up your room.", "You can't leave me here."};
     /** Her cycle: clasped hands, holding her face, clasped again, reaching out to you. */
     private static final StudentRenderer.Pose[] POSES = {StudentRenderer.Pose.HANDS_CLASPED, StudentRenderer.Pose.HOLDING_HER_FACE, StudentRenderer.Pose.HANDS_CLASPED, StudentRenderer.Pose.REACHING};
     private static final long[] POSE_MS = {3500, 2500, 3000, 3000};
@@ -383,12 +383,12 @@ public class DifficultyScreen extends Screen {
             // Nothing's left to read but what she's saying.
         } else if (begging) {
             context.drawTextWithShadow(textRenderer, KokuhakuClient.menuText("No One Can Save You"), x, 8, 0xFFE0283C);
-            context.drawTextWithShadow(textRenderer, Text.literal("She leads you everywhere. Two weeks isn't enough."), x, 20, 0xFF9A9AA2);
+            context.drawTextWithShadow(textRenderer, Text.literal("She leads you everywhere. A month isn't enough."), x, 20, 0xFF9A9AA2);
             context.drawTextWithShadow(textRenderer, Text.literal("You can't survive this. You have to get out."), x, 31, 0xFF9A9AA2);
         } else if (devoted && alone()) {
             int line = x + 166;
             context.drawTextWithShadow(textRenderer, Text.literal("Everyone knows who she is. So do you."), line, height / 2 + 52, 0xFFE0283C);
-            context.drawTextWithShadow(textRenderer, Text.literal("Survive two weeks beside her."), line, height / 2 + 64, 0xFF9A9AA2);
+            context.drawTextWithShadow(textRenderer, Text.literal("Survive a month beside her."), line, height / 2 + 64, 0xFF9A9AA2);
             context.drawTextWithShadow(textRenderer, Text.literal("Stay away from everyone."), line, height / 2 + 76, 0xFF9A9AA2);
             context.drawTextWithShadow(textRenderer, Text.literal("No one will save you."), line, height / 2 + 88, 0xFF9A9AA2);
         }

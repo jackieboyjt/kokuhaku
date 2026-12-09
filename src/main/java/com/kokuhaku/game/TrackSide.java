@@ -90,7 +90,7 @@ final class TrackSide extends Zones.Zone {
         Zones.figure(c, at, Zones.FACING, "She stood on the line in the cutting and watched you come towards her.");
     }
 
-    /** Fourteen boxes in chalk on the wall of the cutting, one a day. */
+    /** Thirty boxes in chalk on the wall of the cutting, one a day. */
     private static void tally(Ctx c) {
         ServerPlayerEntity p = c.p();
         Zones.murmur(p, "There's chalk on the wall of the cutting.");
@@ -98,10 +98,10 @@ final class TrackSide extends Zones.Zone {
         Zones.leaveFind(c, at, 2.5, Zones.TALLY, new ArrayList<>(), (q, s) -> {
             int crossed = Math.max(0, Math.min(Schedule.DAYS, s.day - 1));
             Shadow.saw(s, "She chalked the days on the wall of the railway cutting, and crossed them off.");
-            Talk.say(q, "On the wall", "Chalked on the stone at the height of your eyes: fourteen boxes in a row, one for each day. " + crossed
+            Talk.say(q, "On the wall", "Chalked on the stone at the height of your eyes: thirty boxes in rows of seven, one for each day. " + crossed
                             + (crossed == 1 ? " is" : " are") + " crossed out, very neatly. In the last box, a heart, gone over so many times the chalk's worn through to the stone.",
                     Talk.option("Rub it out.", r -> {
-                        Zones.keep(r, s, "Fourteen boxes chalked on the wall of the railway cutting, the days crossed off, a heart in the last.", false);
+                        Zones.keep(r, s, "Thirty boxes chalked on the wall of the railway cutting, the days crossed off, a heart in the last.", false);
                         RunManager.later(80, () -> Zones.murmur(r, "It doesn't come off. It isn't chalk. It's been scratched in."));
                     }),
                     Talk.leave("Count them again."));

@@ -23,6 +23,9 @@ Versions before 1.3.0 weren't tagged at the time; their entries were written up 
 ### Changed
 - On the night the town goes dark near the end of the month, it's the real dark now: every light out, the signals dead, and the substation the only way to get it back.
 
+### Changed
+- **A month, not two weeks.** A run lasts thirty days now: four weeks, and the Monday and Tuesday after. The first week is nearly quiet, and it gets worse from there, a little every night. What people know comes out across the whole month, and so do the notes in your locker, the things she leaves for you and the things she takes. The figure in the street starts walking at the start of the third week. Your spare key goes in the fourth, and that Thursday the power goes. There's pocket money on the kitchen table every Monday. A run you'd already started carries on to day 30, and its clues still come when they would have.
+
 ### Fixed
 - The long, square-edged strip of water round the town's west and north sides is gone. It was left over from the map; it's grass and trees now, level with the land round it.
 - You could find yourself sharing a house with a classmate, who came home every evening to the other bedroom. You live on your own now: nobody else is given a room in your house.

@@ -23,7 +23,7 @@ import java.util.Random;
 import java.util.function.Consumer;
 
 /**
- * The fortnight, as she sees it. At first it's sweet: a letter, chocolates, a charm with your name sewn on it, and
+ * The month, as she sees it. At first it's sweet: a letter, chocolates, a charm with your name sewn on it, and
  * your pen goes missing. Then it isn't: she wants to know who that was, someone's warned off, there's a page in your
  * notes in nearly your handwriting, and she's watching from windows, from under an umbrella, from the school gate.
  * By the end she's past pretending: ninety-nine calls in one night, eight sheets of the same line, the shrine.
@@ -35,11 +35,11 @@ import java.util.function.Consumer;
 final class Keepsakes {
     private enum Keep {
         // Sweet.
-        PEN(2, 4), LETTER(2, 5), CHOCOLATES(3, 6), CHARM(4, 7),
+        PEN(2, 6), LETTER(2, 8), CHOCOLATES(4, 10), CHARM(6, 12),
         // Possessive.
-        WHO_WAS_SHE(5, 10), NOTICED(6, 9), WARNED(6, 10), HANDWRITING(6, 9), WINDOW(5, 11), UMBRELLA(4, 12), GATE(7, 13),
+        WHO_WAS_SHE(9, 20), NOTICED(10, 18), WARNED(11, 20), HANDWRITING(11, 18), WINDOW(9, 22), UMBRELLA(7, 24), GATE(13, 26),
         // Past pretending.
-        CALLS(10, 13), PAGES(10, 13), SHRINE(10, 13), MINE(11, 14), COUNTING(11, 13), PILLOW(9, 13);
+        CALLS(20, 28), PAGES(20, 28), SHRINE(20, 28), MINE(22, 30), COUNTING(22, 29), PILLOW(18, 28);
 
         final int from, to;
 
@@ -760,7 +760,7 @@ final class Keepsakes {
             return true;
         }
         if (what.equals("FIXATION")) {
-            s.day = 12;
+            s.day = 25;
             s.minute = 16 * 60;
             p.teleport(p.getServerWorld(), -653.5, 22, -120.5, 0f, 8f);
             RunManager.later(160, () -> {
@@ -784,7 +784,7 @@ final class Keepsakes {
         } catch (IllegalArgumentException e) {
             return false;
         }
-        s.day = Math.max(k.from, Math.min(k.to, 11));
+        s.day = Math.max(k.from, Math.min(k.to, 22));
         RunManager.sendState(p, s);
         switch (k) {
             case WINDOW, PILLOW, CHARM, HANDWRITING, COUNTING -> {

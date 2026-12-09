@@ -15,7 +15,7 @@ import java.util.Random;
  * of their own: friends they've lost, and days they can't face coming in.
  */
 final class People {
-    private static final int PESTERING_WITHIN = 25, FORGOTTEN_AFTER = 6, GRIEF_DAYS = 3, AFRAID_FROM = 7, MANY_DEAD = 3;
+    private static final int PESTERING_WITHIN = 25, FORGOTTEN_AFTER = 6, GRIEF_DAYS = 3, AFRAID_FROM = 15, MANY_DEAD = 3;
     private static final int ABSENT_IN_100 = 3, MORE_FOR_EACH_DEATH = 2, MOST_ABSENT = 14;
     private static final float REMEMBERS = 0.55f;
     private static final Random RANDOM = new Random();

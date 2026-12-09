@@ -153,7 +153,7 @@ final class Whispers {
         if (!open.isEmpty() && RANDOM.nextFloat() < NOTE_CHANCE) return open.get(RANDOM.nextInt(open.size()));
         if (RANDOM.nextFloat() > NOTE_CHANCE) return null;
         if (RANDOM.nextBoolean()) return Habits.note(s);
-        // Fourteen days, four moods: spread them over the fortnight.
+        // Thirty days, four moods: one a week, near enough.
         List<String> week = ANY_DAY.get(Math.min(3, (s.day - 1) * 4 / Schedule.DAYS));
         return week.get(RANDOM.nextInt(week.size()));
     }

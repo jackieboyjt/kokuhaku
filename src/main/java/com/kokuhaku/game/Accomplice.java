@@ -96,7 +96,7 @@ public final class Accomplice {
     static void brief(ServerPlayerEntity p, RunState s, Runnable then) {
         String names = String.join(" and ", s.mystery().yanderes.stream().map(y -> Roster.get(y).firstName()).toList());
         Talk.say(p, "Unknown number", "I know you can keep a secret. I won't touch you. Not you, not ever. It's " + names + ". All you have to do is keep the others looking the wrong way.",
-                Talk.option("...What if I don't?", q -> Talk.say(q, "Unknown number", "Your bag has a new button: you can plant a false lead for them to find. Three, no more. If they're all gone by day 14, you've won. If they find me, you haven't.",
+                Talk.option("...What if I don't?", q -> Talk.say(q, "Unknown number", "Your bag has a new button: you can plant a false lead for them to find. Three, no more. If they're all gone by day " + Schedule.DAYS + ", you've won. If they find me, you haven't.",
                         Talk.option("Okay.", r -> then.run()))));
     }
 

@@ -1,6 +1,6 @@
 # Kokuhaku
 
-Someone left a note in your locker. You have two weeks to find out which girl is the yandere, before she decides you're hers.
+Someone left a note in your locker. You have a month to find out which girl is the yandere, before she decides you're hers.
 
 A horror and mystery game built on Minecraft 1.20.1 (Fabric). Play alone or with friends.
 

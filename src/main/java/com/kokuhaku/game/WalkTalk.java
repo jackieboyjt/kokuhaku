@@ -122,7 +122,7 @@ final class WalkTalk {
                 new Step(0, "People will talk to you if you right-click them. Ask them about themselves, and listen, because nobody writes it down for you. Clues go in your bag: press E.", List.of()),
                 new Step(0, "Learn the girls' names. Which club, which street, who's friends with who. You'll want to know. ...Don't ask me why I said that.", List.of()),
                 new Step(0, "Look, I'm not supposed to say this. Check your shoe locker. Entrance hall, right where we're headed. People leave things.", List.of()),
-                new Step(0, "If it's what I think it is, don't throw it away. Ask around. Find out who it was before she does anything. You've got two weeks.", List.of()),
+                new Step(0, "If it's what I think it is, don't throw it away. Ask around. Find out who it was before she does anything. You've got a month.", List.of()),
                 new Step(0, "And get home before curfew, sleep in your own bed, and lock your front door. Hold your key and right-click it. Every night. I mean it.", List.of()),
                 new Step(0, "Oh, and eat. Drink more than you think you need: machines by the gate, lunch in the hall. And cross at the white lines. Cars don't stop for anybody round here. See you in class.", List.of()));
     }
@@ -172,7 +172,7 @@ final class WalkTalk {
     }
 
     private static String mood(RunState s, Random r) {
-        return pick(s.day <= 3 ? WEEK_ONE : s.day <= 7 ? WEEK_TWO : s.day <= 10 ? WEEK_THREE : WEEK_FOUR, r);
+        return pick(List.of(WEEK_ONE, WEEK_TWO, WEEK_THREE, WEEK_FOUR).get(Schedule.stage(s.day, 4)), r);
     }
 
     private static String pick(List<String> lines, Random r) {

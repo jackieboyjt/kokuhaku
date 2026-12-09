@@ -28,7 +28,7 @@ final class Rumours {
     static String line(RunState s) {
         if (!s.devoted && !Living.active(s) && LunchScene.missed(s) >= LunchScene.MISSED_FROM && RANDOM.nextBoolean()) return " We saved you a seat at lunch. You never came.";
         if (s.devoted || Living.active(s) || s.day < FIRST_DAY || RANDOM.nextFloat() > CHANCE) return "";
-        List<String> open = new ArrayList<>(BY_WEEK.get(Math.min(BY_WEEK.size() - 1, (s.day - 1) / 3)));
+        List<String> open = new ArrayList<>(BY_WEEK.get(Schedule.stage(s.day, BY_WEEK.size())));
         for (int g : s.accused) {
             if (s.caught.contains(g) || s.dead.contains(g)) continue;
             String name = Roster.get(g).firstName();

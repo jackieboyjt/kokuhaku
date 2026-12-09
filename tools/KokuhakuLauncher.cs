@@ -1067,7 +1067,7 @@ public class KokuhakuLauncher : Form
         using (Brush grey = new SolidBrush(Grey))
         {
             g.DrawString("someone left a note in your locker", body, grey, left, TitleH + 122);
-            g.DrawString("Two weeks. Find out who she is.", small, grey, left, TitleH + 146);
+            g.DrawString("A month. Find out who she is.", small, grey, left, TitleH + 146);
         }
 
         // What changed in whichever version is picked.

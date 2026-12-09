@@ -24,7 +24,8 @@ public final class Townsfolk {
     private static final int TOWN_EDGE = -636;
     private static final int WALK_REACH = 90;
     static final String RECEPTIONIST = "Receptionist";
-    private static final int THIN_FROM = 6, THIN_BY = 3;
+    /** From the second week, a few fewer a day: by the last there's not much more than half the town out. */
+    private static final int THIN_FROM = 8, THIN_BY = 1;
     /** From eight in the evening until six, there's almost nobody about. */
     private static final int NIGHT_FROM = 20 * 60, NIGHT_ENDS = 6 * 60, UP_LATE = 4, OUT_OF_SIGHT = 48, BACK_AT_ONCE = 3;
     private static int wanted = PEOPLE;

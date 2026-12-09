@@ -35,18 +35,21 @@ final class Secrets {
         return null;
     }
 
+    /** Over the month: the nights she walks, and the days the crush waits on your road. */
+    private static final int NIGHTS = 9, CRUSH_DAYS = 6;
+
     private static List<Integer> nights(RunState s, int id) {
         List<Integer> days = new ArrayList<>();
-        for (int d = 3; d <= 13; d++) days.add(d);
+        for (int d = 3; d < Schedule.DAYS; d++) days.add(d);
         Collections.shuffle(days, new Random(s.seed ^ id ^ 0x4E49474854L));
-        return days.subList(0, 4);
+        return days.subList(0, NIGHTS);
     }
 
     private static List<Integer> crushDays(RunState s, int id) {
         List<Integer> days = new ArrayList<>();
-        for (int d = 2; d <= 13; d++) if (Schedule.isSchoolDay(d) && d != Festival.DAY) days.add(d);
+        for (int d = 2; d < Schedule.DAYS; d++) if (Schedule.isSchoolDay(d) && d != Festival.DAY) days.add(d);
         Collections.shuffle(days, new Random(s.seed ^ id ^ 0x435255L));
-        return days.subList(0, Math.min(3, days.size()));
+        return days.subList(0, Math.min(CRUSH_DAYS, days.size()));
     }
 
     static String nightPlace(RunState s, int id) {

@@ -16,13 +16,13 @@ import java.util.Random;
  *
  * It's any of them. Who it is is drawn from every girl near enough to see you, the one who loves you no more often
  * than anyone else, so nothing here is a clue: it's only the town getting under your skin. It starts rarely and
- * gets more often, and longer, and stranger, as the fortnight goes on.
+ * gets more often, and longer, and stranger, as the month goes on.
  */
 final class Fixation {
     private static final int CHECK_EVERY = 20, FROM_DAY = 2;
-    /** One in this many checks something happens, by third of the fortnight. */
+    /** One in this many checks something happens, by third of the month. */
     private static final int[] ONE_IN = {420, 220, 120};
-    /** How long it lasts, in ticks: the least and how much more, by third of the fortnight. */
+    /** How long it lasts, in ticks: the least and how much more, by third of the month. */
     private static final int[] LEAST = {50, 70, 90}, MORE = {40, 70, 110};
     private static final double NEAREST = 4.5, FURTHEST = 18, BREAKS_OFF_AT = 2.6;
     private static final float NECK = 25f;

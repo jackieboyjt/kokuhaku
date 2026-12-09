@@ -38,7 +38,7 @@ final class HomeChanges {
     private record Lit(UUID player, ServerWorld world, BlockPos at, int day) {
     }
 
-    private static final int LIGHT_FROM_DAY = 4, LIGHTS_A_RUN = 2, LIGHT_ONE_IN = 25, FAR_FROM_DOOR = 30, AT_DOOR = 8, NO_GIRL_WITHIN = 48;
+    private static final int LIGHT_FROM_DAY = 6, LIGHTS_A_RUN = 4, LIGHT_ONE_IN = 25, FAR_FROM_DOOR = 30, AT_DOOR = 8, NO_GIRL_WITHIN = 48;
     private static final List<Lit> lit = new ArrayList<>();
     // Whoever heard it go off: something's been moved when they get in.
     private static final Set<UUID> expect = new HashSet<>();

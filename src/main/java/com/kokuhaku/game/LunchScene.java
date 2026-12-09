@@ -49,7 +49,7 @@ final class LunchScene {
     private static final String WATER_ITEM = "minecraft:glass_bottle";
     private static final List<String> GREETINGS = List.of("What'll it be, love?", "Next. What are you having?", "You again. Good. What can I get you?", "Don't stand there letting it go cold. What do you want?");
     private static final String WORRIED = "You look like you haven't slept. Eat something. What'll it be?";
-    private static final int WORRIES_FROM_DAY = 5;
+    private static final int WORRIES_FROM_DAY = 10;
 
     private static final double BLOCKS_PER_TICK = 0.2;
     private static final int LAST_START = 12, LATEST_END = 3, ANSWER_TICKS = 260, EAT_EVERY = 190, CHECK_EVERY = 10, GAP = 24, AFTERWARDS = 50;

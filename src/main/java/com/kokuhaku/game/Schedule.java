@@ -9,10 +9,11 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * The shape of a day. Times are minutes since midnight. Day 1 is a Monday;
- * there's school Monday to Friday and the weekend is yours.
+ * there's school Monday to Friday and the weekend is yours. A run is a month:
+ * four weeks, and the Monday and Tuesday after.
  */
 public final class Schedule {
-    public static final int DAYS = 14;
+    public static final int DAYS = 30;
     /**
      * One in-game minute is four real seconds. Sleeping in your own bed after school
      * skips to the next morning.
@@ -46,6 +47,11 @@ public final class Schedule {
     private static final Map<Long, List<List<String>>> WEEKS = new ConcurrentHashMap<>();
 
     private Schedule() {
+    }
+
+    /** Which of so many equal stretches of the month a day falls in: 0 for the first, stages - 1 for the last (and after). */
+    public static int stage(int day, int stages) {
+        return Math.min(stages - 1, Math.max(0, (day - 1) * stages / DAYS));
     }
 
     /** 0 = Monday ... 6 = Sunday. */

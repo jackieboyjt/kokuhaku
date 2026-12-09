@@ -15,7 +15,7 @@ import java.util.List;
 /**
  * Black screen with the result, then back to the bedroom menu. Being taken (day 31 included)
  * ends in the JumpscareScreen instead; a loss lands here only when there's no her to show:
- * expelled, two weeks kept in her house, or a ghost with nobody left to haunt.
+ * expelled, a month kept in her house, or a ghost with nobody left to haunt.
  */
 public class EndScreen extends Screen {
     private static final long SHOW_MS = 8000, LINE_MS = 2500, RISE_MS = 900, FADE_OUT_MS = 900;

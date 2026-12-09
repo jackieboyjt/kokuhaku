@@ -28,10 +28,10 @@ import java.util.Set;
  * nothing else does. And after every real scare, a long quiet.
  */
 public final class Unease {
-    private static final int FIRST_DAY = 2, BREATH_DAY = 6, SECOND = 20, STILL_FOR = 100, LATE_STEP = 6;
+    private static final int FIRST_DAY = 2, BREATH_DAY = 13, SECOND = 20, STILL_FOR = 100, LATE_STEP = 6;
     private static final int ECHO_MIN = 300, ECHO_MORE = 300, ECHO_REST = 3600, BREATH_REST = 6000, NOISE_REST = 2400;
     private static final int WALK_STEP = 9, RUN_STEP = 6, QUIET_AFTER = 2400;
-    private static final float ECHO_CHANCE = 0.012f, ECHO_CHANCE_A_DAY = 0.0012f, BREATH_CHANCE = 0.04f, NOISE_CHANCE = 0.01f;
+    private static final float ECHO_CHANCE = 0.012f, ECHO_CHANCE_A_DAY = 0.017f / com.kokuhaku.game.Schedule.DAYS, BREATH_CHANCE = 0.04f, NOISE_CHANCE = 0.01f;
     private static final double FAR = 8, NEAR = 3.5, BREATH_AT = 2, NOISE_AT = 10, MOVING = 0.002;
     /** How far off a figure can be heard, where the forest starts, the top of town, and how still it has to stand. */
     private static final double HEARD_FROM = 40, FOREST_Z = -1200, TOWN_TOP = 90, STANDING = 0.01;

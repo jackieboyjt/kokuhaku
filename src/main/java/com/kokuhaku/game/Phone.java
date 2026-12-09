@@ -66,9 +66,11 @@ public final class Phone {
     private static final String UNKNOWN = "Unknown number", CHAT = "Class 2-A";
     private static final int LUNCH_TEXT = Schedule.LUNCH + 15, AFTER_TEXT = Schedule.AFTER_SCHOOL + 35, LATE_TEXT = Schedule.EVENING + 70;
     private static final int PHOTO_TEXT = AFTER_TEXT + 50, SILENT_TEXT = LATE_TEXT + 40, UNSEND_AT = Schedule.EVENING;
-    private static final int UNKNOWN_FROM = 3, HARUKA_DAY = 9, NEAR_PLACE = 26;
+    private static final int UNKNOWN_FROM = 3, HARUKA_DAY = 16, NEAR_PLACE = 26;
     /** The days things start: she takes messages back, sends photos, types and sends nothing, unsends yours, the dead post. */
-    private static final int DELETES_FROM = 5, PHOTOS_FROM = 4, SILENT_FROM = 5, UNSENDS_FROM = 8, DEAD_POST_FROM = 6;
+    private static final int DELETES_FROM = 8, PHOTOS_FROM = 6, SILENT_FROM = 10, UNSENDS_FROM = 17, DEAD_POST_FROM = 9;
+    /** From this day her texts turn, and a girlfriend's goodnights and your friends' with them. */
+    private static final int LATE_FROM = 15;
     private static final float UNKNOWN_CHANCE = 0.75f, DELETE_CHANCE = 0.25f;
     /** In ticks: how long before a photo she took arrives, and how often a ghost can post. */
     private static final int PHOTO_DELAY = 20 * 45, GHOST_EVERY = 20 * 30;
@@ -99,7 +101,7 @@ public final class Phone {
             "I'm only downstairs. I just like sending these.", "Who are you looking at?", "Dinner's at seven. I made it the way you like.");
     private static final List<String> CAPTIONS = List.of(
             "You didn't see me.", "I was so close.", "You walk so nicely when you think no one's there.", "Turn around next time.", "I'm keeping this one.", "You looked back. Not quite far enough.");
-    /** A girlfriend's goodnight: the first week, and after. */
+    /** A girlfriend's goodnight: the first two weeks, and after. */
     private static final List<String> GOODNIGHT = List.of(
             "Goodnight. Lock your door, okay? I worry.", "Goodnight. Today was nice.", "Get home safe? Text me back. Goodnight.");
     private static final List<String> GOODNIGHT_LATE = List.of(
@@ -128,9 +130,9 @@ public final class Phone {
     /** What a message is. */
     public static final int TEXT = 0, CALL = 1, LOCATION = 2, VOICE = 3;
     /** The days things start: missed calls, voice messages, your location sent back to you, and her renaming herself in your phone. */
-    private static final int CALLS_FROM = 4, VOICE_FROM = 5, LOCATION_FROM = 6, HEART_FROM = 7, YOURS_FROM = 10;
+    private static final int CALLS_FROM = 7, VOICE_FROM = 10, LOCATION_FROM = 13, HEART_FROM = 15, YOURS_FROM = 22;
     /** By difficulty: the day she starts letting things slip, and how many she lets slip all month. */
-    private static final int[] CLUES_FROM = {4, 5, 8, 10}, MOST_SLIPS = {3, 2, 1, 1};
+    private static final int[] CLUES_FROM = {5, 8, 15, 20}, MOST_SLIPS = {3, 2, 1, 1};
     private static final int CALL_TEXT = LATE_TEXT + 25, VOICE_TEXT = AFTER_TEXT + 80, LOCATION_TEXT = Schedule.EVENING + 20;
     /** Rings before it gives up, and ticks between them. */
     private static final int RINGS = 6, RING_EVERY = 50;
@@ -624,7 +626,7 @@ public final class Phone {
         if (where != null) open.add("Why are you at " + where + "?");
         if (talked != null) open.add("You talked to " + talked + " today. What did she want?");
         if (RunManager.isHomeNow(p, s)) open.addAll(AT_HOME);
-        else open.add(pick(s.day > 6 ? LATE_DAYS : ANY_DAY));
+        else open.add(pick(s.day >= LATE_FROM ? LATE_DAYS : ANY_DAY));
         // Now and then, something true about her that she shouldn't have said.
         // Fewer and later the harder it is. On Hard and up, never her club or where she lives:
         // everyone tells you those, and the two together are nearly her name.
@@ -707,9 +709,9 @@ public final class Phone {
             if (s.day == HARUKA_DAY && !Living.active(s)) {
                 text(server, s, "Haruka M.", "is this still your number? don't go home the way you usually go");
             } else if (s.dating >= 0 && !Living.active(s) && !s.dead.contains(s.dating)) {
-                // The same for any girlfriend, her too. A week in, she wants to know more.
+                // The same for any girlfriend, her too. Two weeks in, she wants to know more.
                 Random r = new Random(s.seed ^ s.day * 0x474EL);
-                text(server, s, Roster.get(s.dating).firstName(), pick(s.day >= 8 ? GOODNIGHT_LATE : GOODNIGHT, r));
+                text(server, s, Roster.get(s.dating).firstName(), pick(s.day >= LATE_FROM ? GOODNIGHT_LATE : GOODNIGHT, r));
             } else if (s.day >= 4 && RANDOM.nextInt(3) == 0) {
                 hers(server, s, p, town);
             }
@@ -748,7 +750,7 @@ public final class Phone {
             r.nextInt(3);
             r.nextInt(230);
             Roster.Student st = Roster.get(g);
-            String line = s.day >= 8 && r.nextInt(3) == 0 ? pick(FRIEND_LATE, r) : pick(FRIEND_TEXTS.get(st.personality()), r);
+            String line = s.day >= LATE_FROM && r.nextInt(3) == 0 ? pick(FRIEND_LATE, r) : pick(FRIEND_TEXTS.get(st.personality()), r);
             text(server, s, st.firstName(), line);
         }
     }

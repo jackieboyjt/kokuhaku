@@ -21,7 +21,7 @@ import java.util.Random;
  * "No One Can Save You": No One Will Save You, on Impossible. She doesn't walk
  * beside you here. She leads you, everywhere, by the wrist. Stray and she drags
  * you back and something breaks. Stand still and she takes you somewhere and
- * hours go missing. Lasting the two weeks isn't winning: nobody's coming on the
+ * hours go missing. Lasting the month isn't winning: nobody's coming on the
  * last morning. The only way to win is out.
  *
  * Haruka tried it first, and got most of the way, and the plan's in her diary.
@@ -127,8 +127,8 @@ final class Kept {
     static void introduce(ServerPlayerEntity p, RunState s, Runnable then) {
         String name = Roster.get(s.livingWith).firstName();
         Talk.say(p, name, "There you are. Give me your hand. No, the other one. You don't need to know where we're going. I do.",
-                Talk.option("Let go of me.", q -> Talk.say(q, name, "No. Here's how this works. You walk where I walk. If you pull away, something breaks. If you stop, I'll take you somewhere you can't. Two weeks, and then you'll stop asking.",
-                        Talk.option("And after two weeks?", r -> Talk.say(r, name, "There isn't an after. We're family now.", Talk.option("...", t -> Devotion.giveRule(t, s, then)))))));
+                Talk.option("Let go of me.", q -> Talk.say(q, name, "No. Here's how this works. You walk where I walk. If you pull away, something breaks. If you stop, I'll take you somewhere you can't. A month, and then you'll stop asking.",
+                        Talk.option("And after a month?", r -> Talk.say(r, name, "There isn't an after. We're family now.", Talk.option("...", t -> Devotion.giveRule(t, s, then)))))));
     }
 
     // ---------------------------------------------------------------- leading

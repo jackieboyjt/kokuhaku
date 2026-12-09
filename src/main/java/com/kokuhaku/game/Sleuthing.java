@@ -22,7 +22,7 @@ final class Sleuthing {
     record Drop(BlockPos at, String text, String hint) {
     }
 
-    private static final int FIRST_DROP = 2, DAYS_BETWEEN = 2;
+    private static final int FIRST_DROP = 2, DAYS_BETWEEN = 4;
     /** How many things she lets slip, by difficulty. */
     private static final int[] DROPS = {6, 5, 3, 2};
     /** How many things an innocent girl loses on the days between, by difficulty. */
@@ -96,7 +96,7 @@ final class Sleuthing {
         for (int i = 0; i < n; i++) hers[i] = FIRST_DROP + i * DAYS_BETWEEN;
         if (dn == 0) return new int[][]{hers, theirs};
         int shared = Math.min(2, n);
-        // Days 2 to 2 + shared + dn - 1, all before her third (day 6).
+        // Days 2 to 2 + shared + dn - 1, all before her third (day 10).
         List<Integer> days = new ArrayList<>();
         for (int i = 0; i < shared + dn; i++) days.add(FIRST_DROP + i);
         Collections.shuffle(days, new Random(s.seed ^ 0x44415953L));

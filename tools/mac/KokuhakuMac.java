@@ -1000,7 +1000,7 @@ public final class KokuhakuMac extends JPanel {
         g.setColor(GREY);
         g.drawString("someone left a note in your locker", left, TITLE_H + 138);
         g.setFont(small);
-        g.drawString("Two weeks. Find out who she is.", left, TITLE_H + 160);
+        g.drawString("A month. Find out who she is.", left, TITLE_H + 160);
 
         // What changed in whichever version is picked.
         String[][] versions = VERSIONS;

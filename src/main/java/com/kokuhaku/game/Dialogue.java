@@ -277,7 +277,7 @@ public final class Dialogue {
             pool = new ArrayList<>(COOL_HELLO.get(p));
             pool.add(pick(GREETINGS.get(p)));
         }
-        if (st.day >= 7 || st.dead.size() >= 2) pool.addAll(AFRAID_HELLO.get(p));
+        if (st.day >= 14 || st.dead.size() >= 2) pool.addAll(AFRAID_HELLO.get(p));
         int weekday = Schedule.weekday(st.day);
         if (weekday == 0 && st.minute < Schedule.LUNCH) pool.addAll(MONDAY_HELLO.get(p));
         if (weekday == 4) pool.addAll(FRIDAY_HELLO.get(p));
@@ -363,8 +363,8 @@ public final class Dialogue {
         if (s.female() && fond >= 3 && RANDOM.nextInt(3) == 0) return pick(FOND_CHAT.get(p));
         List<String> pool = new ArrayList<>(CHAT_LINES.get(p));
         // The darker answers only once there's something to be dark about.
-        if (st.day >= 4 || !st.dead.isEmpty()) pool.addAll(MORE_CHAT.get(p));
-        if (st.day >= 8) pool.addAll(MORE_CHAT.get(p));
+        if (st.day >= 6 || !st.dead.isEmpty()) pool.addAll(MORE_CHAT.get(p));
+        if (st.day >= 15) pool.addAll(MORE_CHAT.get(p));
         return pick(pool);
     }
 
@@ -399,9 +399,9 @@ public final class Dialogue {
         List<String> lines = new ArrayList<>(List.of("\"Not now, I'm late.\"", "\"Sorry, I don't know anything about that.\"", "\"You should get home before dark.\"", "\"Do I know you?\"", "\"Mind yourself.\"", "They walk past without looking at you.",
                 "\"Use the crossing, love. They don't stop.\"", "\"You're from the school? Hm.\" They hurry on.", "\"Hospital's over the main road, if you're looking for it. You look like you might be.\"",
                 "\"If you're after the bus, it's late. It's always late.\"", "An old man sweeping his step nods at you, and keeps sweeping.", "\"Kids these days. Always on those phones.\" You aren't."));
-        if (day > 5) lines.addAll(List.of("\"Another one, was it? Terrible. Terrible.\"", "\"My daughter went to that school. Went.\"", "\"Don't tell me anything. I don't want to know.\"",
+        if (day > 10) lines.addAll(List.of("\"Another one, was it? Terrible. Terrible.\"", "\"My daughter went to that school. Went.\"", "\"Don't tell me anything. I don't want to know.\"",
                 "\"They've put the price of locks up at the hardware shop. Funny, that.\""));
-        if (day > 9) lines.addAll(List.of("They cross the road when they see your uniform.", "\"You still here? I'd have thought you'd be gone by now.\"",
+        if (day > 19) lines.addAll(List.of("They cross the road when they see your uniform.", "\"You still here? I'd have thought you'd be gone by now.\"",
                 "A woman pulls her little boy closer as you pass."));
         return pick(lines);
     }

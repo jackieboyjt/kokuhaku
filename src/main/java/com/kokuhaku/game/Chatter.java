@@ -104,7 +104,7 @@ final class Chatter {
         for (StudentEntity e : all) {
             if (!e.isChatting() || e.isTalking() || !e.isSpeaking() || e.squaredDistanceTo(p) > HEARD_AT * HEARD_AT) continue;
             heardAt = ticks;
-            List<String> week = BY_WEEK.get(Math.min(BY_WEEK.size() - 1, (s.day - 1) / 3));
+            List<String> week = BY_WEEK.get(Schedule.stage(s.day, BY_WEEK.size()));
             String line = s.day > 3 && RANDOM.nextInt(4) == 0 ? ABOUT_YOU.get(RANDOM.nextInt(ABOUT_YOU.size())) : week.get(RANDOM.nextInt(week.size()));
             p.sendMessage(Text.literal(line).formatted(Formatting.GRAY, Formatting.ITALIC), true);
             if (System.getenv("KOKUHAKU_BOT") != null) Kokuhaku.LOG.info("Heard: {}", line);

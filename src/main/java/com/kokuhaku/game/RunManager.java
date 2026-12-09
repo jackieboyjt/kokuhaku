@@ -55,7 +55,7 @@ import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 
-/** Runs the two weeks on the server side: the clock, school, jobs, deaths, talking, the bag and accusations. */
+/** Runs the month on the server side: the clock, school, jobs, deaths, talking, the bag and accusations. */
 public final class RunManager {
     public static final String LEVEL_NAME = "Kokuhaku";
     private static final int[] EXPEL_AT = {24, 18, 14, 10};
@@ -63,6 +63,8 @@ public final class RunManager {
     private static final int BAD_LESSON = 3, FINE_PER_WRONG = 50, WARN_BEFORE = 3;
     private static final float[] ABDUCT_CHANCE = {0.10f, 0.18f, 0.28f, 0.40f};
     private static final float[] DEATH_CHANCE = {0.28f, 0.36f, 0.44f, 0.5f};
+    /** Of DEATH_CHANCE: how much of it she has in her on the second night, and how much more by the last. */
+    private static final float DEATHS_EARLY = 0.35f, DEATHS_GROW = 0.55f;
     private static final int SCENE_OVERLAP = 16;
     private static final int SLEEP_TICKS = 130, NEWS_TICKS = 110, QUIET_TICKS = 25, WAKE_TICKS = 240, BAT_TICKS = 220, BAT_HIT_TICK = 66, NIGHT_TICKS = 170;
 
@@ -133,7 +135,8 @@ public final class RunManager {
     private static final float OVERHEAR_CHANCE = 0.2f;
     /** How often, each day, she can't take her eyes off you. */
     private static final float[] STARE_CHANCE = {0.8f, 0.5f, 0.2f, 0.05f};
-    private static final String[][] CHAPTERS = {{"The First Days", "Someone left you a note."}, {"Day Four", "People have stopped asking questions."}, {"Day Seven", "There are empty desks now."}, {"Day Ten", "She has stopped hiding."}, {"The Last Days", "She's got everything ready."}};
+    /** One for each Monday of the month. */
+    private static final String[][] CHAPTERS = {{"The First Days", "Someone left you a note."}, {"The Second Week", "People have stopped asking questions."}, {"The Third Week", "There are empty desks now."}, {"The Fourth Week", "She has stopped hiding."}, {"The Last Days", "She's got everything ready."}};
     /** Who's in the middle of a scene of their own, and can't be run over during it. */
     private static final Set<UUID> busy = new HashSet<>();
     private static boolean devStaged = false;
@@ -1002,7 +1005,7 @@ public final class RunManager {
             } else if (s.found.add(0)) {
                 s.markDirty();
                 announce(player, "\"I love you.\"", "A note, folded neatly in your locker. It's in your bag now.", 0);
-                later(100, () -> announce(player, "One of the girls wrote this.", "Find out who before day 14. Talk to people, and press E to see what you've got.", 0));
+                later(100, () -> announce(player, "One of the girls wrote this.", "Find out who before day " + Schedule.DAYS + ". Talk to people, and press E to see what you've got.", 0));
             } else if (Ward.noteDue(s)) {
                 Ward.openNote(player, s);
             } else {
@@ -1298,7 +1301,7 @@ public final class RunManager {
         if (here.isEmpty()) return;
         String line = null;
         // One morning a run there's a name on the list that isn't anyone's. Not if it falls on a day off.
-        int harukaDay = 8 + new Random(s.seed ^ 0x484152554B41L).nextInt(5);
+        int harukaDay = 15 + new Random(s.seed ^ 0x484152554B41L).nextInt(5);
         if (s.day == harukaDay) {
             line = "The register. At the end, a name you don't know: \"Haruka?\" Nobody answers. The teacher marks her present.";
             s.notes.add("Day " + s.day + ": at the register, the teacher called for a Haruka. Nobody answered.");
@@ -1328,7 +1331,7 @@ public final class RunManager {
         s.markDirty();
         server.getOverworld().setTimeOfDay(Schedule.worldTime(s.day, s.minute));
         int m = s.minute;
-        // Day 31: there's only leaving the bedroom, and she won't wait long for that either.
+        // The day after the last: there's only leaving the bedroom, and she won't wait long for that either.
         if (s.day > Schedule.DAYS) {
             for (ServerPlayerEntity p : living(server)) {
                 if (!isHome(p, s) || m >= Schedule.WAKE + 20) {
@@ -2108,7 +2111,7 @@ public final class RunManager {
         if (!habit.isEmpty()) nightNews.add(habit);
         // Three nights a run, something starts to tell you and thinks better of it.
         List<Integer> unsaid = new ArrayList<>();
-        for (int d = 5; d <= 14; d++) unsaid.add(d);
+        for (int d = 5; d <= Schedule.DAYS; d++) unsaid.add(d);
         Collections.shuffle(unsaid, new Random(s.seed ^ 0x554E5341494CL));
         if (unsaid.subList(0, 3).contains(s.day) && !Living.active(s) && !Kept.on(s) && !s.devoted) {
             nightNews.add(0, Scenarios.UNSAID + Scenarios.UNSAID_LINES[new Random(s.seed ^ s.day * 0x51L).nextInt(Scenarios.UNSAID_LINES.length)]);
@@ -2156,12 +2159,12 @@ public final class RunManager {
             return;
         }
         if (Kept.on(s) && s.day > Schedule.DAYS) {
-            Kokuhaku.LOG.info("Two weeks, and nobody's coming");
+            Kokuhaku.LOG.info("A month, and nobody's coming");
             end(server, s, 0, Endings.neverLeft(s));
             return;
         }
         if (Living.active(s) && s.day > Schedule.DAYS) {
-            Kokuhaku.LOG.info("Two weeks in her house, {} strikes", s.jealous);
+            Kokuhaku.LOG.info("A month in her house, {} strikes", s.jealous);
             end(server, s, 1, Endings.stayed(s));
             return;
         }
@@ -2280,8 +2283,8 @@ public final class RunManager {
             }
             int left = Schedule.DAYS - s.day;
             String sub = s.day > Schedule.DAYS ? "" : Schedule.WEEKDAYS[Schedule.weekday(s.day)] + (Schedule.isSnowDay(s.day) ? "  ·  Snow day: the school's shut" : Schedule.isSchoolDay(s.day) ? "" : "  ·  No school today") + "  ·  " + (left == 0 ? "Last day" : left + (left == 1 ? " day left" : " days left"));
-            if ((s.day - 1) % 3 == 0 && s.day <= Schedule.DAYS) {
-                String[] chapter = CHAPTERS[(s.day - 1) / 3];
+            if (Schedule.weekday(s.day) == 0 && s.day <= Schedule.DAYS) {
+                String[] chapter = CHAPTERS[Math.min(CHAPTERS.length - 1, (s.day - 1) / 7)];
                 announce(p, chapter[0], chapter[1], 0);
             }
             if (Schedule.weekday(s.day) == 0 && s.day > 1 && s.day <= Schedule.DAYS && !Kept.on(s) && !Living.active(s)) {
@@ -2453,7 +2456,7 @@ public final class RunManager {
     private static String maybeDeath(MinecraftServer server, RunState s) {
         // Whoever she caught you with goes first, and she doesn't wait for a quiet night.
         boolean marked = s.livingVictim >= 0 && !s.dead.contains(s.livingVictim);
-        if (!marked && (s.day < 2 || RANDOM.nextFloat() >= DEATH_CHANCE[s.difficulty.ordinal()] * Habits.killing(s))) return "";
+        if (!marked && (s.day < 2 || RANDOM.nextFloat() >= DEATH_CHANCE[s.difficulty.ordinal()] * deathsBy(s.day) * Habits.killing(s))) return "";
         // Not with you in the house. She can wait a night.
         if (marked && (sleepover.containsValue(s.livingVictim) || Overnight.stayingOver(s.livingVictim))) return "";
         List<Integer> alive = new ArrayList<>();
@@ -2488,6 +2491,11 @@ public final class RunManager {
             case HARD -> name + " has been missing since last night.";
             case IMPOSSIBLE -> name + " won't be coming to school any more.";
         };
+    }
+
+    /** Quiet at first, and worse as the month goes on. */
+    private static float deathsBy(int day) {
+        return DEATHS_EARLY + DEATHS_GROW * Math.min(1f, Math.max(0, day - 2) / (float) (Schedule.DAYS - 2));
     }
 
     public static String lastDeadName(RunState s) {
@@ -3662,7 +3670,7 @@ public final class RunManager {
     /** How much the edges of the screen should close in: 0 to 100. The month, the hour and how near she is. */
     private static int dread(ServerPlayerEntity p, RunState s) {
         if (!s.started) return 0;
-        float d = s.day * 0.7f + Stalker.closeness(p) * 65f;
+        float d = s.day * 10f / Schedule.DAYS + Stalker.closeness(p) * 65f;
         int curfew = curfewOf(s);
         if (s.minute >= Schedule.EVENING) d += 10;
         if (s.minute >= curfew - 90 && !isHome(p, s)) d += 25;

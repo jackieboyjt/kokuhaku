@@ -38,7 +38,7 @@ import java.util.UUID;
  * your doors at a time: the others in a party don't hear a thing.
  */
 final class Knock {
-    private static final int FIRST_DAY = 2, DAYS_BETWEEN = 3, BEFORE_CURFEW = 20;
+    private static final int FIRST_DAY = 2, DAYS_BETWEEN = 4, BEFORE_CURFEW = 20;
     /** One in this many minutes at home: in a storm, in the rain, of a dry evening. */
     private static final int STORM_ONE_IN = 60, RAIN_ONE_IN = 150, EVENING_ONE_IN = 320;
     /** How often it's her at the door, and how often a wrong answer is the last one. */

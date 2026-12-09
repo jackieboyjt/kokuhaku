@@ -81,7 +81,7 @@ final class LunchTalk {
                 new Answer(ask.a(), a, ask.replyA(), 1, null),
                 new Answer(ask.b(), a, ask.replyB(), 1, null),
                 new Answer("Say nothing. Keep eating.", b, "Leave them alone. They're eating.", 0, null)))));
-        Back second = pick(s.day > 4 ? UNEASY : BANTER, r);
+        Back second = pick(s.day > 9 ? UNEASY : BANTER, r);
         Integer gone = null;
         for (int d : s.dead) gone = d;
         // The place she used to sit, with flowers on it, and nobody looking.

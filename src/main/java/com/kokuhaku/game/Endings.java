@@ -17,7 +17,7 @@ public final class Endings {
     private static String noOneCame(RunState s, String name) {
         int gone = s.dead.size();
         return "You survived\n\n"
-                + "Two weeks. Nobody came.\n"
+                + "A month. Nobody came.\n"
                 + (gone == 0 ? "You didn't let anybody get close enough to hurt.\n" : gone + (gone == 1 ? " person" : " people") + " stood too near you. You can still say their names.\n")
                 + "On the last morning, " + name + " opens the front door and stands aside.\n"
                 + "\"You did so well,\" she says. \"I'm so proud of you. You can go.\"\n"
@@ -44,20 +44,20 @@ public final class Endings {
                 + "\"I told you what would happen.\"";
     }
 
-    /** You lasted the two weeks in her house. */
+    /** You lasted the month in her house. */
     static String stayed(RunState s) {
         if (s.devoted) return noOneCame(s, Roster.get(s.livingWith).firstName());
         String name = Roster.get(s.livingWith >= 0 ? s.livingWith : s.freeYandere()).firstName();
         if (s.jealous == 0) {
             return secret(1, "Home",
-                    "Two weeks. You never once looked at anyone else.",
+                    "A month. You never once looked at anyone else.",
                     "On the last night " + name + " took the note out of her pocket and put it in your hand.",
                     "\"You can leave now,\" she said. \"The door was never locked.\"",
                     "You look at the door for a long time.",
                     "Then you lie back down.");
         }
         return secret(2, "Good Behaviour",
-                "Two weeks. You've learned where to look, and where not to.",
+                "A month. You've learned where to look, and where not to.",
                 "Nobody at school says your name any more. There's nobody left who would.",
                 name + " is making breakfast. She's humming.",
                 "Your arm has almost stopped shaking.");
@@ -73,10 +73,10 @@ public final class Endings {
                 "Your phone buzzes, once. You drop it out of the window without reading it.");
     }
 
-    /** Two weeks was never going to be enough. */
+    /** A month was never going to be enough. */
     static String neverLeft(RunState s) {
         return "Family\n\n"
-                + "Two weeks. You did everything she asked.\n"
+                + "A month. You did everything she asked.\n"
                 + "On the last morning she doesn't open the door.\n"
                 + "\"There isn't an after,\" she says. \"I told you.\"\n"
                 + "She's already set a place for you, for tomorrow.";

@@ -23,11 +23,13 @@ import java.util.Random;
  * you've left it too late.
  */
 final class Stalker {
-    private static final int FIRST_DAY = 2, HUNT_DAY = 7, HUNT_BEFORE_CURFEW = 75;
+    private static final int FIRST_DAY = 2, HUNT_BEFORE_CURFEW = 75;
+    /** The first Monday of the third week. */
+    static final int HUNT_DAY = 15;
     private static final int LOOK_TICKS = 25, CREEP_TICKS = 90, CHECK_EVERY = 20;
     private static final double FAR = 34, NEAR = 15, CAUGHT = 1.7, HUNT_PACE = 1.08, CREEP_FRACTION = 0.6, GONE_WITHIN = 6, HEARD_FROM = 40;
-    /** Each second after school, the chance she's out there: small, and bigger by the day. */
-    private static final float CHANCE_A_DAY = 0.0012f, EVENING_FACTOR = 2.5f;
+    /** Each second after school, the chance she's out there: small, and bigger by the day, till the last. */
+    private static final float CHANCE_A_DAY = 0.017f / Schedule.DAYS, EVENING_FACTOR = 2.5f;
     private static final Random RANDOM = new Random();
 
     private static StudentEntity figure;

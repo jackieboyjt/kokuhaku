@@ -93,7 +93,7 @@ final class Devotion {
         }
         Student her = Roster.get(s.livingWith);
         Talk.say(p, her.firstName(), "Good morning. You know who I am. Everyone does. I've told them all, and they've all agreed to leave us alone.",
-                Talk.option("What do you want?", q -> Talk.say(q, her.firstName(), "Two weeks. You'll stay beside me for two weeks, and you won't go near anyone, and you'll do as I ask. Then we'll see.",
+                Talk.option("What do you want?", q -> Talk.say(q, her.firstName(), "A month. You'll stay beside me for a month, and you won't go near anyone, and you'll do as I ask. Then we'll see.",
                         Talk.option("And if I tell someone?", r -> Talk.say(r, her.firstName(), "Try it. I'd like you to see for yourself.", Talk.option("...", t -> giveRule(t, s, then)))))));
     }
 

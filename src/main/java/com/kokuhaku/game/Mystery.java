@@ -32,8 +32,12 @@ public final class Mystery {
     private record Fact(Phrased value, IntPredicate matches) {
     }
 
-    /** The last clue a difficulty hands out: you can't be sure before about this day. */
+    /** The last clue a difficulty hands out: you can't be sure before about this day. Runs dealt before version 2 were a fortnight long. */
     private static final int[] LAST_CLUE_DAY = {7, 11, 13, 14};
+    /** Version 2 on: the same, spread over the month. */
+    private static final int[] LAST_CLUE_DAY_MONTH = {15, 23, 28, 30};
+    /** Version 2 on: days between the locker notes, from the third day; the last always comes on the fourth Friday. */
+    private static final int NOTES_EVERY = 5, LAST_NOTE_DAY = 26;
     private static final String[] WHICH = {"The first girl: ", "The second girl: ", "The third girl: "};
     /** Someone vouches for an innocent girl. Fewer of them on harder difficulties. */
     private static final int[] ALIBIS = {7, 5, 3, 2};
@@ -132,8 +136,8 @@ public final class Mystery {
     private static final int[] HEDGED = {0, 1, 2, 2};
     /** Hard and up: the chance one hedged alibi is for her, and wrong. */
     private static final float FALSE_ALIBI = 0.08f;
-    /** How clues are dealt. Saved with the run, so an older run is rebuilt the way it was dealt. */
-    public static final int VERSION = 1;
+    /** How clues are dealt. Saved with the run, so an older run is rebuilt the way it was dealt. 2: over a month, not a fortnight. */
+    public static final int VERSION = 2;
 
     public final long seed;
     public final Difficulty difficulty;
@@ -386,12 +390,13 @@ public final class Mystery {
     /**
      * Version 1: anyone can know something, her included, and anyone can be the
      * subject of a herring. Some alibis are hedged, and on Hard and up one of
-     * those, now and then, is for her.
+     * those, now and then, is for her. Version 2 deals the same way over the month.
      */
     private List<Clue> buildCluesV1(Random r) {
         int level = difficulty.ordinal();
         int girls = Roster.girlsFor(party);
-        int last = LAST_CLUE_DAY[level];
+        boolean month = version >= 2;
+        int last = (month ? LAST_CLUE_DAY_MONTH : LAST_CLUE_DAY)[level];
         List<Clue> out = new ArrayList<>();
         out.add(new Clue(0, Kind.NOTE, "A note in your locker: \"I love you.\"", -1, 1, -1));
 
@@ -459,7 +464,7 @@ public final class Mystery {
             for (int k = 1; k <= 5; k++) {
                 int about = cleared.get(k - 1);
                 out.add(new Clue(out.size(), Kind.HINT, "Gut feeling: it isn't " + Roster.get(about).firstName() + ".",
-                        -1, Math.min(k * 3, Schedule.DAYS - 1), about));
+                        -1, Math.min(k * 3, month ? Schedule.DAYS - 1 : 13), about));
             }
         }
 
@@ -496,9 +501,9 @@ public final class Mystery {
         notes.addAll(List.of(LOCKER_MORE));
         Collections.shuffle(notes, r);
         for (int i = 0; i < 5; i++) {
-            out.add(new Clue(out.size(), Kind.NOTE, notes.get(i), -1, 3 + i * 2, -1));
+            out.add(new Clue(out.size(), Kind.NOTE, notes.get(i), -1, 3 + i * (month ? NOTES_EVERY : 2), -1));
         }
-        out.add(new Clue(out.size(), Kind.NOTE, LOCKER_NOTES[LOCKER_NOTES.length - 1], -1, 13, -1));
+        out.add(new Clue(out.size(), Kind.NOTE, LOCKER_NOTES[LOCKER_NOTES.length - 1], -1, month ? LAST_NOTE_DAY : 13, -1));
         return List.copyOf(out);
     }
 

@@ -994,7 +994,7 @@ final class Weekends {
             {"吉  Blessing", "Travel: good, by the sea. Lost thing: ask someone who keeps a log. Love: the one who texts first means it."},
             {"中吉  Middle blessing", "Study: you will be asked something you know. Lost thing: in a locker. Waiting person: closer than you'd like."},
             {"小吉  Small blessing", "Wish: half. Travel: go home before dark. Love: do not believe the one who says she isn't jealous."},
-            {"末吉  Future blessing", "Things will be better after the fourteenth day. Lost thing: you will not find it; it will find you."},
+            {"末吉  Future blessing", "Things will be better after the thirtieth day. Lost thing: you will not find it; it will find you."},
             {"凶  Curse", "Wish: not this time. Travel: do not go alone. Waiting person: is waiting. Tie this to the rack and leave it here."}};
 
     private static void omikuji(ServerPlayerEntity p, RunState s) {

@@ -22,7 +22,8 @@ public final class Scenarios {
             "You heard your name, very quietly, from under the", "There was a girl in your garden. She was holding", "Your phone lit up at four. The message said"};
     private static final int BREAK = Schedule.PERIOD_START[1] - 8, LUNCH = Schedule.LUNCH + 6, AFTER = Schedule.AFTER_SCHOOL + 12,
             EVENING = Schedule.EVENING + 45, WEEKEND = 11 * 60;
-    private static final float CHANCE = 0.55f;
+    /** A slot's chance: about one in two days, so a dozen of them reach the end of the month. */
+    private static final float CHANCE = 0.2f;
     private static final int FORTUNE_YEN = 100;
     private static final Random RANDOM = new Random();
 
@@ -52,7 +53,7 @@ public final class Scenarios {
                 case ALLY -> m == LUNCH;
                 case DIARY_MOVED -> m == EVENING;
                 case SHRINE -> !school;
-                case ROOFTOP -> m == AFTER && s.day >= 5;
+                case ROOFTOP -> m == AFTER && s.day >= 10;
             };
             if (fits) open.add(c);
         }

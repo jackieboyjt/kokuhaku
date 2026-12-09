@@ -33,7 +33,7 @@ public class HowToPlayScreen extends Screen {
     private static final Page[] BASICS_PAGES = {
             new Page("The story",
                     new Card(NOTE, "The note", "On your first morning there's a note in your shoe locker: \"I love you.\" One of the girls wrote it, and she isn't well."),
-                    new Card(CALENDAR, "Two weeks", "Find out who she is before day 14. There are 20 girls and 20 boys at school, and someone always knows something."),
+                    new Card(CALENDAR, "A month", "Find out who she is before day " + com.kokuhaku.game.Schedule.DAYS + ". There are 20 girls and 20 boys at school, and someone always knows something."),
                     new Card(HOUSE, "Saving", "Your run saves every morning. Quit whenever you like and Continue puts you back in bed that morning. There's one save: you can't start another run until this one's over."),
                     new Card(ACCUSE, "Name her", "When only one girl fits, find her, talk to her and say it to her face. There's no other way. A wrong guess costs one of your few guesses, and she'll never forgive you.")),
             new Page("A school day",
@@ -72,12 +72,12 @@ public class HowToPlayScreen extends Screen {
 
     private static final Page[] MODES_PAGES = {
             new Page("No One Will Save You",
-                    new Card(EYE, "For one player", "Picked on the difficulty screen. Everyone knows who she is, you included. There's nothing to solve: survive the two weeks."),
+                    new Card(EYE, "For one player", "Picked on the difficulty screen. Everyone knows who she is, you included. There's nothing to solve: survive the month."),
                     new Card(BAT, "Her rules", "Every morning she gives you a rule. Stand near anyone and the line at the bottom of the screen fills. When it's full, she looks at you."),
                     new Card(TALK, "Nobody helps", "They'll get out of your way. If you beg them, they'll apologise and tell her. Whoever you were near won't be at school tomorrow.")),
             new Page("No One Can Save You",
                     new Card(BAT, "On Impossible", "No One Will Save You on Impossible is something else. She leads you everywhere. Pull away and something breaks. Stop and you lose hours."),
-                    new Card(CALENDAR, "Two weeks isn't enough", "Nobody comes on the last morning. There's only one way to win, and that's to get out."),
+                    new Card(CALENDAR, "A month isn't enough", "Nobody comes on the last morning. There's only one way to win, and that's to get out."),
                     new Card(CLUE, "Haruka tried", "She wrote it all down. Read every diary page you can reach, and read the margins.")),
             new Page("The Accomplice",
                     new Card(ACCUSE, "For a party", "Picked on the difficulty screen. One of you secretly works for her."),

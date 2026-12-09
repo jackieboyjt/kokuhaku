@@ -5,12 +5,12 @@ import com.kokuhaku.game.Mystery.Clue;
 import net.minecraft.server.network.ServerPlayerEntity;
 
 /**
- * The fortnight has a shape. Every few days something changes that
- * doesn't change back, so day 12 can't feel like day 3 with higher stakes.
- * The figure starts hunting on day 7 (Stalker), so the notice goes up then.
+ * The month has a shape. Every week or so something changes that
+ * doesn't change back, so day 26 can't feel like day 3 with higher stakes.
+ * The figure starts hunting at the start of the third week (Stalker), so the notice goes up then.
  */
 final class Turning {
-    private static final int ASSEMBLY = 4, FIGURE = 7, KEY = 10, WITNESS = 12;
+    private static final int ASSEMBLY = 9, FIGURE = Stalker.HUNT_DAY, KEY = 22, WITNESS = 26;
 
     private static int doneOn = 0;
     private static String title = "", line = "";

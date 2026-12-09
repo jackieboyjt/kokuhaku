@@ -17,7 +17,7 @@ import java.util.Random;
  * "I'll stay with you." Single player only: you live in her house and she's
  * beside you wherever you go. Talk to another girl and she'll look at you, and
  * you'll look down, and your arm won't stop shaking. Three times and she goes
- * home ahead of you to wait. Last the two weeks and it's one of the secret
+ * home ahead of you to wait. Last the month and it's one of the secret
  * endings.
  */
 public final class Living {
