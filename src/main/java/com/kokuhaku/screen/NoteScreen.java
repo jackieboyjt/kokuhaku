@@ -28,19 +28,45 @@ public class NoteScreen extends Screen {
         this.names = names;
     }
 
+    private int top() {
+        return height / 2 - 62;
+    }
+
     @Override
     protected void init() {
-        int x = (width - WIDE) / 2, y = height / 2 - 30;
-        field = new TextFieldWidget(textRenderer, x, y, WIDE, 18, Text.empty());
+        int x = (width - WIDE) / 2, y = top() + 46;
+        String typed = field == null ? "" : field.getText();
+        // No box of its own: it sits on a dark strip with a line under it, like the party code.
+        field = new TextFieldWidget(textRenderer, x + 4, y + 4, WIDE - 8, 12, Text.empty());
+        field.setDrawsBackground(false);
         field.setMaxLength(LONGEST);
+        field.setText(typed);
         addDrawableChild(field);
         setInitialFocus(field);
-        if (names.size() > 1) addDrawableChild(new MenuButton(x, y + 24, WIDE, 14, signLabel(), b -> {
-            signed = (signed + 1) % names.size();
-            clearAndInit();
-        }));
-        addDrawableChild(new MenuButton(x, y + 44, 90, 14, KokuhakuClient.menuText("Leave it"), b -> send()));
-        addDrawableChild(new MenuButton(x + 100, y + 44, 90, 14, KokuhakuClient.menuText("Back"), b -> client.setScreen(parent)));
+        int low = y + 22;
+        if (names.size() > 1) {
+            addDrawableChild(new MenuButton(x, low, WIDE, 14, signLabel(), b -> {
+                signed = (signed + 1) % names.size();
+                clearAndInit();
+            }));
+            low += 16;
+        }
+        addDrawableChild(new MenuButton(x, low + 6, 90, 14, KokuhakuClient.menuText("Leave it"), b -> send()));
+        addDrawableChild(new MenuButton(x + 100, low + 6, 90, 14, KokuhakuClient.menuText("Back"), b -> client.setScreen(parent)));
+    }
+
+    @Override
+    public void tick() {
+        field.tick();
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if ((keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER) && field.isFocused()) {
+            send();
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     private Text signLabel() {
@@ -59,7 +85,17 @@ public class NoteScreen extends Screen {
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         Ui.backdrop(context, this);
-        Ui.heading(context, textRenderer, title, width / 2, height / 2 - 52, 1f, 1f);
+        int x = (width - WIDE) / 2, t = top(), bottom = t + (names.size() > 1 ? 118 : 102);
+        Ui.panel(context, x - 14, t, x + WIDE + 14, bottom, 1f);
+        Ui.heading(context, textRenderer, title, width / 2, t + 8, 1.2f, 1f);
+        Ui.small(context, textRenderer, "Left in the bag for the others to find.", width / 2, t + 30, Ui.MUTED, true);
+        int y = t + 46;
+        context.fill(x, y, x + WIDE, y + 17, 0x50000000);
+        if (field.isFocused()) Ui.trailLine(context, x, x + WIDE, y + 16, Ui.ACCENT);
+        else context.fill(x, y + 16, x + WIDE, y + 17, 0x60FFFFFF);
+        if (field.getText().isEmpty() && !field.isFocused()) Ui.small(context, textRenderer, "Write something...", x + 4, y + 5, Ui.FAINT, false);
+        String count = field.getText().length() + " / " + LONGEST;
+        Ui.small(context, textRenderer, count, x + WIDE - (int) (textRenderer.getWidth(count) * 0.75f), y - 8, field.getText().length() >= LONGEST ? Ui.ACCENT : Ui.FAINT, false);
         super.render(context, mouseX, mouseY, delta);
     }
 }

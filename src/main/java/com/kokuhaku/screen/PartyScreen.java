@@ -68,12 +68,8 @@ public class PartyScreen extends Screen {
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         Ui.backdrop(context, this);
         int x = left(), y = height / 2 - 66;
-        Ui.panel(context, x - 14, y - 12, x + 274, y + 166, 0.9f);
-        context.getMatrices().push();
-        context.getMatrices().translate(x, y - 30, 0);
-        context.getMatrices().scale(2f, 2f, 1f);
-        context.drawTextWithShadow(textRenderer, title, 0, 0, 0xFFE8E2E4);
-        context.getMatrices().pop();
+        Ui.panel(context, x - 14, y - 36, x + 274, y + 166, 1f);
+        Ui.heading(context, textRenderer, title, x + 130, y - 28, 1.2f, 1f);
 
         context.drawTextWithShadow(textRenderer, KokuhakuClient.menuText("Invite your friends"), x, y, 0xFF8C7C80);
         if (!Party.code.isEmpty()) context.drawTextWithShadow(textRenderer, Text.literal(Party.code), x, y + 20, 0xFFE0283C);

@@ -326,7 +326,7 @@ public class DialogueScreen extends Screen {
     }
 
     /** The box itself and the plate with their name on it, at the given strength. */
-    private static void drawBox(DrawContext context, int left, int top, int right, int bottom, String name, float alpha) {
+    static void drawBox(DrawContext context, int left, int top, int right, int bottom, String name, float alpha) {
         TextRenderer tr = MinecraftClient.getInstance().textRenderer;
         // Solid enough underneath that nothing on the HUD shows through the words.
         context.fill(left, top, right, bottom, Ui.fade(0xA0060406, alpha));

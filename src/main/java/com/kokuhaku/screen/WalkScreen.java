@@ -22,7 +22,7 @@ import java.util.List;
 public class WalkScreen extends CutsceneScreen {
     private static final float CHARS_PER_SECOND = 45f;
     private static final int BOX_HEIGHT = 96;
-    private static final long LINGER_MS = 8000, LOOKS_AT_THEM_MS = 5000;
+    private static final long LINGER_MS = 8000, LOOKS_AT_THEM_MS = 5000, RISE_MS = 260, FADE_MS = 600;
 
     private String name = "", line = "";
     private List<String> options = List.of();
@@ -91,17 +91,24 @@ public class WalkScreen extends CutsceneScreen {
         if (black > 0) context.fill(0, 0, width, height, black << 24);
         renderTray(context);
         if (com.kokuhaku.client.ClientRun.tray == null && Cutscene.skippable()) context.drawTextWithShadow(textRenderer, KokuhakuClient.menuText("Space: skip"), width - 72, 8, 0x80FFFFFF);
-        if (line.isEmpty() || options.isEmpty() && System.currentTimeMillis() - shown > LINGER_MS) return;
+        long since = System.currentTimeMillis() - shown;
+        if (line.isEmpty() || options.isEmpty() && since > LINGER_MS) return;
+        // The same box as talking face to face: it rises in, and with nothing to answer it sinks away at the end.
+        float alpha = Ui.easeOut(since / (float) RISE_MS);
+        if (options.isEmpty()) alpha *= 1f - Ui.easeInOut((since - (LINGER_MS - FADE_MS)) / (float) FADE_MS);
         int left = width / 2 - half(), right = width / 2 + half(), top = height - BOX_HEIGHT;
-        context.fill(left, top, right, height - 8, 0xB0080608);
-        context.drawTextWithShadow(textRenderer, KokuhakuClient.menuText(name), left + 10, top + 7, 0xFFE0283C);
-        int count = (int) Math.min(line.length(), (System.currentTimeMillis() - shown) / 1000f * CHARS_PER_SECOND);
-        List<OrderedText> lines = textRenderer.wrapLines(Text.literal(line.substring(0, count)), right - left - 20);
-        int y = top + 20;
+        var m = context.getMatrices();
+        m.push();
+        m.translate(0, (1f - Ui.easeOut(since / (float) RISE_MS)) * 10f, 0);
+        DialogueScreen.drawBox(context, left, top, right, height - 8, name, alpha);
+        int count = (int) Math.min(line.length(), since / 1000f * CHARS_PER_SECOND);
+        List<OrderedText> lines = textRenderer.wrapLines(Text.literal(line.substring(0, count)), right - left - 24);
+        int y = top + 16;
         for (OrderedText l : lines) {
-            context.drawTextWithShadow(textRenderer, l, left + 10, y, 0xFFE8E2E4);
+            context.drawTextWithShadow(textRenderer, l, left + 12, y, Ui.fade(0xFFEDE7E9, alpha));
             y += 10;
         }
+        m.pop();
         for (var child : children()) if (child instanceof MenuButton button) button.render(context, mouseX, mouseY, delta);
     }
 }

@@ -73,6 +73,25 @@ public class PracticalScreen extends Screen {
     }
 
     @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        // Space does what the mouse button does, for anyone playing from the keyboard.
+        if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_SPACE) {
+            if (!poured && resultAt == 0) holding = true;
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
+        if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_SPACE) {
+            stop();
+            return true;
+        }
+        return super.keyReleased(keyCode, scanCode, modifiers);
+    }
+
+    @Override
     public void tick() {
         if (sent) return;
         if (resultAt != 0) {
@@ -158,7 +177,7 @@ public class PracticalScreen extends Screen {
             int y = bottom - i * TALL / 10;
             context.fill(right - (i % 5 == 0 ? 8 : 4), y, right, y + 1, 0x40E8E2E4);
         }
-        String say = resultAt != 0 ? (good ? "Just right." : steps[shown][1]) : "Hold the mouse button. Let go early: it keeps creeping up.";
+        String say = resultAt != 0 ? (good ? "Just right." : steps[shown][1]) : "Hold the mouse button or Space. Let go early: it keeps creeping up.";
         float said = resultAt != 0 ? Ui.easeOut(Ui.progress(resultAt, 250)) : 1f;
         int sayColour = resultAt != 0 && !good ? Ui.ACCENT : resultAt != 0 ? 0xFFF2D6DA : Ui.SOFT;
         if (resultAt != 0) context.drawCenteredTextWithShadow(textRenderer, KokuhakuClient.menuText(say), mid, bottom + 10, Ui.fade(sayColour, said));

@@ -54,6 +54,27 @@ public class TimetableScreen extends Screen {
         int top = 46;
         int rowH = 16;
 
+        int restY = top + rowH * 6 + 14;
+        List<String[]> rest = new ArrayList<>();
+        if (townPage) {
+            rest.addAll(Eateries.diary());
+            rest.add(Clothes.diary());
+            String[] shifts = {"After school", "Shifts: Konbini, Station Kiosk, Library Aide."};
+            rest.add(shifts);
+            rest.add(new String[]{"Mondays", "Pocket money on the kitchen table: " + Schedule.yen(2000) + "."});
+            // A short window loses the shifts first. The locker line and the weekend/snow line come after the list.
+            int trailing = 12 + (Schedule.isSchoolDay(ClientRun.day) ? 0 : 14);
+            if (restY + rest.size() * 11 + trailing > height - 8) rest.remove(shifts);
+        } else {
+            rest.add(new String[]{Schedule.clock(Schedule.WAKE), "Wake up"});
+            rest.add(new String[]{Schedule.clock(Schedule.HOMEROOM), "Homeroom, Room " + Schedule.roomKey(Schedule.HOMEROOM_2A)});
+            rest.add(new String[]{Schedule.clock(Schedule.LUNCH), "Lunch"});
+            rest.add(new String[]{Schedule.clock(Schedule.AFTER_SCHOOL), "After school: clubs, visiting houses. You can sleep now."});
+            rest.add(new String[]{Schedule.clock(ClientRun.difficulty.curfew), "Curfew. Be inside your home. Don't be late."});
+        }
+        // The diary's page: one panel round the week and the notes under it.
+        int bottom = restY + rest.size() * 11 + 14 + (Schedule.isSchoolDay(ClientRun.day) ? 0 : 14);
+        Ui.panel(context, left - 10, 6, left + 60 + colW * 5 + 8, Math.min(height - 2, bottom + 4), 1f);
         Icons.draw(context, Icons.CLOCK, left, 12, 1);
         context.drawTextWithShadow(textRenderer, title, left + 22, 17, 0xFFE8E2E4);
 
@@ -88,6 +109,7 @@ public class TimetableScreen extends Screen {
                 List<String> subjects = Schedule.subjects(ClientRun.week, d);
                 int x = left + 60 + d * colW;
                 boolean now = d == today && p == period;
+                context.fill(x, y, x + colW - 2, y + rowH - 2, 0x14FFFFFF);
                 if (now) context.fill(x, y, x + colW - 2, y + rowH - 2, 0x80E0283C);
                 String s = subjects.get(p);
                 int number = Schedule.roomNumber(s);
@@ -95,7 +117,15 @@ public class TimetableScreen extends Screen {
                 String room = number == 0 ? (Schedule.swimming(date) ? "Pool" : "Court") : Schedule.practical(s, date) ? (s.equals("Science") ? "Lab" : "Kit") : Schedule.roomKey(number);
                 int roomW = textRenderer.getWidth(room);
                 // Too long for the box: written smaller, down to three quarters, before anything's cut off.
-                int room4 = colW - 12 - roomW, full = textRenderer.getWidth(s);
+                int room4 = colW - 12 - roomW;
+                // Still too long at three quarters: the short name the class uses for it, rather than cutting it off.
+                if (textRenderer.getWidth(s) * 0.75f > room4) s = switch (s) {
+                    case "Mathematics" -> "Maths";
+                    case "Home Economics" -> "Home Ec";
+                    case "Class Meeting" -> "Class Mtg";
+                    default -> s;
+                };
+                int full = textRenderer.getWidth(s);
                 float k = full <= room4 ? 1f : Math.max(0.75f, room4 / (float) full);
                 String shown = textRenderer.trimToWidth(s, (int) (room4 / k));
                 context.getMatrices().push();
@@ -108,23 +138,7 @@ public class TimetableScreen extends Screen {
         }
 
         int y = top + rowH * 6 + 14;
-        List<String[]> rest = new ArrayList<>();
-        if (townPage) {
-            rest.addAll(Eateries.diary());
-            rest.add(Clothes.diary());
-            String[] shifts = {"After school", "Shifts: Konbini, Station Kiosk, Library Aide."};
-            rest.add(shifts);
-            rest.add(new String[]{"Mondays", "Pocket money on the kitchen table: " + Schedule.yen(2000) + "."});
-            // A short window loses the shifts first. The locker line and the weekend/snow line come after the list.
-            int trailing = 12 + (Schedule.isSchoolDay(ClientRun.day) ? 0 : 14);
-            if (y + rest.size() * 11 + trailing > height - 8) rest.remove(shifts);
-        } else {
-            rest.add(new String[]{Schedule.clock(Schedule.WAKE), "Wake up"});
-            rest.add(new String[]{Schedule.clock(Schedule.HOMEROOM), "Homeroom, Room " + Schedule.roomKey(Schedule.HOMEROOM_2A)});
-            rest.add(new String[]{Schedule.clock(Schedule.LUNCH), "Lunch"});
-            rest.add(new String[]{Schedule.clock(Schedule.AFTER_SCHOOL), "After school: clubs, visiting houses. You can sleep now."});
-            rest.add(new String[]{Schedule.clock(ClientRun.difficulty.curfew), "Curfew. Be inside your home. Don't be late."});
-        }
+        Ui.fadeLine(context, left, left + 60 + colW * 5, y - 7, 0x40E0283C);
         for (String[] r : rest) {
             context.drawTextWithShadow(textRenderer, Text.literal(r[0]), left, y, 0xFF6C6C74);
             context.drawTextWithShadow(textRenderer, Text.literal(textRenderer.trimToWidth(r[1], colW * 5)), left + 60, y, 0xFFB0A8AC);
