@@ -95,7 +95,8 @@ public final class RunManager {
     /** Which aisle you get up into, after a lesson. */
     private static final Map<UUID, Integer> desks = new HashMap<>();
     private static final int HAND_PRIZE = 50, MOST_HANDS = 2;
-    private static final double BOARD_HEIGHT = 2.3, BOARD_FACE = 1.02;
+    /** Where the chalk goes: up the board, and just proud of its face, which stands a little out from the wall. */
+    private static final double BOARD_HEIGHT = 2.3, BOARD_FACE = 1.12;
     private static final Map<BlockPos, Integer> doorOwners = new HashMap<>();
     private static final int PORCH = 5, DOOR_SEARCH = 30, DOOR_REACH = 20;
     /** When whoever came to walk you in gives up on you. */

@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"kokuhaku:block/school/speaker"},"facing=east":{"model":"kokuhaku:block/school/speaker","y":90},"facing=south":{"model":"kokuhaku:block/school/speaker","y":180},"facing=west":{"model":"kokuhaku:block/school/speaker","y":270}}}

@@ -1,0 +1,1 @@
+{"textures":{"particle":"kokuhaku:block/school/name_5","body":"kokuhaku:block/school/name_5"},"elements":[{"from":[1,1,15.5],"to":[15,15,16],"faces":{"north":{"uv":[0.25,0.25,14.25,14.25],"texture":"#body"}}}]}

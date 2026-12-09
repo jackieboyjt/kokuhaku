@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"kokuhaku:block/school/fire_extinguisher"},"facing=east":{"model":"kokuhaku:block/school/fire_extinguisher","y":90},"facing=south":{"model":"kokuhaku:block/school/fire_extinguisher","y":180},"facing=west":{"model":"kokuhaku:block/school/fire_extinguisher","y":270}}}

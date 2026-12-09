@@ -1,0 +1,1 @@
+{"textures":{"particle":"kokuhaku:block/school/clock","body":"kokuhaku:block/school/clock"},"elements":[{"from":[3,3,14.6],"to":[13,13,16],"faces":{"north":{"uv":[0.125,0.125,7.625,7.625],"texture":"#body"},"south":{"uv":[7.875,0.125,10.375,2.625],"texture":"#body"}}}]}

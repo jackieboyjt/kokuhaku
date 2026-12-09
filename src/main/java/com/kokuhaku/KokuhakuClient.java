@@ -268,6 +268,7 @@ public class KokuhakuClient implements ClientModInitializer {
         BlockRenderLayerMap.INSTANCE.putBlocks(RenderLayer.getCutout(), ModBlocks.EVIDENCE, ModBlocks.PHOTOS);
         com.kokuhaku.client.MachineModels.init();
         BlockRenderLayerMap.INSTANCE.putBlocks(RenderLayer.getCutout(), com.kokuhaku.block.StreetBlocks.CUTOUT);
+        BlockRenderLayerMap.INSTANCE.putBlocks(RenderLayer.getCutout(), com.kokuhaku.block.SchoolBlocks.CUTOUT);
         com.kokuhaku.client.PlaceRenders.init();
         com.kokuhaku.client.PowerRenders.init();
         // With blood off, the stains are only ever dark marks.
