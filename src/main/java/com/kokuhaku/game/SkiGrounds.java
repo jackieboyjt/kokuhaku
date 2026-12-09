@@ -408,8 +408,6 @@ final class SkiGrounds extends Zones.Zone {
             queue(Zones.devCtx(p, s, "ski ground"));
         });
         RunManager.later(t + 170, () -> shot(p));
-        for (int k = 1; k <= 4; k++) RunManager.later(t + 150 + k * 5, () -> Kokuhaku.LOG.info("SKI queue check: busy {} scene {} talk {} vehicle {} status {} figure {}",
-                Zones.busy(p, s), RunManager.inScene(p), Talk.waiting(p), p.hasVehicle(), s.status, Zones.devFigure(p)));
         RunManager.later(t + 200, () -> shot(p));
         RunManager.later(t + 210, () -> stand(p, -447.5, -306.5, -135f, 5f));
         RunManager.later(t + 213, () -> shot(p));

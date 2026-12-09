@@ -32,6 +32,9 @@ Versions before 1.3.0 weren't tagged at the time; their entries were written up 
 - The ski ground's ticket window no longer offers you a run at the same moment it has something else to show you.
 - The stone lanterns along the country paths, in the hamlets and up the temple steps hang under their caps instead of floating in them.
 - The low mud-brick ring round Tanohara's well joins up all the way round instead of standing as separate posts.
+- The signposts along the country paths are pale birch boards now, so the place names in kana show up against the wood instead of disappearing into it.
+- The snow no longer comes up through the chairlift's loading deck in loose lumps.
+- Whoever waits at the bottom of the lift after dark stands out on the deck where you can see her, not hidden behind the bull wheel's column.
 
 ## 1.7.0 — 8 December 2026
 
