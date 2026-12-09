@@ -89,6 +89,8 @@ public final class Countryside {
     private static final Set<UUID> mine = new HashSet<>();
     private static final List<Entity> stray = new ArrayList<>();
     private static final boolean LOG = System.getenv("KOKUHAKU_BOT") != null || System.getenv("KOKUHAKU_STAGE") != null;
+    /** Developer testing only: in the vista stage, where everyone is every so often. */
+    private static final boolean DUMP = "vista".equals(System.getenv("KOKUHAKU_STAGE"));
     private static long spent = 0, worst = 0;
     private static int timed = 0;
 
@@ -320,7 +322,7 @@ public final class Countryside {
                 long took = cpu() - t0;
                 if (LOG && took > 5_000_000) Kokuhaku.LOG.info("Countryside: {} {} took {} ms to think", place.name, a.r.id, took / 1_000_000);
             }
-            if (LOG && ++dumps % 15 == 0) {
+            if (DUMP && ++dumps % 15 == 0) {
                 for (Actor a : actors) {
                     Entity e = a.entity();
                     Shift sh = a.r.now(minute);
