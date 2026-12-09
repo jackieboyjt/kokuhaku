@@ -384,14 +384,15 @@ public class TillScreen extends Screen {
     /** The end of the shift: the till prints a slip of what you rang up and what you've earned. */
     private void slip(DrawContext context, int l, int t, int r, long now) {
         float print = Ui.easeOut(Ui.progress(finishedAt, PRINT_MS));
-        String[] lines = {
-                job.title.toUpperCase(java.util.Locale.ROOT),
-                job.hours + " hour shift",
-                "",
-                "Rung up         " + (ROUNDS - mistakes) + " / " + ROUNDS,
-                "Mistakes        " + mistakes + (mistakes > 0 ? "  -" + Schedule.yen(mistakes * DOCKED) : ""),
-                "",
-                "PAY             " + Schedule.yen(pay()),
+        // What it says, and the figure set against the right edge, as a till prints it.
+        String[][] lines = {
+                {job.title.toUpperCase(java.util.Locale.ROOT), ""},
+                {job.hours + " hour shift", ""},
+                {"", ""},
+                {"Rung up", (ROUNDS - mistakes) + " / " + ROUNDS},
+                {"Mistakes " + mistakes, mistakes > 0 ? "-" + Schedule.yen(mistakes * DOCKED) : "-"},
+                {"", ""},
+                {"PAY", Schedule.yen(pay())},
         };
         int slipW = 150, slipH = 14 + lines.length * 10, cx = (l + r) / 2;
         int slipTop = t + 46, shown = (int) (slipH * print);
@@ -405,10 +406,11 @@ public class TillScreen extends Screen {
         TextRenderer tr = MinecraftClient.getInstance().textRenderer;
         int y = slipTop + 7;
         for (int i = 0; i < lines.length; i++) {
-            String line = lines[i];
+            String line = lines[i][0], figure = lines[i][1];
             int color = i == lines.length - 1 ? 0xFF141016 : i == 4 && mistakes > 0 ? 0xFFA01828 : 0xFF4A4448;
             if (i == 0) context.drawText(tr, Text.literal(line), cx - tr.getWidth(line) / 2, y, 0xFF141016, false);
             else context.drawText(tr, Text.literal(line), cx - slipW / 2 + 10, y, color, false);
+            if (!figure.isEmpty()) context.drawText(tr, Text.literal(figure), cx + slipW / 2 - 10 - tr.getWidth(figure), y, color, false);
             if (i == lines.length - 2) context.fill(cx - slipW / 2 + 8, y + 4, cx + slipW / 2 - 8, y + 5, 0x40141016);
             y += 10;
         }

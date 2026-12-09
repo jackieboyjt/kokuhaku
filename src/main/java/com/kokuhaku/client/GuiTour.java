@@ -65,8 +65,39 @@ public final class GuiTour {
                 }
             };
             case "dialogue" -> new com.kokuhaku.screen.DialogueScreen(talk());
+            case "bag" -> new com.kokuhaku.screen.BagScreen(bag());
             default -> null;
         };
+    }
+
+    private static NbtCompound bag() {
+        NbtCompound nbt = new NbtCompound();
+        NbtList clues = new NbtList();
+        String[][] said = {{"0", "Under your door, day 4: \"I like the way you hold your pen.\"", "", "4"},
+                {"1", "She has a little scar on the back of her left hand. She says it was a cat.", "Kenji", "3"},
+                {"2", "Aoi was at cram school until nine on Tuesday. Her mum picked her up.", "Hana", "3"},
+                {"4", "Someone's been standing at the end of your street after dark.", "", "2"},
+                {"1", "She's in the photography club, and she's always got her camera.", "Mio", "1"}};
+        for (String[] c : said) {
+            NbtCompound clue = new NbtCompound();
+            clue.putInt("Kind", Integer.parseInt(c[0]));
+            clue.putString("Text", c[1]);
+            clue.putString("From", c[2]);
+            clue.putInt("Day", Integer.parseInt(c[3]));
+            clues.add(clue);
+        }
+        nbt.put("Clues", clues);
+        NbtList girls = new NbtList();
+        for (String n : new String[]{"Aoi Sato", "Hana Mori", "Mio Ueda"}) {
+            NbtCompound g = new NbtCompound();
+            g.putString("Name", n);
+            girls.add(g);
+        }
+        nbt.put("Girls", girls);
+        nbt.putInt("Guesses", 3);
+        nbt.putInt("Fits", 6);
+        nbt.putBoolean("CanAsk", true);
+        return nbt;
     }
 
     private static NbtCompound talk() {

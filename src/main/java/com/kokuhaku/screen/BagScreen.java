@@ -117,7 +117,9 @@ public class BagScreen extends Screen {
 
         // A name, from memory. The bag won't list them for you.
         int row = nameRow();
-        name = new TextFieldWidget(textRenderer, x, row, 120, 14, Text.literal("A name"));
+        // No box of its own: a dark strip with a line under it, the way every typed thing in the game looks.
+        name = new TextFieldWidget(textRenderer, x + 4, row + 3, 114, 10, Text.literal("A name"));
+        name.setDrawsBackground(false);
         name.setMaxLength(24);
         name.setText(typed);
         name.setPlaceholder(Text.literal("A girl's name…").formatted(Formatting.GRAY));
@@ -226,7 +228,13 @@ public class BagScreen extends Screen {
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         Ui.backdrop(context, this);
         int x = left();
+        // One page for the bag's contents, the tabs along its top edge.
+        Ui.panel(context, x - 10, 6, right() + 10, height - 4, 1f);
         Ui.fadeLine(context, x - 8, Math.min(width - 8, width / 2 + 228), 31, 0x90E0283C);
+        int row = nameRow();
+        context.fill(x, row, x + 120, row + 14, 0x50000000);
+        if (name != null && name.isFocused()) Ui.trailLine(context, x, x + 120, row + 13, Ui.ACCENT);
+        else context.fill(x, row + 13, x + 120, row + 14, 0x60FFFFFF);
         Icons.draw(context, Icons.BAG, x, 10, 1);
         context.drawTextWithShadow(textRenderer, title, x + 22, 15, 0xFFE8E2E4);
 
@@ -284,7 +292,7 @@ public class BagScreen extends Screen {
                 case HINT -> Icons.EYE;
             };
             Icons.draw(context, icon, left, y, 1);
-            List<OrderedText> lines = textRenderer.wrapLines(Text.literal(c.getString("Text")), right - left - 26);
+            List<OrderedText> lines = textRenderer.wrapLines(Text.literal(c.getString("Text")), right - left - 30);
             int ly = y + 2;
             for (OrderedText l : lines) {
                 context.drawTextWithShadow(textRenderer, l, left + 24, ly, 0xFFE8E2E4);
@@ -296,11 +304,21 @@ public class BagScreen extends Screen {
                 context.drawTextWithShadow(textRenderer, Text.literal(meta), left + 24, ly, 0xFF6C6C74);
                 ly += 10;
             }
+            // A hairline between one thing and the next.
+            Ui.trailLine(context, left + 24, right - 20, ly + 2, 0x18FFFFFF);
             y = ly + 6;
         }
         context.disableScissor();
         // Don't let it scroll past the last clue.
         int contentHeight = y + (int) scroll - top;
         scroll = Math.min(scroll, Math.max(0, contentHeight - (bottom - top)));
+        // More than fits: a thin track down the right with where you are on it.
+        int view = bottom - top;
+        if (contentHeight > view && view > 20) {
+            context.fill(right - 2, top, right - 1, bottom, 0x20FFFFFF);
+            int thumb = Math.max(12, view * view / contentHeight);
+            int at = top + (int) ((view - thumb) * (scroll / Math.max(1f, contentHeight - view)));
+            context.fill(right - 3, at, right, at + thumb, 0x90E0283C);
+        }
     }
 }
