@@ -167,25 +167,37 @@ final class WorldEdge {
         LandShape land = Zones.land(world);
         TownMask mask = TownMask.current();
         if (land == null) return null;
+        // Head back towards the map, down the slope of the distance to it, until the sea gives out.
+        double cx = x0, cz = z0;
+        for (int i = 0; i < 400; i++) {
+            int x = (int) cx, z = (int) cz;
+            if (mask.distance(x, z) <= Horizon.SEA_TURN_BACK - 30 && land.seaward(x, z) < 0.05) break;
+            double gx = mask.distance(x + 8, z) - mask.distance(x - 8, z), gz = mask.distance(x, z + 8) - mask.distance(x, z - 8);
+            double len = Math.sqrt(gx * gx + gz * gz);
+            if (len < 1e-3) break;
+            cx -= gx / len * 4;
+            cz -= gz / len * 4;
+        }
+        // Then the nearest dry spot round there: a beach by choice.
         int found = -1;
         Vec3d anyLand = null;
         int checks = 0;
-        for (int r = 4; r <= 480; r += 4) {
-            if (found >= 0 && r > found + 48) break;
-            int steps = Math.max(8, (int) (2 * Math.PI * r / 4));
+        for (int r = 0; r <= 160; r += 4) {
+            if (found >= 0 && r > found + 32) break;
+            int steps = r == 0 ? 1 : Math.max(8, (int) (2 * Math.PI * r / 4));
             for (int i = 0; i < steps; i++) {
                 double a = i * 2 * Math.PI / steps;
-                int x = x0 + (int) Math.round(Math.cos(a) * r), z = z0 + (int) Math.round(Math.sin(a) * r);
+                int x = (int) Math.round(cx + Math.cos(a) * r), z = (int) Math.round(cz + Math.sin(a) * r);
                 if (mask.distance(x, z) > Horizon.SEA_TURN_BACK - 30) continue;
                 double coast = land.seaward(x, z);
                 if (coast > 0.05 || coast < -0.45) continue;
                 if (land.height(x, z) < ChinetsuTerrain.SEA + 0.5) continue;
                 if (found < 0) found = r;
-                if (++checks > 40) return anyLand;
+                if (++checks > 60) return anyLand;
                 BlockPos top = world.getTopPosition(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, new BlockPos(x, 0, z));
                 BlockState ground = world.getBlockState(top.down());
                 if (!ground.getFluidState().isEmpty() || top.getY() <= ChinetsuTerrain.SEA) continue;
-                if (!world.getBlockState(top).isAir() || !world.getBlockState(top.up()).isAir()) continue;
+                if (world.getBlockState(top).isSolid() || world.getBlockState(top.up()).isSolid()) continue;
                 Vec3d at = Vec3d.ofBottomCenter(top);
                 if (ground.isOf(Blocks.SAND) || ground.isOf(Blocks.GRAVEL)) return at;
                 if (anyLand == null) anyLand = at;
