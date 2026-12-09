@@ -80,9 +80,11 @@ final class TownEdge {
     /**
      * Rows of the map where two pieces of it were laid side by side without being blended: along the row the ground
      * steps up or down a few blocks at once, all along it, and the surface changes from bare rock to grass in a ruled
-     * line. Each is the row on the south side of the join.
+     * line. Each is the row on the south side of the join. North of the town at -688 the forest stops on a grass
+     * plateau a couple of dozen blocks higher, in a wall a third of a kilometre long; at -592 the rock of the mountain
+     * stops on the grass of its foot.
      */
-    private static final int[] JOINS = {-592};
+    private static final int[] JOINS = {-688, -592};
     /** How far from the ski run's line a join is left alone: the piste is groomed to its own levels. */
     private static final int SKI_CLEAR = 45;
     private static final double SKI_TOP_X = -291, SKI_TOP_Z = -621, SKI_HUT_X = -462, SKI_HUT_Z = -204;
@@ -142,7 +144,7 @@ final class TownEdge {
                 if (Math.abs(step[i]) < 2 && Math.abs(eased) < 2) continue;
                 int dir = eased > 0 ? 1 : -1; // the way the lower side lies: south when the north's higher
                 double rise = Math.abs(eased);
-                int reach = (int) Math.min(24, Math.max(6, 3 * rise));
+                int reach = (int) Math.min(32, Math.max(6, 3 * rise));
                 int first = dir > 0 ? join : north, high = survey.top(x, first - dir);
                 boolean any = false;
                 for (int k = 0; k < reach; k++) {
@@ -157,7 +159,11 @@ final class TownEdge {
                     add = Math.min(add, high - top);
                     if (add <= 0) continue;
                     BlockState surface = world.getBlockState(at.set(x, top, z));
-                    if (!surface.isSolidBlock(world, at)) break;
+                    // Something of the map's own lying on the ground (a slab, a path) is buried with it, and grassed over.
+                    if (!surface.isSolidBlock(world, at)) {
+                        if (!surface.getFluidState().isEmpty()) continue;
+                        surface = Blocks.GRASS_BLOCK.getDefaultState();
+                    }
                     boolean snow = world.getBlockState(at.set(x, top + 1, z)).isOf(Blocks.SNOW);
                     BlockState under = bare(surface) ? surface : Blocks.DIRT.getDefaultState();
                     world.setBlockState(at.set(x, top, z), under, Block.NOTIFY_LISTENERS);

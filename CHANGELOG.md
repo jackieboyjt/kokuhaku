@@ -51,7 +51,8 @@ Versions before 1.3.0 weren't tagged at the time; their entries were written up 
 
 ### Fixed
 - Looking out to sea from anywhere along the shore, the far edge of the water stood against a band of near-black under the horizon. The sea runs out into the haze and the sky now.
-- Up on the mountain's lower slopes, the ground used to step up a few blocks at once in a dead straight line running east to west for most of a kilometre, with bare rock on one side and grass on the other. It's ramped and grassed over now.
+- Up on the mountain's lower slopes, the ground used to step up a few blocks at once in a dead straight line running east to west for most of a kilometre, with bare rock on one side and grass on the other. It's ramped up now, and the grass and the rock run into each other along a wandering line.
+- North-west of town, where the forest meets the grassland below the mountain, the ground stopped in a straight wall twenty-odd blocks high and a third of a kilometre long. It's a slope you can see over now.
 
 ## 1.7.0 — 8 December 2026
 
