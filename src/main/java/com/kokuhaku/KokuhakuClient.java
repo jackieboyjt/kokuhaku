@@ -267,6 +267,7 @@ public class KokuhakuClient implements ClientModInitializer {
         });
         net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.AFTER_ENTITIES.register(com.kokuhaku.client.ChalkBoard::render);
         net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.AFTER_ENTITIES.register(com.kokuhaku.client.SkiParty::renderChairs);
+        com.kokuhaku.client.PosterWall.init();
         BlockRenderLayerMap.INSTANCE.putBlocks(RenderLayer.getCutout(), ModBlocks.EVIDENCE, ModBlocks.PHOTOS, ModBlocks.CLUE);
         com.kokuhaku.client.MachineModels.init();
         BlockRenderLayerMap.INSTANCE.putBlocks(RenderLayer.getCutout(), com.kokuhaku.block.StreetBlocks.CUTOUT);

@@ -77,6 +77,7 @@ public final class MenuScene {
     }
 
     private static void show(MinecraftClient client) {
+        PosterWall.reset();
         active = true;
         shown = false;
         client.options.setPerspective(Perspective.THIRD_PERSON_BACK);
@@ -174,6 +175,7 @@ public final class MenuScene {
     public static void runStarted(MinecraftClient client) {
         Profile.newRun();
         ClientRun.ghost = false;
+        PosterWall.reset();
         active = false;
         shown = false;
         client.options.setPerspective(Perspective.FIRST_PERSON);
@@ -183,6 +185,7 @@ public final class MenuScene {
     }
 
     public static void disconnected() {
+        PosterWall.reset();
         active = false;
         shown = false;
     }

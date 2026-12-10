@@ -64,7 +64,8 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
     /** Once you've gone over you're nowhere near your own hitbox, and you still need to be drawn. */
     @Override
     public boolean shouldRender(StudentEntity entity, net.minecraft.client.render.Frustum frustum, double x, double y, double z) {
-        return JumpscareScreen.youFall > 0f && entity.getPeek() == StudentEntity.TIED || SkiParty.pose(entity) != null || super.shouldRender(entity, frustum, x, y, z);
+        return JumpscareScreen.youFall > 0f && entity.getPeek() == StudentEntity.TIED || SkiParty.pose(entity) != null
+                || MenuScene.isMenuGirl(entity) && PosterWall.drivesHer() || super.shouldRender(entity, frustum, x, y, z);
     }
 
     public StudentRenderer(EntityRendererFactory.Context ctx) {
@@ -164,14 +165,16 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
         return entity.hasCustomName() && entity == dispatcher.targetedEntity && !MenuScene.isMenuGirl(entity) && !Cutscene.active() && dispatcher.getSquaredDistanceToCamera(entity) > TOO_CLOSE_FOR_A_NAME;
     }
 
-    /** What she's doing on the difficulty screen. */
-    public enum Pose { NONE, HANDS_CLASPED, HOLDING_HER_FACE, REACHING, BAT, BAT_WALKING, WALKING, THROWING, BENDING }
+    /** What she's doing on the difficulty screen, and at the wall of posters behind it. */
+    public enum Pose { NONE, HANDS_CLASPED, HOLDING_HER_FACE, REACHING, BAT, BAT_WALKING, WALKING, THROWING, BENDING, TEARING, CRUMPLING }
 
     public static Pose pose = Pose.NONE;
     /** Which way she's meant to be turned, how far through a swing of the bat (or -1), how far she's bending, and where her hand's going. */
     public static float turned = 0f, batSwing = -1f, bend = 0f, handDown = 0f;
     /** Where she's looking, as a nod of the head and a turn past her shoulders. */
     public static float lookDown = 0f, lookAside = 0f;
+    /** Tearing a poster down with her left hand instead. */
+    public static boolean leftHand = false;
 
     private static final int R_PITCH = 0, R_YAW = 1, R_ROLL = 2, L_PITCH = 3, L_YAW = 4, L_ROLL = 5, H_PITCH = 6, H_YAW = 7, H_ROLL = 8, TURN = 9, BEND_AT = 10, STRIDE = 11, ANGLES = 12;
     private static final float[] wanted = new float[ANGLES], eased = new float[ANGLES];
@@ -331,6 +334,28 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
                 wanted[H_PITCH] = lookDown;
                 wanted[H_YAW] = lookAside;
             }
+            case TEARING -> {
+                // One hand up on the wall (handDown is how high), out to the side where the poster is, since she stands
+                // beside it and not in front of it; the other comes up to steady it. Eyes on what she's doing.
+                int out = leftHand ? L_PITCH : R_PITCH, other = leftHand ? R_PITCH : L_PITCH;
+                float side = leftHand ? -1f : 1f;
+                wanted[out] = handDown;
+                wanted[out + 1] = 0.42f * side;
+                wanted[out + 2] = 0.05f * side;
+                wanted[other] = handDown < -1.5f ? -1.1f : -0.2f;
+                wanted[other + 1] = 0.3f * side;
+                wanted[H_PITCH] = lookDown;
+                wanted[H_YAW] = lookAside + 0.25f * side;
+            }
+            case CRUMPLING -> {
+                // Both hands together in front of her, squeezing, over and over.
+                float squeeze = MathHelper.sin(age * 2.4f) * 0.12f;
+                wanted[R_PITCH] = -1.0f + squeeze;
+                wanted[L_PITCH] = -1.0f - squeeze;
+                wanted[R_YAW] = -0.5f + squeeze;
+                wanted[L_YAW] = 0.5f - squeeze;
+                wanted[H_PITCH] = lookDown;
+            }
             case REACHING -> {
                 wanted[R_PITCH] = -1.6f + shake * 2;
                 wanted[R_YAW] = -0.12f;
@@ -385,6 +410,13 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
         float limbPos = entity.limbAnimator.getPos(tickDelta);
         float limbSpeed = entity.limbAnimator.getSpeed(tickDelta);
         float age = entity.age + tickDelta;
+        // At the wall of posters behind the menu, she's wherever that scene has her, doing what it says.
+        boolean wall = MenuScene.isMenuGirl(entity) && PosterWall.drivesHer();
+        if (wall) {
+            bodyYaw = PosterWall.herYaw();
+            headYaw = bodyYaw + PosterWall.herHead();
+            PosterWall.poseHer();
+        }
 
         boolean sitting = entity.isSittingDown();
         model.child = false;
@@ -417,7 +449,7 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
             bodyYaw = Dragging.yawOf(Dragging.way()) + (hauling ? 180f : 0f);
         }
         // The dispatcher puts a shadow where the entity is, which down the hall isn't quite where she's drawn.
-        shadowRadius = hall || ski != null && ski.feet() != null ? 0f : SHADOW;
+        shadowRadius = hall || wall || ski != null && ski.feet() != null ? 0f : SHADOW;
         if (hauling) HerPoses.hauling(model, age, Cutscene.heaveLook());
         if (dragged) HerPoses.dragged(model, age);
         if (tiedUp) HerPoses.tied(model);
@@ -547,7 +579,7 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
         }
 
         float spin = 0f;
-        boolean glitch = MenuScene.isMenuGirl(entity) && MenuScene.cycle().glitching();
+        boolean glitch = MenuScene.isMenuGirl(entity) && MenuScene.cycle().glitching() && !wall;
         if (glitch) {
             spin = MenuScene.cycle().progress() * 360f;
         }
@@ -603,6 +635,11 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
             // She closes the gap as she swings.
             float step = smooth(swing) * JumpscareScreen.SWING_STEP, radians = bodyYaw * MathHelper.RADIANS_PER_DEGREE;
             matrices.translate(-MathHelper.sin(radians) * step, 0, MathHelper.cos(radians) * step);
+        }
+        if (wall) {
+            Vec3d off = PosterWall.herAt().subtract(entity.getLerpedPos(tickDelta));
+            matrices.translate(off.x, off.y, off.z);
+            light = net.minecraft.client.render.WorldRenderer.getLightmapCoordinates(entity.getWorld(), net.minecraft.util.math.BlockPos.ofFloored(PosterWall.herAt().add(0, 1.2, 0)));
         }
         if (herPlaced) {
             matrices.translate(JumpscareScreen.herX, Math.abs(MathHelper.sin(JumpscareScreen.herPhase)) * WALK_BOB * JumpscareScreen.herStride, JumpscareScreen.herZ);
@@ -701,6 +738,13 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
         }
         matrices.pop();
         if (endRoom && JumpscareScreen.hearts) renderHearts(entity, matrices, consumers, age);
+        if (wall) {
+            pose = Pose.NONE;
+            leftHand = false;
+            handDown = 0f;
+            lookDown = 0f;
+            lookAside = 0f;
+        }
 
         super.render(entity, yaw, tickDelta, matrices, consumers, light); // name label
     }

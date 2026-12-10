@@ -86,6 +86,8 @@ public class KokuhakuTitleScreen extends Screen {
     @Override
     protected void init() {
         lastMoveTime = System.currentTimeMillis();
+        // Back from the posters (or never went): the head turns back round to her. A guest follows the host's instead.
+        if (!Party.isGuest(client)) com.kokuhaku.client.PosterWall.lookAtWall(false);
         endings = EndingsBook.summary();
         int x = Math.max(24, width / 12);
         int y = height / 2;
@@ -225,6 +227,8 @@ public class KokuhakuTitleScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        // Turned to the wall with the host, the buttons aren't there to be pressed.
+        if (Party.isGuest(client) && com.kokuhaku.client.PosterWall.look() > 0.05f) return false;
         if (menuFor >= 0) {
             boolean inside = mouseX >= menuX() && mouseX < menuX() + MENU_W && mouseY >= menuY() && mouseY < menuY() + MENU_H;
             if (inside) return super.mouseClicked(mouseX, mouseY, button);
@@ -289,6 +293,22 @@ public class KokuhakuTitleScreen extends Screen {
         MenuScene.cycle().update();
 
         aimGirlHead(mouseX, mouseY, idle > IDLE_STARE_MS);
+        if (Party.isGuest(client) && com.kokuhaku.client.PosterWall.look() > 0.05f) {
+            // The host's turned to the posters, and so have you: nothing in front of them but who's here.
+            Ui.vignette(context, width, height, 0.6f);
+            String says = com.kokuhaku.client.PosterWall.says();
+            if (says != null) {
+                context.getMatrices().push();
+                context.getMatrices().translate(width / 2f, height - 44, 0);
+                context.getMatrices().scale(1.5f, 1.5f, 1f);
+                context.drawCenteredTextWithShadow(textRenderer, KokuhakuClient.menuText("\"" + says + "\""), 0, 0, 0xFFF08098);
+                context.getMatrices().pop();
+            } else {
+                context.drawTextWithShadow(textRenderer, KokuhakuClient.menuText("The host is choosing..."), Math.max(24, width / 12), 20, 0xFF8C7C80);
+            }
+            renderParty(context, mouseX, mouseY);
+            return;
+        }
 
         // Glitch: torn horizontal bars across the screen while she spins.
         if (MenuScene.cycle().glitching()) {

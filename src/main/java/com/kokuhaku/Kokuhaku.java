@@ -102,6 +102,7 @@ public class Kokuhaku implements ModInitializer {
             boolean devoted = buf.readBoolean(), accomplice = buf.readBoolean();
             server.execute(() -> RunManager.begin(player, difficulty, devoted, accomplice));
         });
+        ServerPlayNetworking.registerGlobalReceiver(Net.MENU_WALL, com.kokuhaku.world.MenuRoom::wallShown);
         ServerPlayNetworking.registerGlobalReceiver(Net.OPEN_PHONE, (server, player, handler, buf, sender) -> {
             // An open phone asks again every couple of seconds; anything else is someone getting it out.
             boolean refresh = buf.isReadable() && buf.readBoolean();

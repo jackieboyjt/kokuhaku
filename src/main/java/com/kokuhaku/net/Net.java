@@ -93,6 +93,8 @@ public final class Net {
     public static final Identifier LET_OUT = id("let_out");
     /** The host pressed play: difficulty. */
     public static final Identifier START = id("start");
+    /** Choosing the difficulty off the bedroom wall, host to server to the rest of the party: looking at it, which one, the note flipped, her tearing them down. */
+    public static final Identifier MENU_WALL = id("menu_wall");
     public static final Identifier CHOOSE = id("choose");
     public static final Identifier OPEN_BAG = id("open_bag");
     /** drink ordinal */

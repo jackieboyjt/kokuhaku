@@ -52,6 +52,10 @@ public final class DevShots {
             menuShot++;
             var title = menuTitle != null ? menuTitle : client.currentScreen;
             menuTitle = title;
+            if (String.valueOf(System.getenv("KOKUHAKU_MENUSHOTS2")).startsWith("posters")) {
+                posterShots(client, title);
+                return;
+            }
             if ("beg".equals(System.getenv("KOKUHAKU_MENUSHOTS2"))) {
                 if (menuShot == 60) {
                     client.setScreen(new com.kokuhaku.screen.DifficultyScreen(title));
@@ -188,6 +192,72 @@ public final class DevShots {
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /**
+     * The posters on the bedroom wall (KOKUHAKU_MENUSHOTS2=posters): the head turning to them, each one looked at,
+     * the note turned over, and Impossible chosen, with her taking the others down. posters-back turns back round
+     * instead, after a walk along them with the keys; posters-beg leaves the mouse on Impossible until she loses
+     * patience. KOKUHAKU_GUISCALE sets the GUI scale first, KOKUHAKU_WINDOW the window size, and KOKUHAKU_FRESH
+     * forgets you ever saw her do it.
+     */
+    private static void posterShots(MinecraftClient client, net.minecraft.client.gui.screen.Screen title) {
+        String mode = System.getenv("KOKUHAKU_MENUSHOTS2");
+        int t = menuShot;
+        if (t == 30 && System.getenv("KOKUHAKU_WINDOW") != null) {
+            String[] size = System.getenv("KOKUHAKU_WINDOW").split("x");
+            org.lwjgl.glfw.GLFW.glfwSetWindowSize(client.getWindow().getHandle(), Integer.parseInt(size[0]), Integer.parseInt(size[1]));
+        }
+        // As if for the first time: no skipping her.
+        if (t == 30 && System.getenv("KOKUHAKU_FRESH") != null) GameSettings.sawPostersComeDown = false;
+        if (t == 40 && System.getenv("KOKUHAKU_GUISCALE") != null) {
+            client.options.getGuiScale().setValue(Integer.parseInt(System.getenv("KOKUHAKU_GUISCALE")));
+            client.onResolutionChanged();
+        }
+        if (t == 55) take();
+        if (t == 60) client.setScreen(new com.kokuhaku.screen.DifficultyScreen(title));
+        if (t == 68 || t == 76 || t == 100) take();
+        int[][] looks = {{104, 1}, {124, 3}, {144, PosterWall.NOTE}, {176, 0}};
+        for (int[] l : looks) {
+            if (t == l[0]) {
+                float[] c = PosterWall.centre(l[1]);
+                com.kokuhaku.screen.DifficultyScreen.devMouse = c == null ? null : new double[] {c[0], c[1]};
+            }
+            if (t == l[0] + 14) take();
+        }
+        if (t == 160 && client.currentScreen != null) {
+            float[] c = PosterWall.centre(PosterWall.NOTE);
+            if (c != null) client.currentScreen.mouseClicked(c[0], c[1], 0);
+        }
+        if (t == 170) take();
+        if (mode.equals("posters-back")) {
+            // Along the wall with the keys, then Back.
+            if (t >= 180) com.kokuhaku.screen.DifficultyScreen.devMouse = new double[] {5, 5};
+            if ((t == 186 || t == 192 || t == 198) && client.currentScreen != null) client.currentScreen.keyPressed(org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT, 0, 0);
+            if (t == 190 || t == 196 || t == 202) take();
+            if (t == 206 && client.currentScreen != null) client.currentScreen.close();
+            if (t == 212 || t == 220 || t == 230 || t == 260) take();
+            if (t == 265) com.kokuhaku.Kokuhaku.LOG.info("MENUSHOT done");
+            return;
+        }
+        if (mode.equals("posters-beg")) {
+            // The note's been turned over to No One Will Save You; now looking at Impossible until she's had enough.
+            if (t == 180) {
+                float[] c = PosterWall.centre(3);
+                com.kokuhaku.screen.DifficultyScreen.devMouse = c == null ? null : new double[] {c[0], c[1]};
+            }
+            if (t == 200 || t == 260 || t == 330) take();
+            if (t > 380 && t < 720 && t % 10 == 0) take();
+            if (t == 2000 || ClientRun.active) com.kokuhaku.Kokuhaku.LOG.info("MENUSHOT done at {}, the run {} ({})", t, ClientRun.active ? "started" : "never started", ClientRun.difficulty);
+            return;
+        }
+        if (mode.equals("posters") && t == 200 && client.currentScreen != null) {
+            float[] c = PosterWall.centre(3);
+            if (c != null) client.currentScreen.mouseClicked(c[0], c[1], 0);
+        }
+        if (t > 200 && t < 560 && (t - 200) % 5 == 0) take();
+        // Done once the run's begun (it's Impossible, whatever happens), or given up on.
+        if (t == 2000 || ClientRun.active) com.kokuhaku.Kokuhaku.LOG.info("MENUSHOT done at {}, the run {} ({})", t, ClientRun.active ? "started" : "never started", ClientRun.difficulty);
     }
 
     public static void take() {

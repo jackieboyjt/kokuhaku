@@ -137,6 +137,9 @@ public final class MenuRoom {
         set(world, 4, 101, 0, Blocks.BOOKSHELF.getDefaultState());
         set(world, 4, 100, 1, Blocks.BOOKSHELF.getDefaultState());
 
+        // Over the posters on the left wall, a string of fairy lights (drawn by the client): what light they give.
+        for (int z : new int[] {0, -2, -4}) set(world, -3, 102, z, Blocks.LIGHT.getDefaultState().with(net.minecraft.block.LightBlock.LEVEL_15, 10));
+
         // Rug where she stands.
         for (int x = 0; x <= 2; x++) {
             for (int z = -4; z <= -1; z++) {
@@ -184,6 +187,26 @@ public final class MenuRoom {
         }
     }
 
+    /** The host's choosing off the wall, passed on to everyone else in the room so they see it too. */
+    public static void wallShown(net.minecraft.server.MinecraftServer server, ServerPlayerEntity player, net.minecraft.server.network.ServerPlayNetworkHandler handler,
+                                 net.minecraft.network.PacketByteBuf buf, net.fabricmc.fabric.api.networking.v1.PacketSender sender) {
+        boolean look = buf.readBoolean();
+        int hovered = buf.readByte();
+        boolean flipped = buf.readBoolean(), tearing = buf.readBoolean();
+        server.execute(() -> {
+            if (!holds(player)) return;
+            for (ServerPlayerEntity other : server.getPlayerManager().getPlayerList()) {
+                if (other == player || !holds(other)) continue;
+                net.minecraft.network.PacketByteBuf out = net.fabricmc.fabric.api.networking.v1.PacketByteBufs.create();
+                out.writeBoolean(look);
+                out.writeByte(hovered);
+                out.writeBoolean(flipped);
+                out.writeBoolean(tearing);
+                net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(other, com.kokuhaku.net.Net.MENU_WALL, out);
+            }
+        });
+    }
+
     public static void placePlayer(ServerPlayerEntity player) {
         dress(player.getServerWorld(), visits, player.getGameProfile().getName());
         player.networkHandler.requestTeleport(PLAYER_X, PLAYER_Y, PLAYER_Z, PLAYER_YAW, 0f);
@@ -212,7 +235,7 @@ public final class MenuRoom {
             {-4, 102, -2, LEFT, 3}, {4, 102, -3, RIGHT, 1}, {-4, 101, -1, LEFT, 2}, {-2, 103, -6, BACK, 1}, {-4, 102, -3, LEFT, 1},
             {4, 101, -4, RIGHT, 2}, {-4, 102, -1, LEFT, 0}, {4, 102, -1, RIGHT, 3}, {-4, 101, -4, LEFT, 3}};
     /** Where your name goes up, once it does: by the desk, over the window and by the door. */
-    private static final int[][] NAMES = {{4, 101, -2, RIGHT}, {-1, 103, -6, BACK}, {-4, 101, -2, LEFT}, {-3, 103, -6, BACK}};
+    private static final int[][] NAMES = {{4, 101, -2, RIGHT}, {-1, 103, -6, BACK}, {-4, 101, 1, LEFT}, {-3, 103, -6, BACK}};
 
     /**
      * How many times this room's been built on this computer, counting this one. It's never quite the same

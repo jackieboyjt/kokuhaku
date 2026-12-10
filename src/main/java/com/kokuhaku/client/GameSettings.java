@@ -58,6 +58,8 @@ public final class GameSettings {
     public static Visuals visuals = Visuals.FULL;
     /** The name of the microphone, or empty for whatever Windows says. */
     public static String microphone = "";
+    /** You've watched her take the posters down once: from then on a click skips it. */
+    public static boolean sawPostersComeDown = false;
     private static boolean loaded = false, applied = false;
     /** Leaving fullscreen only happens on the next frame, so the window's size waits for it. */
     private static boolean pendingGeometry = false;
@@ -93,6 +95,7 @@ public final class GameSettings {
         RadioPlayer.level = radioLevel;
         noBlood = Boolean.parseBoolean(p.getProperty("noBlood", "false"));
         microphone = p.getProperty("microphone", "");
+        sawPostersComeDown = Boolean.parseBoolean(p.getProperty("sawPostersComeDown", "false"));
     }
 
     private static <E extends Enum<E>> E parse(Class<E> type, String value, E fallback) {
@@ -113,6 +116,7 @@ public final class GameSettings {
         p.setProperty("visuals", visuals.name());
         p.setProperty("noBlood", Boolean.toString(noBlood));
         p.setProperty("microphone", microphone);
+        p.setProperty("sawPostersComeDown", Boolean.toString(sawPostersComeDown));
         try (Writer out = Files.newBufferedWriter(file())) {
             p.store(out, "Kept by the Settings screen");
         } catch (IOException e) {

@@ -56,8 +56,11 @@ public abstract class CameraMixin {
             // Behind the main menu the camera's never quite still, as if someone's holding it.
             Camera self = (Camera) (Object) this;
             double[] d = MenuScene.drift();
-            setRotation(self.getYaw() + (float) d[3], self.getPitch() + (float) d[4]);
-            setPos(self.getPos().x + d[0], self.getPos().y + d[1], self.getPos().z + d[2]);
+            // Choosing how hard it'll be, the head turns to the posters on the wall.
+            double[] w = com.kokuhaku.client.PosterWall.camera(self.getPos(), self.getYaw(), self.getPitch());
+            if (w == null) w = new double[] {self.getPos().x, self.getPos().y, self.getPos().z, self.getYaw(), self.getPitch()};
+            setRotation((float) w[3] + (float) d[3], (float) w[4] + (float) d[4]);
+            setPos(w[0] + d[0], w[1] + d[1], w[2] + d[2]);
             return;
         }
         if (!Cutscene.active()) return;
