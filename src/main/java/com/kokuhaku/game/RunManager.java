@@ -261,6 +261,7 @@ public final class RunManager {
         Teachers.clear();
         Homeroom.clear();
         Years.clear();
+        YearsStory.clear();
         Festival.clear();
         TrainRide.clear();
         Accomplice.clear();
@@ -1243,6 +1244,7 @@ public final class RunManager {
         SchoolLife.tick(server, s, living(server), town);
         Homeroom.tick(server, s, living(server), town);
         Years.tick(server, s, living(server), town);
+        YearsStory.tick(s, living(server), ticks);
         TrainRide.tick(s, living(server), town);
         if (ticks % 20 == 0) SkiSlope.tick(s, living(server), town);
         SkiTrip.tick(server, s);
@@ -1377,6 +1379,7 @@ public final class RunManager {
         Teachers.update(server, s, town);
         Years.update(server, s, town);
         Years.minute(s, living(server));
+        YearsStory.minute(server, s, living(server));
         Festival.minute(server, s, living(server), town);
         SkiTrip.minute(server, s, living(server), town);
         Phone.minute(server, s, living(server), town);
@@ -2107,6 +2110,8 @@ public final class RunManager {
         }
         String habit = Habits.night(s);
         if (!habit.isEmpty()) nightNews.add(habit);
+        String minamidai = YearsStory.night(server, s);
+        if (!minamidai.isEmpty()) nightNews.add(minamidai);
         // Three nights a run, something starts to tell you and thinks better of it.
         List<Integer> unsaid = new ArrayList<>();
         for (int d = 5; d <= Schedule.DAYS; d++) unsaid.add(d);
@@ -4048,6 +4053,9 @@ public final class RunManager {
             case "weekend" -> later(60, () -> Weekends.dev(p, s));
             case "clues" -> later(60, () -> Clues.dev(p, s));
             case "years" -> later(60, () -> Homeroom.dev(p, s));
+            case "kouhai" -> later(60, () -> YearsStory.dev(p, s));
+            case "tunnel" -> later(60, () -> TunnelWalk.dev(p, s));
+            case "canal" -> later(60, () -> YearsStory.devCanal(p, s));
             case "wave" -> later(60, () -> WorldEdge.dev(p, s));
             case "hurt" -> {
                 s.yen = "broke".equals(System.getenv("KOKUHAKU_MONEY")) ? 0 : s.yen;

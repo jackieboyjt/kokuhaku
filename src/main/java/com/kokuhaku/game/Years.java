@@ -23,8 +23,10 @@ import java.util.Set;
  * The rest of the school: the first years (green ribbons and ties) and the third years (red), two forms each,
  * a handful of each form seen about. They come in through the gate in the morning, change their shoes, sit in
  * their own rooms downstairs, have their lessons in whatever rooms your year isn't using and PE out on the
- * sports ground, and go home. They're nothing to do with any of it: never a suspect, never a clue, never
- * counted. Each year has its own trip, which yours doesn't go on, and while they're away their rooms are empty.
+ * sports ground, and go home. She's in your year, never theirs: none of them is ever a suspect, nor holds one of
+ * the clues, nor is counted. A few of them see things, though, and have their own month (YearsStory), and the
+ * clubs that keep them on after school will have you along. Each year has its own trip, which yours doesn't go on,
+ * and while they're away their rooms are empty.
  */
 public final class Years {
     /** Their faces come after the cook's: ten first years, then ten third years, girls on the even ones. */
@@ -100,6 +102,37 @@ public final class Years {
         return NAMES[index];
     }
 
+    /** "1-A", "3-B". */
+    static String formName(int index) {
+        return FORM_NAMES[form(index)];
+    }
+
+    /** Which of them this is, or -1 for anyone else. */
+    static int indexOf(StudentEntity e) {
+        return isOne(e) ? index(e) : -1;
+    }
+
+    /** What their club is after school, as a place: field, tennis, gym, the music room or the library. */
+    static String clubSpot(int index) {
+        return CLUB_SPOTS[index % CLUB_SPOTS.length];
+    }
+
+    /** Whether the club keeps them on after the bell. */
+    static boolean staysForClub(int index) {
+        return index % 3 == 0;
+    }
+
+    /** Whoever's about of this one, if anyone: not anyone a scene already has hold of. */
+    static StudentEntity find(MinecraftServer server, int index) {
+        for (StudentEntity e : all(server)) if (index(e) == index && !e.isRemoved() && !e.isAiDisabled()) return e;
+        return null;
+    }
+
+    /** One of them, made here and now, for a scene that needs them in it. */
+    static StudentEntity summon(ServerWorld world, int index, Vec3d at) {
+        return make(world, index, at);
+    }
+
     /** What's on the door under the room's name: whose homeroom it is. */
     public static String formOf(int room) {
         for (int f = 0; f < FORMS; f++) if (FORM_ROOMS[f] == room) return "Class " + FORM_NAMES[f];
@@ -152,7 +185,7 @@ public final class Years {
 
     /** At school at all today, and at this time. */
     static boolean present(RunState s, int index) {
-        if (s.day > Schedule.DAYS || s.devoted) return false;
+        if (s.day > Schedule.DAYS || s.devoted || YearsStory.absent(s, index)) return false;
         if (Festival.on(s)) return s.minute >= Festival.OPENS + index * 5 && s.minute < Festival.CLOSES - 30 + index;
         if (!Schedule.isSchoolDay(s.day) || away(year(index), s.day)) return false;
         return s.minute >= arrives(s, index) && s.minute < leaves(s, index);
@@ -364,6 +397,8 @@ public final class Years {
 
     /** What one of them says to you: you're their senpai, or their kouhai. Nothing about any of it that you could use. */
     static String line(RunState s, int index) {
+        String own = YearsStory.line(s, index);
+        if (own != null) return own;
         int year = year(index), day = s.day, dead = s.dead.size();
         Random r = new Random(s.seed ^ day * 31L ^ index * 131L);
         int from = year == 3 ? KYOTO_FROM : CAMP_FROM, to = year == 3 ? KYOTO_TO : CAMP_TO;
@@ -394,7 +429,7 @@ public final class Years {
         int i = index(e);
         // The first years bow to you a little.
         if (year(i) == 1) e.wave(30);
-        Talk.say(p, NAMES[i] + ", " + FORM_NAMES[form(i)], line(s, i), e.getId(), Talk.leave(year(i) == 1 ? "See you." : "Sorry, senpai."));
+        Talk.say(p, NAMES[i] + ", " + FORM_NAMES[form(i)], line(s, i), e.getId(), YearsStory.answers(p, s, e, i, Talk.leave(year(i) == 1 ? "See you." : "Sorry, senpai.")));
         return true;
     }
 
@@ -437,6 +472,8 @@ public final class Years {
 
     /** Said in homeroom: whose trip it is, and whose rooms downstairs are empty. Null if nothing. */
     static String tripNews(RunState s) {
+        String story = YearsStory.news(s);
+        if (story != null) return story;
         int d = s.day;
         if (d == KYOTO_FROM - 3) return "The third years leave for Kyoto on Monday, so the bottom corridor's yours till Friday. Don't get any ideas.";
         if (d >= KYOTO_FROM && d <= KYOTO_TO) return "The third years are still in Kyoto. Their rooms downstairs are locked, so keep out of them.";

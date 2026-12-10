@@ -66,7 +66,10 @@ final class Weekends {
                 "the priest lets people ring the big bell if you ask properly"),
         LIGHTHOUSE("Tsubakizaki Lighthouse", "the bench by the lighthouse", "Train to Hamaura, then the coast path east, or the weekend bus.", 12, 69, 191, 0f, 16 * 60 + 30, 18 * 60 + 30, false,
                 "Watch the sun go down with her.",
-                "the sunset from the point is meant to be unreal");
+                "the sunset from the point is meant to be unreal"),
+        MINAMIDAI("Minamidai", "the bench by the sandpit in Minamidai park", "Down the old town's south street and through the foot tunnel under the ridge.", -766, 22, 40, 180f, 14 * 60, 16 * 60 + 30, false,
+                "Sit in the park with her.",
+                "there's a park on the other side of the tunnel and nobody's ever in it. bring pudding");
 
         final String place, spot, how, activity, lure;
         final int x, y, z, from, until;
@@ -662,6 +665,8 @@ final class Weekends {
                     "You walk the banks between the paddies with the herons watching. She shows you the house her family lived in before they moved to town, and goes quiet for a while, and then doesn't.");
             case YAMAMIYA -> pick("You both write an ema and hang it on the rack. She covers hers with her hand while she writes. When she goes to wash her hands at the basin you look. It's your name, and hers, inside a heart she's gone over three times.",
                     "The keeper's sweeping and you help, badly. Afterwards you sit on the steps under the cedars sharing a bottle of tea while the leaves come down again on everything you swept.");
+            case MINAMIDAI -> pick("You buy two puddings from the konbini by the tunnel and eat them on the bench by the sandpit with the little plastic spoons. Small children are put to bed in the flats above you one window at a time. She says the new streets look like a model of a town, and you both agree you'd live here, and then go quiet about why.",
+                    "You walk the gravel path along the canal all the way down to the level crossing and back, and wait for a train to go through just to watch the gates come down. She balances along the kerb the whole way and only falls off once.");
             case SKI -> pick("Neither of you can ski. You spend the morning falling over at the bottom of the slope and drinking cocoa in the lodge until your fingers work again.",
                     "She can ski, it turns out. She goes up the lift and comes down in one long curve while you watch from the bottom. Then she spends an hour teaching you to stop.");
         };
@@ -677,6 +682,7 @@ final class Weekends {
             case KOUNJI -> "She finds her way through the graves without looking. \"I come up here at night sometimes. It's quiet. Nobody tells.\"";
             case TANOHARA -> "The farm dog won't stop barking at her. She looks at it until it stops, and then it goes and lies down by the house and won't come out.";
             case YAMAMIYA -> "\"The keeper burns the ones with only a name on,\" she says. \"So I write it very small.\"";
+            case MINAMIDAI -> "She looks up at the flats for a long time. \"The fifth floor,\" she says. \"Somebody up there's always awake. You can tell by the landing light.\"";
             case SKI -> "She knows exactly where the footprints in the snow go after dark. She says it's a story everyone knows. You've never heard it.";
         };
     }
@@ -689,7 +695,7 @@ final class Weekends {
                 p.setHealth(p.getMaxHealth());
                 return "\n\nYou come back down the valley warm right through.";
             }
-            case HARBOUR, TANOHARA -> {
+            case HARBOUR, TANOHARA, MINAMIDAI -> {
                 Body.eat(p, s, 220, 120);
                 return "";
             }

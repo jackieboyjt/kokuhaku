@@ -163,7 +163,7 @@ final class Zones {
     private record Find(BlockPos at, double reach, int bit, List<Entity> props, BiConsumer<ServerPlayerEntity, RunState> found, int until) {
     }
 
-    private static final List<Zone> ZONES = List.of(new SkiGrounds(), new HospitalGrounds(), new HillShrine(), new TrackSide(), new Riverbank(), new Shore(), new Paddies(), new Woods());
+    private static final List<Zone> ZONES = List.of(new SkiGrounds(), new HospitalGrounds(), new HillShrine(), new TrackSide(), new Riverbank(), new Shore(), new Paddies(), new Woods(), new Minamidai());
     private static final Map<UUID, Visit> visits = new HashMap<>();
     private static final List<Find> finds = new ArrayList<>();
     /** Everything put out here, so anything of ours that isn't can be tidied away. */

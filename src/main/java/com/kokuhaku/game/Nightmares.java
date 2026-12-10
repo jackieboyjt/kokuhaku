@@ -27,7 +27,7 @@ final class Nightmares {
     private static final Random RANDOM = new Random();
     private static final String TIME = "3:12";
 
-    private enum Terror { HANDLE, WINDOW, UNDER_BED, BESIDE_YOU, FRONT_DOOR, BREATHING }
+    private enum Terror { HANDLE, WINDOW, UNDER_BED, BESIDE_YOU, FRONT_DOOR, BREATHING, TUNNEL }
 
     private Nightmares() {
     }
@@ -127,6 +127,15 @@ final class Nightmares {
                     Talk.option("Look at the shoes.", q -> {
                         learn(q, s, "Shoes at your door, size written inside in a neat hand. " + her.homeroom().phrase(1));
                         Talk.say(q, name, "School shoes. There's a class label inside, the kind they make you sew in. You pull it out before you've thought about it.", Talk.option("...", goOn));
+                    }));
+            case TUNNEL -> Talk.say(p, name, "You're in the foot tunnel to Minamidai and you can't remember going in. Behind you the lights are going out, one at a time, and each one is closer. Ahead, the far end doesn't get any nearer.",
+                    Talk.option("Run.", q -> Talk.say(q, name, "You run until your chest hurts and the tiles go on and on. The last light goes out over your head, and you wake with your legs knotted in the sheet and your heart going like you really ran.", Talk.option("...", goOn))),
+                    Talk.option("Turn round.", q -> {
+                        s.longed(1);
+                        s.markDirty();
+                        String said = YearsStory.momoWalked(s) ? "\"You walked her home,\" she says. \"Through here. You never walk me home.\""
+                                : "\"You always come this way,\" she says. \"I always wait.\"";
+                        Talk.say(q, name, "She's right behind you, so close you can't see her face, only the ribbon on her uniform. " + said + " Then the dark, and your own ceiling.", Talk.option("...", goOn));
                     }));
             case BREATHING -> Talk.say(p, name, "The house is completely silent. You've never heard it so quiet. Then you work out why: you've been breathing in time with someone else.",
                     Talk.option("Stop breathing.", q -> Talk.say(q, name, "A moment later, so do they.", Talk.option("...", goOn))),
