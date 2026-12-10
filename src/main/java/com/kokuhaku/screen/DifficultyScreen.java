@@ -169,6 +169,8 @@ public class DifficultyScreen extends Screen {
     public void close() {
         PosterWall.lookAtWall(false);
         PosterWall.hovered = -1;
+        // The party turns back round with you.
+        PosterWall.share();
         client.setScreen(parent);
     }
 
@@ -198,6 +200,7 @@ public class DifficultyScreen extends Screen {
         // Dark round the edges, and a little more along the bottom and the left where the words go.
         Ui.vignette(context, width, height, 0.6f);
         context.fillGradient(0, height - height / 3, width, height, 0x00000000, Ui.fade(0xB0050306, shown));
+        context.fillGradient(0, 0, width, 64, Ui.fade(0x90050306, shown), 0x00050306);
         Ui.hGradient(context, 0, 0, width * 0.35f, height, Ui.fade(0x70050306, shown), 0x00050306);
 
         // She wants you to pick the one she likes, and she'll ask until you do.
