@@ -131,7 +131,8 @@ final class YearsStory {
     static void minute(MinecraftServer server, RunState s, List<ServerPlayerEntity> living) {
         if (living.isEmpty() || s.devoted || Living.active(s) || Kept.on(s) || s.day > Schedule.DAYS || !Schedule.isSchoolDay(s.day) || Festival.on(s) || SkiTrip.schoolOff(s)) return;
         int m = s.minute;
-        if (approachedDay == s.day || m < Schedule.AFTER_SCHOOL || m > Schedule.AFTER_SCHOOL + APPROACH_UNTIL || holding != null) return;
+        // Not before the note in your pocket has turned up (at five past), so the two never talk over each other.
+        if (approachedDay == s.day || m < Schedule.AFTER_SCHOOL + 6 || m > Schedule.AFTER_SCHOOL + APPROACH_UNTIL || holding != null) return;
         Town town = RunManager.town();
         if (town == null) return;
         BlockPos foyer = town.graph.pos(town.place("foyer"));
@@ -309,9 +310,19 @@ final class YearsStory {
         Vec3d stand = toHer.lengthSquared() < 4.5 ? from : p.getPos().add(toHer.normalize().multiply(2.1));
         if (!RunManager.standable(world, BlockPos.ofFloored(stand))) stand = from;
         boolean[] arrived = {false};
-        Runnable meet = () -> {
-            if (arrived[0]) return;
+        int[] patience = {0};
+        Runnable[] meet = new Runnable[1];
+        meet[0] = () -> {
+            if (arrived[0] || holding != her) return;
+            // Something else has you (a note in your pocket, a phone call): she hangs back until it's done.
+            if ((Talk.waiting(p) || RunManager.inScene(p)) && patience[0] < 20 * 40 && !p.isRemoved()) {
+                if (patience[0] == 0) Visitors.lookAt(her, p);
+                patience[0] += 20;
+                RunManager.later(20, meet[0]);
+                return;
+            }
             arrived[0] = true;
+            meetings++;
             Visitors.face(her, p.getPos());
             Visitors.lookAt(her, p);
             Vec3d eyes = her.getEyePos().subtract(p.getEyePos());
@@ -322,11 +333,14 @@ final class YearsStory {
             scene.accept(her.getId());
             watchTalk(p, her, 0);
         };
-        Visitors.walk(her, List.of(stand), Visitors.AWAY, meet);
-        RunManager.later(WALK_TIMEOUT, meet);
+        Visitors.walk(her, List.of(stand), Visitors.AWAY, () -> meet[0].run());
+        RunManager.later(WALK_TIMEOUT, () -> { if (patience[0] == 0) meet[0].run(); });
     }
 
     /** Somewhere a few steps behind you, on the same floor, that you can't see from here and can walk straight to you from. */
+    /** How many times someone has come over to you since the server started; the dev bot waits on it. */
+    private static int meetings;
+
     private static Vec3d behind(ServerPlayerEntity p) {
         ServerWorld world = p.getServerWorld();
         Vec3d back = p.getRotationVector().multiply(-1, 0, -1).normalize();
@@ -619,7 +633,7 @@ final class YearsStory {
         int[] d = list.get(i);
         Beat b = Beat.values()[d[1]];
         s.day = d[0];
-        s.minute = Schedule.AFTER_SCHOOL + 2;
+        s.minute = Schedule.AFTER_SCHOOL + 7;
         for (Beat earlier : Beat.values()) if (earlier.ordinal() < b.ordinal() && earlier != Beat.MOMO_AFTER) mark(s, earlier);
         if (b == Beat.KANA_RACE) for (int k = 1; k <= 3; k++) s.scenarios.add(CLUB + k);
         s.markDirty();
@@ -629,15 +643,29 @@ final class YearsStory {
         p.teleport(p.getServerWorld(), foyer.getX() + 0.5, foyer.getY(), foyer.getZ() + 0.5, 90f, 5f);
         Kokuhaku.LOG.info("KOUHAI {} on day {}", b, s.day);
         approachedDay = s.day;
+        int before = meetings;
         RunManager.later(40, () -> {
             approachedDay = s.day;
             mark(s, b);
             play(p, s, b);
+            devAwait(p, s, foyer, list, i, b, before, 0);
         });
-        int shot = 20 * 8;
+    }
+
+    /** Anything else that pops up first (a note in your pocket, flowers on a desk) gets answered until she's there. */
+    private static void devAwait(ServerPlayerEntity p, RunState s, BlockPos foyer, List<int[]> list, int i, Beat b, int before, int waited) {
+        if (meetings == before && waited < 20 * 60) {
+            if (waited % 60 == 50 && Talk.waiting(p)) {
+                Kokuhaku.LOG.info("KOUHAI answering something else first");
+                Talk.choose(p, 0);
+            }
+            RunManager.later(10, () -> devAwait(p, s, foyer, list, i, b, before, waited + 10));
+            return;
+        }
+        int shot = 20 * 6;
         boolean twoPages = b == Beat.MOMO_SAW || b == Beat.ASUKA_WARN || b == Beat.ASUKA_AFRAID;
-        RunManager.later(40 + shot, () -> shot(p));
-        int next = 40 + shot + 40;
+        RunManager.later(shot, () -> shot(p));
+        int next = shot + 40;
         if (twoPages) {
             RunManager.later(next, () -> Talk.choose(p, 0));
             RunManager.later(next + 120, () -> shot(p));

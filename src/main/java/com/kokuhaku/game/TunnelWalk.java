@@ -96,7 +96,7 @@ final class TunnelWalk {
     }
 
     private static boolean dark(RunState s) {
-        return s.minute >= Schedule.EVENING - 40 || s.minute < Schedule.WAKE;
+        return s.minute >= Schedule.EVENING || s.minute < Schedule.WAKE;
     }
 
     // ------------------------------------------------------------------ the lights
@@ -150,7 +150,7 @@ final class TunnelWalk {
             }
             if (!inside.add(p.getUuid()) || scares.containsKey(p.getUuid())) continue;
             // Just walked in.
-            if (!dark(s) || s.day < FIRST_DAY || RunManager.inScene(p) || Talk.waiting(p) || Accomplice.is(p) || !Grab.alone(p, living)) continue;
+            if (!dark(s) || s.day < FIRST_DAY || RunManager.inScene(p) || Talk.waiting(p) || Accomplice.is(p) || !empty(p, living)) continue;
             Integer last = tonight.get(p.getUuid());
             int night = s.minute < Schedule.WAKE ? s.day - 1 : s.day;
             if (last != null && last == night) continue;
@@ -162,6 +162,13 @@ final class TunnelWalk {
             Kokuhaku.LOG.info("Tunnel: something's in the tunnel with {} on day {} going {}", p.getGameProfile().getName(), s.day, south ? "south" : "north");
             begin(new Scare(p, false, south), s);
         }
+    }
+
+    /** Nobody else in the tunnel with you, and no friend close enough to come running. Someone up on the street doesn't count. */
+    private static boolean empty(ServerPlayerEntity p, List<ServerPlayerEntity> living) {
+        for (ServerPlayerEntity other : living) if (other != p && other.distanceTo(p) < 30) return false;
+        var box = new net.minecraft.util.math.Box(WEST - 1, FLOOR - 2, NORTH - 1, EAST + 2, FLOOR + 4, SOUTH + 2);
+        return p.getServerWorld().getEntitiesByClass(StudentEntity.class, box, e -> e.getPeek() == 0 && in(e.getPos())).isEmpty();
     }
 
     private static void begin(Scare sc, RunState s) {
@@ -347,9 +354,9 @@ final class TunnelWalk {
     /** You said you'd walk her home. You wait while she hands in a form, and set off as the streetlights come on. */
     static void start(ServerPlayerEntity p, RunState s) {
         StudentEntity held = YearsStory.takeHeld();
-        int toDusk = Math.max(0, Schedule.EVENING - 25 - s.minute);
+        int toDusk = Math.max(0, Schedule.EVENING + 45 - s.minute);
         RunManager.setBusy(p, true);
-        RunManager.sendBlack(p, RunManager.homeFor(p, s), 90, "She has to hand a form in at the staff room first. You wait for her by the gate.\nBy the time you set off down the south street, the streetlights are coming on.");
+        RunManager.sendBlack(p, RunManager.homeFor(p, s), 90, "She has to hand a form in at the staff room first, and then her form teacher keeps her talking. You wait for her by the gate.\nBy the time you set off down the south street, the streetlights are coming on.");
         RunManager.skipMinutes(p.server, s, toDusk);
         RunManager.later(60, () -> {
             ServerWorld world = p.getServerWorld();
