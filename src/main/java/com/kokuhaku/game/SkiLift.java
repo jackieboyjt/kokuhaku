@@ -33,6 +33,12 @@ import static com.kokuhaku.game.SkiResort.words;
  */
 final class SkiLift {
     /** Towers every so far, how high they hold the rope, and how far it must keep over the snow and the trees. */
+    /** Your eyes on the chair: under the rope, and as far out to either side as anyone sits. */
+    private static final double EYE_UNDER_ROPE = 1.15, SEAT_ACROSS = 1.5;
+    /** Lifting the tower at one end of a span lifts the rope near the other end by little: never counted as less than this much of it, nor by more than so far a pass. */
+    private static final double MOST_LEVER = 0.25, MOST_AT_ONCE = 12;
+    /** Within this of either end of the line, you're getting on or off. */
+    private static final double AT_THE_STATION = 8;
     private static final double TOWER_EVERY = 32, TOWER = 10, STATION = 5.5, CLEAR = 6, CABLES_APART = 2.2, CHAIR_EVERY = 8;
 
     /** The chairlift as built: the rope on the side going up, station to station, for riding. */
@@ -66,21 +72,39 @@ final class SkiLift {
             z[i] = at.z;
             y[i] = ground(world, at.x, at.z, Heightmap.Type.MOTION_BLOCKING_NO_LEAVES) + (station ? STATION : TOWER);
         }
-        // Lift any span that would drag through the snow or the treetops.
-        for (int pass = 0; pass < 4; pass++) {
+        // Lift any span that would drag through the snow or the treetops: under the whole width of the chairs going up,
+        // not just the middle of the line. A span that runs into a station can only be lifted at its tower end, and
+        // lifting that by as much as it's short only lifts the rope near the station by a little of it: so by more. Right
+        // by the station, where the tower hardly moves the rope at all, the station's own height has to do.
+        for (int pass = 0; pass < 10; pass++) {
+            boolean lifted = false;
             for (int i = 0; i < spans; i++) {
-                double worst = 0;
-                for (double t = 0; t <= 1; t += 0.05) {
+                boolean bothEnds = i > 0 && i + 1 < spans, farEnd = i == 0 && spans > 1, nearEnd = i > 0 && i + 1 == spans;
+                double lift = 0;
+                for (double t = 0; t <= 1.0001; t += 0.02) {
+                    double lever = bothEnds || spans == 1 ? 1 : farEnd ? t : 1 - t;
+                    if (lever < MOST_LEVER) continue;
                     double px = x[i] + (x[i + 1] - x[i]) * t, pz = z[i] + (z[i + 1] - z[i]) * t, cable = y[i] + (y[i + 1] - y[i]) * t;
-                    // The rope sags: the chair hangs two and a half below it.
-                    worst = Math.max(worst, ground(world, px, pz, Heightmap.Type.MOTION_BLOCKING) + CLEAR - cable);
+                    double high = ground(world, px, pz, Heightmap.Type.MOTION_BLOCKING);
+                    for (double across = CABLES_APART - SEAT_ACROSS; across <= CABLES_APART + SEAT_ACROSS; across += 0.5) {
+                        high = Math.max(high, ground(world, px + side.x * across, pz + side.z * across, Heightmap.Type.MOTION_BLOCKING));
+                    }
+                    double short_ = high + CLEAR - cable;
+                    if (short_ > 0.05) lift = Math.max(lift, short_ / lever);
                 }
-                if (worst > 0) {
-                    if (i > 0) y[i] += worst;
-                    if (i + 1 < spans) y[i + 1] += worst;
-                    if (i == 0 && i + 1 == spans) y[i + 1] += worst;
+                if (lift <= 0) continue;
+                lifted = true;
+                lift = Math.min(lift, MOST_AT_ONCE);
+                if (bothEnds) {
+                    y[i] += lift;
+                    y[i + 1] += lift;
+                } else if (nearEnd) {
+                    y[i] += lift;
+                } else {
+                    y[i + 1] += lift;
                 }
             }
+            if (!lifted) break;
         }
         List<Vec3d> up = new ArrayList<>();
         for (int i = 0; i <= spans; i++) {
@@ -104,7 +128,33 @@ final class SkiLift {
         // Your chair, waiting at the bottom.
         chair(world, "chair:waiting", up.get(0).subtract(dir.multiply(1.2)), dir);
         upLine = up;
-        Kokuhaku.LOG.info("Chairlift: {} towers over {} blocks, from {} up to {}", spans - 1, (int) length, (int) y[0], (int) y[spans]);
+        Kokuhaku.LOG.info("Chairlift: {} towers over {} blocks, from {} up to {}; a rider's eyes come within {} of the ground", spans - 1, (int) length, (int) y[0], (int) y[spans], lowest(world, up, side));
+    }
+
+    /** How near the ride takes your eyes to the snow or the trees, anywhere along it and anywhere across the chair, and where. */
+    private static String lowest(ServerWorld world, List<Vec3d> up, Vec3d side) {
+        double least = Double.MAX_VALUE;
+        Vec3d where = null;
+        for (int i = 1; i < up.size(); i++) {
+            Vec3d a = up.get(i - 1), d = up.get(i).subtract(a);
+            for (double t = 0; t <= 1; t += 0.5 / d.length()) {
+                for (double across = -SEAT_ACROSS; across <= SEAT_ACROSS; across += 0.5) {
+                    Vec3d eye = a.add(d.multiply(t)).add(side.multiply(across)).add(0, -EYE_UNDER_ROPE, 0);
+                    // Getting on and off, you're meant to be down by the snow.
+                    if (flat(eye, up.get(0)) < AT_THE_STATION || flat(eye, up.get(up.size() - 1)) < AT_THE_STATION) continue;
+                    double over = eye.y - ground(world, eye.x, eye.z, Heightmap.Type.MOTION_BLOCKING);
+                    if (over < least) {
+                        least = over;
+                        where = eye;
+                    }
+                }
+            }
+        }
+        return where == null ? "-" : String.format("%.1f at %.0f %.0f %.0f", least, where.x, where.y, where.z);
+    }
+
+    private static double flat(Vec3d a, Vec3d b) {
+        return Math.hypot(a.x - b.x, a.z - b.z);
     }
 
     private static boolean nearRun(Vec3d at, List<Vec3d> run, double reach) {
