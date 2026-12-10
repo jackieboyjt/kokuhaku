@@ -190,6 +190,7 @@ public final class Teachers {
             options.add(Talk.option(MAKE_UP, q -> makeUp(q, s, name)));
         }
         if (askedOn != s.day) options.add(Talk.option(ABOUT, q -> aboutSomeone(q, s, name)));
+        if (!s.devoted && !Living.active(s) && !Kept.on(s) && s.day > 1) options.add(Talk.option(Investigation.LATE, q -> Investigation.lateBook(q, s, name)));
         if (!s.pages.isEmpty() || s.scenarios.contains(6)) options.add(Talk.option(HARUKA, q -> {
             Talk.say(q, name, HARUKA_LINES[Math.min(s.harukaAsked, HARUKA_LINES.length - 1)], Talk.leave("..."));
             s.harukaAsked++;

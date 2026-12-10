@@ -45,6 +45,11 @@ final class Confront {
     /** Twice over, because there's no taking it back: what it costs, then whether you mean it. */
     static void ask(ServerPlayerEntity p, RunState s, Student who) {
         String name = who.firstName();
+        // You got it wrong last time, out loud. Nobody's listening to you yet.
+        if (Investigation.daysToWait(s) > 0) {
+            Talk.say(p, "You", Investigation.tooSoon(s), Talk.leave("..."));
+            return;
+        }
         String stakes = s.guessesLeft <= 1
                 ? "If you say it and you're wrong, that's it. You won't get to say it to anyone else."
                 : "If you're wrong, " + name + " will never forgive you, and everyone will know you said it.";

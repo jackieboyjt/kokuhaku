@@ -253,6 +253,7 @@ public final class RunManager {
         Fixation.clear();
         Living.clear();
         Gossip.clear();
+        Investigation.clear();
         Stalker.clear();
         Favours.clear();
         Shadow.clear();
@@ -840,6 +841,11 @@ public final class RunManager {
         return transitioning || busy.contains(p.getUuid()) || gone.contains(p.getUuid()) || Peeker.active();
     }
 
+    /** In a scene of your own: not just a face at a window somewhere. */
+    static boolean inOwnScene(ServerPlayerEntity p) {
+        return transitioning || busy.contains(p.getUuid()) || gone.contains(p.getUuid());
+    }
+
     /** Whether your door keeps her out tonight: a chain holds whatever she's done to the lock. Uses nothing up. */
     static boolean doorHolds(RunState s, ServerPlayerEntity p) {
         boolean chained = s.chains > 0;
@@ -1003,6 +1009,7 @@ public final class RunManager {
             s.notes.add(text);
             s.markDirty();
             Whispers.foundClue();
+            Investigation.pickedUp(s, text);
             Talk.say(player, "You found something", text, Talk.leave("Keep it."));
             return ActionResult.SUCCESS;
         }
@@ -1028,6 +1035,8 @@ public final class RunManager {
                 s.markDirty();
                 announce(player, "\"I love you.\"", "A note, folded neatly in your locker. It's in your bag now.", 0);
                 later(100, () -> announce(player, "One of the girls wrote this.", "Find out who before day " + Schedule.DAYS + ". Talk to people, and press E to see what you've got.", 0));
+            } else if (Investigation.lockerNote(player, s)) {
+                // She's said what she had to say.
             } else if (Ward.noteDue(s)) {
                 Ward.openNote(player, s);
             } else {
@@ -1261,6 +1270,7 @@ public final class RunManager {
         }
         Living.tick(server, s, living(server), ticks);
         Stalker.tick(s, living(server), town, !transitioning, ticks);
+        if (!transitioning) Investigation.tick(server, s, living(server), ticks);
         Keepsakes.tick(s, living(server), !transitioning, ticks);
         Weekends.tick(server, s, living(server), ticks);
         Fixation.tick(s, living(server), !transitioning, ticks);
@@ -2102,6 +2112,7 @@ public final class RunManager {
         }
         if (living(server).isEmpty()) return;
         Romance.night(server, s);
+        Investigation.night(s);
         String death = maybeDeath(server, s);
         if (!death.isEmpty()) {
             // With someone staying over you sleep right through it, and hear in the morning, the two of you together.
@@ -2180,6 +2191,7 @@ public final class RunManager {
         }
         Arrays.fill(s.doorLocked, false);
         friendCameToday = false;
+        Investigation.morning(s);
         s.markDirty();
         // Some days another girl can't stop looking at you either, so a turned head is never proof.
         List<Integer> alsoStaring = innocentStarers(s);
@@ -2349,7 +2361,7 @@ public final class RunManager {
             }
             if (!dropHint.isEmpty()) announce(p, "", dropHint, 0);
             if (!s.found.contains(0) && !Living.active(s)) announce(p, "", "Something's waiting in shoe locker " + s.lockers[slot(s, p)] + " at school.", 0);
-            else if (s.mystery().clues.stream().anyMatch(c -> c.kind() == Kind.NOTE && c.day() == s.day)) announce(p, "", "You get the feeling you should check your locker.", 0);
+            else if (s.lockerDue || s.mystery().clues.stream().anyMatch(c -> c.kind() == Kind.NOTE && c.day() == s.day)) announce(p, "", "You get the feeling you should check your locker.", 0);
             if (!devStaged && System.getenv("KOKUHAKU_CAR") != null) {
                 devStaged = true;
                 later(60, () -> Traffic.devRoad(p));
@@ -2469,7 +2481,7 @@ public final class RunManager {
     private static String maybeDeath(MinecraftServer server, RunState s) {
         // Whoever she caught you with goes first, and she doesn't wait for a quiet night.
         boolean marked = s.livingVictim >= 0 && !s.dead.contains(s.livingVictim);
-        if (!marked && (s.day < 2 || RANDOM.nextFloat() >= DEATH_CHANCE[s.difficulty.ordinal()] * deathsBy(s.day) * Habits.killing(s))) return "";
+        if (!marked && (s.day < 2 || RANDOM.nextFloat() >= DEATH_CHANCE[s.difficulty.ordinal()] * deathsBy(s.day) * Habits.killing(s) * Investigation.bolder(s))) return "";
         // Not with you in the house. She can wait a night.
         if (marked && (sleepover.containsValue(s.livingVictim) || Overnight.stayingOver(s.livingVictim))) return "";
         List<Integer> alive = new ArrayList<>();
@@ -3219,6 +3231,10 @@ public final class RunManager {
             Integer g = Gossip.askAbout.get(player.getUuid());
             if (g == null) return;
             line = Gossip.about(s, player, who, g);
+        } else if (picked != null && picked.startsWith("Where was ") && picked.endsWith(" last night?")) {
+            Integer g = Gossip.askAbout.get(player.getUuid());
+            if (g == null) return;
+            line = Investigation.whereWas(player, s, who, g);
         } else if (option == Dialogue.TRUST) {
             List<Integer> others = new ArrayList<>();
             for (int g = 0; g < Roster.girlsFor(s.party.size()); g++) if (g != studentId && !s.dead.contains(g) && !s.caught.contains(g)) others.add(g);
@@ -3231,6 +3247,13 @@ public final class RunManager {
             return;
         }
         sendDialogue(player, who, line);
+    }
+
+    /** Developer testing only: picks this answer off the menu as it is now. */
+    static void devPick(ServerPlayerEntity p, int studentId, String label) {
+        int i = optionsFor(state(p.server), p, Roster.get(studentId)).indexOf(label);
+        Kokuhaku.LOG.info("Dev pick \"{}\": option {}", label, i);
+        if (i >= 0) chooseNow(p, studentId, i);
     }
 
     /** Developer testing only: picks off the menu as it is now, not whatever was last on the screen. */
@@ -3409,6 +3432,7 @@ public final class RunManager {
             Gossip.askAbout.remove(p.getUuid());
         } else if (g != null && g != who.id() && !s.devoted && !Living.active(s)) {
             options.add(options.size() - 1, "What do you make of " + Roster.get(g).firstName() + "?");
+            if (Investigation.canAskWhere(p, s, g)) options.add(options.size() - 1, String.format(Investigation.WHERE, Roster.get(g).firstName()));
         }
         if (!who.female() || Living.active(s)) return options;
         options.add(options.size() - 1, Romance.NICE);
@@ -3571,6 +3595,7 @@ public final class RunManager {
         if (s.guessesLeft <= 0) return;
         announce(player, "Wrong.", "It wasn't " + Roster.get(girl).firstName() + ". " + s.guessesLeft
                 + (s.guessesLeft == 1 ? " guess left." : " guesses left."), 0);
+        Investigation.namedWrong(player, s, girl);
     }
 
     /** One fewer, and if that was the last, she stops waiting. */
@@ -4055,6 +4080,7 @@ public final class RunManager {
             case "rides" -> later(60, () -> Stations.devRides(p, s));
             case "weekend" -> later(60, () -> Weekends.dev(p, s));
             case "clues" -> later(60, () -> Clues.dev(p, s));
+            case "dig" -> later(60, () -> Investigation.dev(p, s));
             case "years" -> later(60, () -> Homeroom.dev(p, s));
             case "kouhai" -> later(60, () -> YearsStory.dev(p, s));
             case "tunnel" -> later(60, () -> TunnelWalk.dev(p, s));

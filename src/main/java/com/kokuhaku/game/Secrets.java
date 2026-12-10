@@ -53,7 +53,29 @@ final class Secrets {
     }
 
     static String nightPlace(RunState s, int id) {
-        return new Random(s.seed ^ s.day * 131L ^ id * 977L).nextBoolean() ? "park" : "beach";
+        return nightPlace(s, id, s.day);
+    }
+
+    static String nightPlace(RunState s, int id, int day) {
+        return new Random(s.seed ^ day * 131L ^ id * 977L).nextBoolean() ? "park" : "beach";
+    }
+
+    /** Whether she was out walking on her own the night of this day. */
+    static boolean walkedOn(RunState s, int id, int day) {
+        return kindOf(s, id) == Kind.NIGHT_WALKS && !s.dead.contains(id) && nights(s, id).contains(day);
+    }
+
+    /** Near enough to a player's front door to see it, on the way out to the station. */
+    static int roadNode(RunState s, Town town, int slot, Random r) {
+        if (s.homes == null || Roster.TOTAL + slot >= s.homes.length) return -1;
+        int inside = town.homes.get(s.homes[Roster.TOTAL + slot]).inside();
+        BlockPos door = town.graph.pos(inside);
+        for (int n : town.graph.path(inside, town.place("station"))) {
+            BlockPos at = town.graph.pos(n);
+            double dx = at.getX() - door.getX(), dz = at.getZ() - door.getZ();
+            if (at.getY() == 22 && dx * dx + dz * dz >= 14 * 14) return n;
+        }
+        return town.graph.wander(inside, 3, r);
     }
 
     /** Her secret, if she's keeping it right now. */
@@ -87,21 +109,8 @@ final class Secrets {
             }
             case CRUSH -> {
                 // A different player's road each day, near enough to see the door.
-                int slot = crushSlot(s);
-                if (s.homes == null || Roster.TOTAL + slot >= s.homes.length) yield null;
-                int inside = town.homes.get(s.homes[Roster.TOTAL + slot]).inside();
-                BlockPos door = town.graph.pos(inside);
-                int node = -1;
-                for (int n : town.graph.path(inside, town.place("station"))) {
-                    BlockPos at = town.graph.pos(n);
-                    double dx = at.getX() - door.getX(), dz = at.getZ() - door.getZ();
-                    if (at.getY() == 22 && dx * dx + dz * dz >= 14 * 14) {
-                        node = n;
-                        break;
-                    }
-                }
-                if (node < 0) node = town.graph.wander(inside, 3, r);
-                yield new Routines.Target("secret:road", node, null, Float.NaN);
+                int node = roadNode(s, town, crushSlot(s), r);
+                yield node < 0 ? null : new Routines.Target("secret:road", node, null, Float.NaN);
             }
         };
     }

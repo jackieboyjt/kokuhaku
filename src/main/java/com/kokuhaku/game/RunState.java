@@ -102,6 +102,15 @@ public class RunState extends PersistentState {
     public int livingVictim = -1;
     /** The girl the last note warned you off, until you go back to her: kept so a Continue still remembers. */
     public int warnedNow = -1;
+    /**
+     * Digging into her (see Investigation): how much she's noticed, how far she's let you know it, how much bolder
+     * it's made her, the day you can name anyone again, who's hiding after you named her and until when, and the
+     * last person who told you anything about where she goes. Kept together, under "Digging".
+     */
+    public int noticed = 0, noticedStage = 0, bolder = 0, accuseAgainOn = 0, hiding = -1, hidingUntil = 0, toldOnHer = -1;
+    /** The reactions she's still due: a note in your locker, a night at your gate, a message, a name. */
+    public boolean lockerDue = false, gateDue = false, nameDue = false;
+    public int textDue = 0;
     /** Once-a-run things, kept so a Continue doesn't give you them again: how often your bedroom light's been on, whether you've been told it went off, and whether you've found the clearing. */
     public int lightsLit = 0;
     public boolean lightToldOf = false, clearingSeen = false;
@@ -259,6 +268,7 @@ public class RunState extends PersistentState {
         nbt.putBoolean("SaidIt", saidIt);
         nbt.putInt("LivingVictim", livingVictim);
         nbt.putInt("WarnedNow", warnedNow);
+        nbt.put("Digging", Investigation.write(this));
         nbt.putInt("LightsLit", lightsLit);
         nbt.putBoolean("LightToldOf", lightToldOf);
         nbt.putBoolean("ClearingSeen", clearingSeen);
@@ -407,6 +417,8 @@ public class RunState extends PersistentState {
         s.saidIt = nbt.getBoolean("SaidIt");
         s.livingVictim = nbt.contains("LivingVictim") ? nbt.getInt("LivingVictim") : -1;
         s.warnedNow = nbt.contains("WarnedNow") ? nbt.getInt("WarnedNow") : -1;
+        // Older saves don't have it: she hasn't noticed a thing.
+        Investigation.read(this, nbt.getCompound("Digging"));
         // Older saves don't say: as if none of it had happened yet.
         s.lightsLit = nbt.getInt("LightsLit");
         s.lightToldOf = nbt.getBoolean("LightToldOf");

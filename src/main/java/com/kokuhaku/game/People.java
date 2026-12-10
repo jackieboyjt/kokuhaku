@@ -136,6 +136,8 @@ final class People {
     /** Off sick, or can't face it. Anyone can be, her included. Whoever you live with walks in beside you. */
     static boolean stayingHome(RunState s, int id) {
         if (id == s.livingWith) return false;
+        // The girl you named, keeping out of everyone's way.
+        if (Investigation.hiding(s, id)) return true;
         return rolledOff(s, id) && !late(s, id);
     }
 

@@ -59,6 +59,9 @@ public final class Routines {
         // Somewhere she'd rather nobody knew about. Always after lessons.
         Target secret = Secrets.out(id, s, town);
         if (secret != null) return secret;
+        // Some days she doesn't go straight home either.
+        Target watch = Investigation.watching(id, s, town, goHome);
+        if (watch != null) return watch;
         if (!Schedule.isSchoolDay(s.day)) {
             int out = WEEKEND_OUT + daily.nextInt(150), back = WEEKEND_BACK + daily.nextInt(120);
             if (m < out || m >= back) return home(id, s, town);

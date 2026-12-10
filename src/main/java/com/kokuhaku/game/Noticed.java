@@ -89,7 +89,7 @@ final class Noticed {
     /** Stay near someone after school, and you'll see where they end up. */
     private static void followed(ServerPlayerEntity p, RunState s, StudentEntity e, String name) {
         int id = e.getSkin();
-        if (s.known.contains(id) || s.minute < Schedule.AFTER_SCHOOL || e.hasRoute() || !e.isHeadingToHomeOrClub() || !youSee(p, e, FOLLOW_AT)) return;
+        if (s.known.contains(id) || Investigation.tailing(p, id) || s.minute < Schedule.AFTER_SCHOOL || e.hasRoute() || !e.isHeadingToHomeOrClub() || !youSee(p, e, FOLLOW_AT)) return;
         RunManager.learned(p, Roster.get(id));
         RunManager.tell(p, "", "You followed " + name + " here. You know where she goes now.");
     }

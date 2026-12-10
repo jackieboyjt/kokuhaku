@@ -176,6 +176,12 @@ final class Sleuthing {
         return templates[order.get(k)];
     }
 
+    /** Whether this was the other girl's, not hers. */
+    static boolean decoys(RunState s, String text) {
+        for (int k = 0; k < DECOYS[s.difficulty.ordinal()]; k++) if (decoyTemplate(s, s.mystery(), k)[4].equals(text)) return true;
+        return false;
+    }
+
     /** At the end: what you picked up that wasn't hers. */
     static List<String> reelLines(RunState s) {
         List<String> lines = new ArrayList<>();

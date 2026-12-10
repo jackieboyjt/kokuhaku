@@ -202,6 +202,7 @@ public final class Clues {
         s.notes.add(text);
         s.markDirty();
         Whispers.foundClue();
+        Investigation.pickedUp(s, text);
         Kokuhaku.LOG.info("Clues: {} picked up the {} {}", p.getGameProfile().getName(), look.thing().asString(), look.where());
         Talk.say(p, title(look), text, Talk.leave("Keep it."));
         // Everyone's bag is the same bag.
