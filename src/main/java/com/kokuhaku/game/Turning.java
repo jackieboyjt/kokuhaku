@@ -1,19 +1,38 @@
 package com.kokuhaku.game;
 
 import com.kokuhaku.Difficulty;
+import com.kokuhaku.Kokuhaku;
 import com.kokuhaku.game.Mystery.Clue;
+import com.kokuhaku.world.town.Town;
+import net.minecraft.block.Blocks;
+import net.minecraft.block.CandleBlock;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Random;
 
 /**
- * The month has a shape. Every week or so something changes that
- * doesn't change back, so day 26 can't feel like day 3 with higher stakes.
- * The figure starts hunting at the start of the third week (Stalker), so the notice goes up then.
+ * The month has a shape. Every week something changes that doesn't change back, so day 26 can't feel like
+ * day 3 with higher stakes. The first week she notices you. The second, the first body: the whole school out on
+ * the field the morning after, and candles by the doors a day or two later. The third, she knows you're looking
+ * (and the figure starts hunting, Stalker). The fourth, the hunt: your spare key, and then nobody answering.
  */
 final class Turning {
-    private static final int ASSEMBLY = 9, FIGURE = Stalker.HUNT_DAY, KEY = 22, WITNESS = 26;
+    private static final int NOTICED = 3, FIGURE = Stalker.HUNT_DAY, KNOWS = 17, QUESTIONS = 18, KEY = 22, WITNESS = 26;
+    /** The vigil: by the front doors after school, until they're sent home. */
+    private static final int VIGIL_FROM = Schedule.AFTER_SCHOOL + 10, VIGIL_TO = 17 * 60 + 20, CANDLES = 9, CANDLE_REACH = 5;
+    private static final double SEEN_FROM = 60;
 
     private static int doneOn = 0;
     private static String title = "", line = "";
+    private static final List<BlockPos> lit = new ArrayList<>();
+    private static boolean toldVigil = false;
 
     private Turning() {
     }
@@ -21,6 +40,8 @@ final class Turning {
     static void reset() {
         doneOn = 0;
         title = line = "";
+        lit.clear();
+        toldVigil = false;
     }
 
     /** Someone alive who still knows something you never asked them about. */
@@ -32,26 +53,88 @@ final class Turning {
         return -1;
     }
 
+    /** The night the first of them died, or 0. */
+    private static int firstNight(RunState s) {
+        int first = 0;
+        for (int d : s.diedOn) if (d > 0 && (first == 0 || d < first)) first = d;
+        return first;
+    }
+
+    private static int firstDead(RunState s) {
+        int first = firstNight(s);
+        for (int i = 0; i < s.diedOn.length; i++) if (first > 0 && s.diedOn[i] == first) return i;
+        return -1;
+    }
+
+    private static boolean ordinary(RunState s) {
+        return !s.devoted && !Living.active(s) && !Kept.on(s);
+    }
+
+    /** The morning after the first body, if there's school: everyone out on the field before homeroom. Not a Monday; that one's already there. */
+    static boolean specialAssembly(RunState s) {
+        int first = firstNight(s);
+        return ordinary(s) && first > 0 && s.day == first + 1 && Schedule.isSchoolDay(s.day) && Schedule.weekday(s.day) != 0 && !SkiTrip.today(s);
+    }
+
+    /** What the head says at it. */
+    static String assemblyLine(RunState s) {
+        int g = firstDead(s);
+        String name = g < 0 ? "a girl in the second year" : Roster.get(g).name();
+        String said = "The head reads out " + name + "'s name, and then doesn't say anything for a long time. A policeman stands by the podium with his cap under his arm.";
+        int w = witness(s);
+        if (w < 0) return said;
+        String who = Roster.get(w).firstName();
+        s.notes.add("At the assembly for " + Roster.get(Math.max(0, g)).firstName() + ", " + who + " kept looking round at you, as if there was something to say.");
+        s.markDirty();
+        return said + " " + who + " keeps looking round at you.";
+    }
+
+    /** A school day or two after the first body: candles by the front doors, and the year stays behind. */
+    static boolean vigilDay(RunState s) {
+        int first = firstNight(s);
+        if (!ordinary(s) || first == 0) return false;
+        for (int d = first + 2; d <= Schedule.DAYS; d++) {
+            if (!Schedule.isSchoolDay(d) || d == SkiTrip.day(s) || d == Festival.DAY) continue;
+            return s.day == d;
+        }
+        return false;
+    }
+
+    /** Out by the doors with everyone else, if it's on now. */
+    static boolean vigil(RunState s) {
+        return vigilDay(s) && s.minute >= VIGIL_FROM && s.minute < VIGIL_TO;
+    }
+
     private static void happen(RunState s) {
         doneOn = s.day;
         title = line = "";
+        if (specialAssembly(s)) {
+            title = "Special Assembly";
+            line = "Everyone's to go straight out to the sports field before homeroom. Nobody's saying why.";
+            s.markDirty();
+            return;
+        }
         switch (s.day) {
-            case ASSEMBLY -> {
-                // No assembly when the school's shut.
-                if (!Schedule.isSchoolDay(s.day)) break;
-                title = "The Assembly";
-                int w = witness(s);
-                if (w < 0) {
-                    line = "The head says there's nothing to worry about. Nobody looks up.";
-                    break;
-                }
-                String name = Roster.get(w).firstName();
-                line = "The head says there's nothing to worry about. " + name + " won't stop looking at you.";
-                s.notes.add("At the assembly, " + name + " kept looking at you, as if there was something to say.");
+            case NOTICED -> {
+                title = "Noticed";
+                line = "Your shoes were by the door this morning, side by side, the laces tucked in. You didn't leave them like that.";
+                Shadow.saw(s, "She let herself in while you slept and put your shoes straight. She'd been wanting to for days.");
             }
             case FIGURE -> {
                 title = "After Dark";
                 line = "A notice on every lamp post: go straight home. Something's been seen on the streets, and it doesn't just stand there now.";
+            }
+            case KNOWS -> {
+                // She knows you're looking. If you've found anything at all, she's read it too.
+                if (s.found.size() <= 1) break;
+                title = "She Knows";
+                line = "Someone's been through your bag. Nothing's missing. Everything you've written down is there, in a different order.";
+                Shadow.saw(s, "She went through your bag while you were out of the room. She wanted to know how close you were.");
+            }
+            case QUESTIONS -> {
+                if (s.dead.isEmpty() || !Schedule.isSchoolDay(s.day)) break;
+                title = "Questions";
+                line = "There's a police car at the school gate all day. One at a time, girls from your class are called out of lessons. They come back and don't say anything.";
             }
             case KEY -> {
                 title = "The Spare Key";
@@ -78,8 +161,65 @@ final class Turning {
     }
 
     static void morning(ServerPlayerEntity p, RunState s) {
-        if (s.devoted || Living.active(s) || Kept.on(s) || s.day > Schedule.DAYS) return;
+        if (!ordinary(s) || s.day > Schedule.DAYS) return;
         if (doneOn != s.day) happen(s);
         if (!title.isEmpty()) RunManager.tell(p, title, line);
+    }
+
+    // ------------------------------------------------------------ the vigil
+
+    static void minute(MinecraftServer server, RunState s, List<ServerPlayerEntity> living) {
+        if (!vigilDay(s)) {
+            putOut(server);
+            toldVigil = false;
+            return;
+        }
+        Town town = RunManager.town();
+        int g = firstDead(s);
+        if (town == null || g < 0) return;
+        String name = Roster.get(g).firstName();
+        // Somebody organises it in the class chat first thing.
+        if (s.minute == Schedule.WAKE + 45) {
+            List<Integer> could = new ArrayList<>();
+            for (int i : Roster.active(s.party.size())) if (i != g && !s.dead.contains(i) && !s.caught.contains(i)) could.add(i);
+            if (!could.isEmpty()) Phone.classPost(server, s, "for " + name.toLowerCase() + ". after school, by the front doors. bring a candle if you've got one", could.get(new Random(s.seed ^ s.day).nextInt(could.size())));
+        }
+        if (vigil(s)) {
+            if (lit.isEmpty()) light(server.getOverworld(), s, town);
+            if (!toldVigil) {
+                BlockPos doors = town.graph.pos(town.foyer);
+                for (ServerPlayerEntity p : living) {
+                    if (p.getPos().squaredDistanceTo(Vec3d.ofBottomCenter(doors)) > SEEN_FROM * SEEN_FROM) continue;
+                    toldVigil = true;
+                    Zones.murmur(p, "Candles by the front doors, for " + name + ". Nearly everyone's stayed behind. Nobody's saying much.");
+                }
+            }
+        } else if (s.minute >= VIGIL_TO) {
+            putOut(server);
+        }
+    }
+
+    /** Among the flowers by the doors, on the floor where there's room. */
+    private static void light(ServerWorld world, RunState s, Town town) {
+        BlockPos doors = town.graph.pos(town.foyer);
+        List<BlockPos> floor = new ArrayList<>();
+        for (BlockPos at : BlockPos.iterateOutwards(doors, CANDLE_REACH, 1, CANDLE_REACH)) {
+            if (world.isAir(at) && RunManager.standable(world, at) && at.getManhattanDistance(doors) >= 2) floor.add(at.toImmutable());
+        }
+        Collections.shuffle(floor, new Random(s.seed ^ 0x43414E44L));
+        for (int i = 0; i < CANDLES && i < floor.size(); i++) {
+            BlockPos at = floor.get(i);
+            var candle = (i % 3 == 0 ? Blocks.WHITE_CANDLE : i % 3 == 1 ? Blocks.CANDLE : Blocks.RED_CANDLE).getDefaultState().with(CandleBlock.CANDLES, 1 + i % 3).with(CandleBlock.LIT, true);
+            world.setBlockState(at, candle);
+            lit.add(at);
+        }
+        Kokuhaku.LOG.info("Vigil: {} candles lit by the doors", lit.size());
+    }
+
+    private static void putOut(MinecraftServer server) {
+        if (lit.isEmpty()) return;
+        ServerWorld world = server.getOverworld();
+        for (BlockPos at : lit) if (world.getBlockState(at).getBlock() instanceof CandleBlock) world.setBlockState(at, Blocks.AIR.getDefaultState());
+        lit.clear();
     }
 }

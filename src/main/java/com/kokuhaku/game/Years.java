@@ -144,10 +144,13 @@ public final class Years {
         return year == 3 ? day >= KYOTO_FROM && day <= KYOTO_TO : year == 1 && day >= CAMP_FROM && day <= CAMP_TO;
     }
 
-    /** Monday morning, everyone out on the sports ground. */
+    /** Monday morning, everyone out on the sports ground; and once more, the morning after the first of them dies. */
     static boolean assembly(RunState s) {
-        return s.day >= ASSEMBLY_FIRST_DAY && Schedule.weekday(s.day) == 0 && Schedule.isSchoolDay(s.day) && !Festival.on(s)
-                && s.minute >= ASSEMBLY_FROM && s.minute < ASSEMBLY_TO;
+        return assemblyDay(s) && !Festival.on(s) && s.minute >= ASSEMBLY_FROM && s.minute < ASSEMBLY_TO;
+    }
+
+    private static boolean assemblyDay(RunState s) {
+        return Schedule.isSchoolDay(s.day) && (s.day >= ASSEMBLY_FIRST_DAY && Schedule.weekday(s.day) == 0 || Turning.specialAssembly(s));
     }
 
     /**
@@ -172,7 +175,7 @@ public final class Years {
 
     private static int arrives(RunState s, int index) {
         // Assembly mornings everyone's in early: it's a long walk out to the lines.
-        if (s.day >= ASSEMBLY_FIRST_DAY && Schedule.weekday(s.day) == 0 && Schedule.isSchoolDay(s.day)) return ARRIVE - 25 + daily(s, index).nextInt(12);
+        if (assemblyDay(s)) return ARRIVE - 25 + daily(s, index).nextInt(12);
         return ARRIVE + daily(s, index).nextInt(32);
     }
 
@@ -465,8 +468,12 @@ public final class Years {
         toldAssembly = true;
         String line = s.dead.isEmpty() ? "The head talks about greeting people in the corridor, and the litter by the bike sheds. The first years are fidgeting."
                 : "The head asks for a moment's silence. The whole school, first years to third, stands there in rows. Nobody fidgets.";
+        boolean special = Turning.specialAssembly(s);
+        if (special) line = Turning.assemblyLine(s);
         for (ServerPlayerEntity p : living) {
-            if (Math.abs(p.getX() - PODIUM_X - 9) < 16 && Math.abs(p.getZ() - PODIUM_Z) < 20 && Math.abs(p.getY() - 22) < 4) RunManager.tell(p, "Monday Assembly", line);
+            if (Math.abs(p.getX() - PODIUM_X - 9) < 16 && Math.abs(p.getZ() - PODIUM_Z) < 20 && Math.abs(p.getY() - 22) < 4) RunManager.tell(p, special ? "Special Assembly" : "Monday Assembly", line);
+            // Late, and still on the way in: you can see it from the road.
+            else if (special && p.squaredDistanceTo(PODIUM_X, 22, PODIUM_Z) < 160 * 160) Zones.murmur(p, "Out on the sports field, the whole school's standing in rows. Nobody's talking.");
         }
     }
 

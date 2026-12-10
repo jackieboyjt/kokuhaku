@@ -35,6 +35,8 @@ final class Nightmares {
     /** Runs one, then carries on with the night. Returns false if tonight's a quiet one. */
     static boolean play(ServerPlayerEntity p, RunState s, Town.Home home, Runnable morning) {
         if (s.party.size() != 1 || s.day < FIRST_DAY || Living.active(s) || Ward.isAdmitted(p)) return false;
+        // Developer testing only: the death-morning stage wants the night itself, not a dream before it.
+        if ("deathmorning".equals(System.getenv("KOKUHAKU_STAGE"))) return false;
         String wanted = System.getenv("KOKUHAKU_TERROR");
         if (wanted == null && RANDOM.nextFloat() > CHANCE) return false;
         List<Terror> left = new ArrayList<>();

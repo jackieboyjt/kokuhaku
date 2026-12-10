@@ -153,6 +153,8 @@ public class RunState extends PersistentState {
     public final int[] diedOn = new int[Roster.TOTAL];
     /** Which days you spent time with each girl (one bit a day), and who she's told you to stay away from. */
     public final int[] daysWith = new int[Roster.TOTAL];
+    /** The same, a bit a day, for what she minds more: lunch at your table, walking her home, an evening out with her. */
+    public final int[] lunchWith = new int[Roster.TOTAL], walkedWith = new int[Roster.TOTAL], eveningWith = new int[Roster.TOTAL];
     public final Set<Integer> warnedAbout = new LinkedHashSet<>();
     /** The dead the teacher has already stopped at in the register, so each is only noticed once. */
     public final Set<Integer> registered = new LinkedHashSet<>();
@@ -243,6 +245,9 @@ public class RunState extends PersistentState {
         nbt.putIntArray("FoundOnDays", foundOn.values().stream().mapToInt(Integer::intValue).toArray());
         nbt.putIntArray("DiedOn", diedOn);
         nbt.putIntArray("DaysWith", daysWith);
+        nbt.putIntArray("LunchWith", lunchWith);
+        nbt.putIntArray("WalkedWith", walkedWith);
+        nbt.putIntArray("EveningWith", eveningWith);
         nbt.putIntArray("WarnedAbout", warnedAbout.stream().mapToInt(Integer::intValue).toArray());
         nbt.putIntArray("Registered", registered.stream().mapToInt(Integer::intValue).toArray());
         nbt.putInt("LunchMissed", lunchMissed);
@@ -349,7 +354,7 @@ public class RunState extends PersistentState {
         trail.clear();
         trailLook.clear();
         java.util.Arrays.fill(fondness, 0);
-        for (int[] a : new int[][]{outfit, wardrobe, seenOutfit, talkDays, lastTalk, hangouts, hungOutOn, askAgain, turnedDown, lunchOrdered, eatVisits, lastDish, workedOn, diedOn, daysWith, marks, markedOn}) java.util.Arrays.fill(a, 0);
+        for (int[] a : new int[][]{outfit, wardrobe, seenOutfit, talkDays, lastTalk, hangouts, hungOutOn, askAgain, turnedDown, lunchOrdered, eatVisits, lastDish, workedOn, diedOn, daysWith, lunchWith, walkedWith, eveningWith, marks, markedOn}) java.util.Arrays.fill(a, 0);
         java.util.Arrays.fill(memos, null);
         noteDays.clear();
         java.util.Arrays.fill(food, FULL);
@@ -389,6 +394,9 @@ public class RunState extends PersistentState {
         // Older saves don't have these either: nobody grieving, no girl you've been warned off.
         copy(nbt, "DiedOn", diedOn);
         copy(nbt, "DaysWith", daysWith);
+        copy(nbt, "LunchWith", lunchWith);
+        copy(nbt, "WalkedWith", walkedWith);
+        copy(nbt, "EveningWith", eveningWith);
         for (int i : nbt.getIntArray("WarnedAbout")) s.warnedAbout.add(i);
         s.lunchMissed = nbt.getInt("LunchMissed");
         s.lunchThanked = nbt.getInt("LunchThanked");

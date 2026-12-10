@@ -60,6 +60,18 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
     private static final Identifier QUILT = new Identifier(KokuhakuClient.MOD_ID, "textures/block/futon.png");
     private final HeldItemRenderer heldItems;
     private final GlassesModel glasses = new GlassesModel();
+    /** A strip of white gauze wound round her left hand, just over the sleeve. */
+    private static final Identifier GAUZE = new Identifier("minecraft", "textures/block/white_wool.png");
+    private final net.minecraft.client.model.ModelPart bandage = bandageModel();
+
+    private static net.minecraft.client.model.ModelPart bandageModel() {
+        net.minecraft.client.model.ModelData data = new net.minecraft.client.model.ModelData();
+        // The slim arm is three wide and four deep, its hand at the bottom, ten down from the shoulder: two turns round the wrist and one over the knuckles.
+        data.getRoot().addChild("wrap", net.minecraft.client.model.ModelPartBuilder.create().uv(0, 0)
+                .cuboid(-1.4f, 6.9f, -2.4f, 3.8f, 1.6f, 4.8f)
+                .uv(4, 4).cuboid(-1.35f, 8.9f, -2.35f, 3.7f, 1.0f, 4.7f), net.minecraft.client.model.ModelTransform.NONE);
+        return net.minecraft.client.model.TexturedModelData.of(data, 16, 16).createModel();
+    }
 
     /** Once you've gone over you're nowhere near your own hitbox, and you still need to be drawn. */
     @Override
@@ -723,6 +735,13 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
             matrices.push();
             model.head.rotate(matrices);
             glasses.render(matrices, shaded ? layer -> CharacterShade.again(consumers.getBuffer(layer)) : consumers, light, r, g, b);
+            matrices.pop();
+        }
+        if (entity.isBandaged() && !youItself && !shape) {
+            matrices.push();
+            model.leftArm.rotate(matrices);
+            VertexConsumer gauze = consumers.getBuffer(RenderLayer.getEntityCutoutNoCull(GAUZE));
+            bandage.render(matrices, shaded ? CharacterShade.again(gauze) : gauze, light, OverlayTexture.DEFAULT_UV, r * 0.97f, g * 0.95f, b * 0.9f, 1f);
             matrices.pop();
         }
         if (!held.isEmpty()) {

@@ -39,6 +39,8 @@ public class StudentEntity extends PathAwareEntity {
     /** What they're doing with themselves at someone's door or in someone's house, and how many times they've started it. */
     private static final TrackedData<Integer> DOING = DataTracker.registerData(StudentEntity.class, TrackedDataHandlerRegistry.INTEGER);
     private static final TrackedData<Boolean> WET = DataTracker.registerData(StudentEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
+    /** A bandage round her left hand: a cut from somewhere, today. */
+    private static final TrackedData<Boolean> BANDAGED = DataTracker.registerData(StudentEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
     /** Which way she's lying, head to foot, once she's lain down. */
     private static final TrackedData<Float> LIE_YAW = DataTracker.registerData(StudentEntity.class, TrackedDataHandlerRegistry.FLOAT);
 
@@ -234,6 +236,14 @@ public class StudentEntity extends PathAwareEntity {
 
     public void setWet(boolean wet) {
         dataTracker.set(WET, wet);
+    }
+
+    public boolean isBandaged() {
+        return dataTracker.get(BANDAGED);
+    }
+
+    public void setBandaged(boolean bandaged) {
+        dataTracker.set(BANDAGED, bandaged);
     }
 
     public float lieYaw() {
@@ -444,6 +454,7 @@ public class StudentEntity extends PathAwareEntity {
         dataTracker.startTracking(MOOD, AT_EASE);
         dataTracker.startTracking(DOING, NOTHING);
         dataTracker.startTracking(WET, false);
+        dataTracker.startTracking(BANDAGED, false);
         dataTracker.startTracking(LIE_YAW, 0f);
     }
 

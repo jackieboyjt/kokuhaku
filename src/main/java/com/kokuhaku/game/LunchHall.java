@@ -123,6 +123,9 @@ final class LunchHall {
         List<Integer> everyone = new ArrayList<>();
         for (int g = 0; g < Roster.girlsFor(party); g++) if (here(s, g)) everyone.add(g);
         Collections.shuffle(everyone, r);
+        // Anyone eating on her own today isn't at anybody's table.
+        List<Integer> alone = new ArrayList<>(everyone.stream().filter(g -> Tells.apart(s, g)).toList());
+        everyone.removeAll(alone);
         // She saves you a seat.
         if (everyone.remove((Integer) s.dating)) everyone.add(0, s.dating);
         girls.addAll(everyone.subList(0, Math.min(AT_YOUR_TABLE, everyone.size())));
@@ -136,6 +139,15 @@ final class LunchHall {
         for (int b = 0; b < Roster.boysFor(party); b++) if (here(s, Roster.GIRLS + b)) rest.add(Roster.GIRLS + b);
         rest.sort(Comparator.<Integer>comparingInt(id -> Routines.group(Roster.get(id))).thenComparingInt(id -> id));
         for (int i = 0; i < rest.size() && i < free.size(); i++) seatOf.put(rest.get(i), free.get(i));
+        // On her own: a table nobody else is at, if there is one, else out in the courtyard.
+        List<Town.LunchSeat> left = new ArrayList<>(free.subList(Math.min(rest.size(), free.size()), free.size()));
+        for (int g : alone) {
+            Town.LunchSeat empty = left.stream().filter(seat -> seatOf.values().stream().noneMatch(o -> o.table() == seat.table())).findFirst().orElse(null);
+            if (empty == null) continue;
+            left.remove(empty);
+            seatOf.put(g, empty);
+        }
+        if (!alone.isEmpty()) Kokuhaku.LOG.info("Lunch: on their own today {}", alone.stream().map(g -> Roster.get(g).firstName() + (seatOf.containsKey(g) ? " at table " + seatOf.get(g).table() : " outside")).toList());
     }
 
     /** Their chair today, or null if there's no room and they're eating outside. */

@@ -144,6 +144,8 @@ final class People {
     /** Off first thing, then in after all, around the first break. Anyone can be, her included. */
     static boolean late(RunState s, int id) {
         if (id == s.livingWith) return false;
+        // The morning after one of her nights, she's rarely in on time.
+        if (Tells.inLateAfter(s, id)) return true;
         return rolledOff(s, id) && new Random(s.seed ^ s.day * 15485863L ^ id * 32452843L ^ 0x4C415445L).nextFloat() < 0.3f;
     }
 
@@ -155,6 +157,7 @@ final class People {
     /** Whether today's roll keeps them home. Haruto always turns up on day 1: he walks you in. */
     private static boolean rolledOff(RunState s, int id) {
         if (id >= Roster.TOTAL || !Schedule.isSchoolDay(s.day) || Festival.on(s) || (s.day == 1 && id == Roster.GIRLS)) return false;
+        if (Tells.inLateAfter(s, id)) return true;
         Random today = new Random(s.seed ^ s.day * 15485863L ^ id * 32452843L);
         int chance = Math.min(MOST_ABSENT, ABSENT_IN_100 + deadBy(s) * MORE_FOR_EACH_DEATH);
         return today.nextInt(100) < (grieving(s, id) ? chance * 8 : chance);

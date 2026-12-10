@@ -356,6 +356,7 @@ final class LunchScene {
             e.getNavigation().stop();
             e.setAiDisabled(true);
         }
+        Jealousy.lunch(s, c.girls.stream().map(StudentEntity::getSkin).toList());
         c.steps.addAll(LunchTalk.script(s, c.girls.stream().map(StudentEntity::getSkin).toList(), new Random(s.seed ^ s.day * 3571L)));
         c.wait = GAP;
         c.stage = Stage.AT_TABLE;

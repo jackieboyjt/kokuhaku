@@ -62,9 +62,6 @@ public final class RunManager {
     /** A bad lesson is one strike, however bad, and a warning comes before the end. */
     private static final int BAD_LESSON = 3, FINE_PER_WRONG = 50, WARN_BEFORE = 3;
     private static final float[] ABDUCT_CHANCE = {0.10f, 0.18f, 0.28f, 0.40f};
-    private static final float[] DEATH_CHANCE = {0.28f, 0.36f, 0.44f, 0.5f};
-    /** Of DEATH_CHANCE: how much of it she has in her on the second night, and how much more by the last. */
-    private static final float DEATHS_EARLY = 0.35f, DEATHS_GROW = 0.55f;
     private static final int SCENE_OVERLAP = 16;
     private static final int SLEEP_TICKS = 130, NEWS_TICKS = 110, QUIET_TICKS = 25, WAKE_TICKS = 240, BAT_TICKS = 220, BAT_HIT_TICK = 66, NIGHT_TICKS = 170;
 
@@ -137,7 +134,7 @@ public final class RunManager {
     /** How often, each day, she can't take her eyes off you. */
     private static final float[] STARE_CHANCE = {0.8f, 0.5f, 0.2f, 0.05f};
     /** One for each Monday of the month. */
-    private static final String[][] CHAPTERS = {{"The First Days", "Someone left you a note."}, {"The Second Week", "People have stopped asking questions."}, {"The Third Week", "There are empty desks now."}, {"The Fourth Week", "She has stopped hiding."}, {"The Last Days", "She's got everything ready."}};
+    private static final String[][] CHAPTERS = {{"The First Days", "Someone left you a note."}, {"The Second Week", "Somebody in your class won't see Friday."}, {"The Third Week", "She knows you're looking."}, {"The Fourth Week", "She has stopped hiding. She's hunting."}, {"The Last Days", "She's got everything ready."}};
     /** Who's in the middle of a scene of their own, and can't be run over during it. */
     private static final Set<UUID> busy = new HashSet<>();
     private static boolean devStaged = false;
@@ -268,6 +265,7 @@ public final class RunManager {
         Accomplice.clear();
         Whispers.reset();
         Turning.reset();
+        Jealousy.reset();
         Hallway.clear();
         Radio.clear();
         Noticed.clear();
@@ -1395,6 +1393,9 @@ public final class RunManager {
         SkiTrip.minute(server, s, living(server), town);
         Phone.minute(server, s, living(server), town);
         Outings.minute(server, s, living(server));
+        Jealousy.minute(server, s, living(server));
+        Turning.minute(server, s, living(server));
+        FirstDays.minute(server, s);
         Weekends.minute(server, s, living(server));
         Body.minute(s, living(server));
         Clothes.minute(server, s);
@@ -2055,6 +2056,7 @@ public final class RunManager {
 
     private static void nightFalls(MinecraftServer server, RunState s) {
         waitedAwake.clear();
+        Jealousy.nightFalls();
         // One chain is one night, for every door in the party.
         boolean chainTonight = s.chains > 0, chainUsed = false;
         Map<UUID, String> mine = new HashMap<>();
@@ -2309,6 +2311,9 @@ public final class RunManager {
             if (!Ward.isAdmitted(p) && !sleepover.containsKey(p.getUuid())) Radio.place(p, homeOf(s, p));
             if (s.day == 1 && Accomplice.active()) announce(p, "One of you is lying.", "Someone in your party is working for her. Your voices won't carry.", 0);
             announce(p, "Day " + s.day, sub, 0);
+            // Whoever didn't see the morning: the one plain thing that ties it back to you.
+            String why = Jealousy.morning();
+            if (why != null) announce(p, "", why, 0);
             boolean awayLastNight = sleepover.containsKey(p.getUuid());
             sleepover.remove(p.getUuid());
             boolean fromWard = Ward.isAdmitted(p);
@@ -2477,17 +2482,28 @@ public final class RunManager {
 
     // --------------------------------------------------------------- deaths
 
-    /** Sometimes someone doesn't see the morning. Returns what the black screen should say. */
+    /** Sometimes someone doesn't see the morning. Returns what the black screen should say. Who, and when, is Jealousy's. */
     private static String maybeDeath(MinecraftServer server, RunState s) {
-        // Whoever she caught you with goes first, and she doesn't wait for a quiet night.
+        // Whoever she caught you with goes first, and she doesn't wait for a quiet night. But not in the first week.
         boolean marked = s.livingVictim >= 0 && !s.dead.contains(s.livingVictim);
-        if (!marked && (s.day < 2 || RANDOM.nextFloat() >= DEATH_CHANCE[s.difficulty.ordinal()] * deathsBy(s.day) * Habits.killing(s) * Investigation.bolder(s))) return "";
-        // Not with you in the house. She can wait a night.
-        if (marked && (sleepover.containsValue(s.livingVictim) || Overnight.stayingOver(s.livingVictim))) return "";
+        // A night under one roof with you is an evening she'll remember, whatever she does tonight.
+        for (int i : Roster.active(s.party.size())) if (sleepover.containsValue(i) || Overnight.stayingOver(i)) Jealousy.evening(s, i);
+        if (Jealousy.tooSoon(s) || !Jealousy.tonight(s)) return "";
+        // Not with you in the house, or walked home, or out with you tonight. She can wait a night.
+        if (marked && (sleepover.containsValue(s.livingVictim) || Overnight.stayingOver(s.livingVictim) || Jealousy.withYouTonight(s, s.livingVictim))) {
+            Jealousy.thwarted(s, s.livingVictim);
+            return "";
+        }
         List<Integer> alive = new ArrayList<>();
-        for (int i : Roster.active(s.party.size())) if (!s.mystery().isYandere(i) && !s.dead.contains(i) && !sleepover.containsValue(i) && !Overnight.stayingOver(i)) alive.add(i);
+        for (int i : Roster.active(s.party.size())) if (!s.mystery().isYandere(i) && !s.dead.contains(i) && !s.caught.contains(i)) alive.add(i);
         if (alive.isEmpty()) return "";
-        int victim = marked ? s.livingVictim : alive.get(RANDOM.nextInt(alive.size()));
+        int victim = marked ? s.livingVictim : Jealousy.choose(s, alive, RANDOM);
+        // The one she went for wasn't alone tonight.
+        if (sleepover.containsValue(victim) || Overnight.stayingOver(victim) || Jealousy.withYouTonight(s, victim)) {
+            Jealousy.thwarted(s, victim);
+            return "";
+        }
+        Jealousy.died(s, victim, marked);
         s.livingVictim = -1;
         s.dead.add(victim);
         // If she was your girlfriend, you're not going out with anyone now.
@@ -2518,11 +2534,6 @@ public final class RunManager {
             case HARD -> name + " has been missing since last night.";
             case IMPOSSIBLE -> name + " won't be coming to school any more.";
         };
-    }
-
-    /** Quiet at first, and worse as the month goes on. */
-    private static float deathsBy(int day) {
-        return DEATHS_EARLY + DEATHS_GROW * Math.min(1f, Math.max(0, day - 2) / (float) (Schedule.DAYS - 2));
     }
 
     public static String lastDeadName(RunState s) {
@@ -4081,6 +4092,15 @@ public final class RunManager {
             case "weekend" -> later(60, () -> Weekends.dev(p, s));
             case "clues" -> later(60, () -> Clues.dev(p, s));
             case "dig" -> later(60, () -> Investigation.dev(p, s));
+            case "deathmorning" -> {
+                // The night of day 9: someone you've had lunch with all week, and the morning after.
+                s.day = Jealousy.FIRST_BODY_BY;
+                s.chains = 9;
+                Jealousy.devSetUp(s);
+                s.minute = Schedule.AFTER_SCHOOL + 10;
+                goToSleep(p.server, s);
+                Jealousy.devAfterNight(p, s, Jealousy.FIRST_BODY_BY + 1);
+            }
             case "years" -> later(60, () -> Homeroom.dev(p, s));
             case "kouhai" -> later(60, () -> YearsStory.dev(p, s));
             case "tunnel" -> later(60, () -> TunnelWalk.dev(p, s));
