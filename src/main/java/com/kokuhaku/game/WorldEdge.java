@@ -37,6 +37,8 @@ final class WorldEdge {
     private static final int EVERY = 4, SAY_AGAIN = 20 * 40;
     /** The scenes (Cutscene.Type WAVE and ASHORE), how long each runs, and when the wave reaches you (half way). */
     private static final int WAVE_SCENE = 15, ASHORE_SCENE = 16, WAVE_TICKS = 110, HIT = WAVE_TICKS / 2, ASHORE_TICKS = 230;
+    /** How near the wall of spray comes before it breaks over you, and how near its clouds of spume are still drawn. */
+    private static final double WAVE_NEAREST = 3.5, CLOUD_NEAREST = 6;
     /** The middle of town, to head for once you're back over the map. */
     private static final double TOWN_X = -712, TOWN_Z = -120;
     private static final Map<UUID, Integer> said = new HashMap<>();
@@ -101,14 +103,16 @@ final class WorldEdge {
                 if (p.isRemoved()) return;
                 Entity riding = p.getRootVehicle();
                 if (riding != null) riding.setVelocity(Vec3d.ZERO);
-                double back = 22 * (1 - at / (double) HIT);
+                // It stops just short of your face: a wall of it a few blocks off reads as a wave, and the same spray
+                // drawn on your eyes reads as lumps.
+                double back = WAVE_NEAREST + (22 - WAVE_NEAREST) * (1 - at / (double) HIT);
                 Vec3d c = p.getPos().add(outward.multiply(back));
                 Vec3d across = new Vec3d(-outward.z, 0, outward.x);
                 double rise = 1.2 + 3.6 * at / (double) HIT;
                 for (int i = -12; i <= 12; i++) {
                     Vec3d w = c.add(across.multiply(i * 0.9));
                     world.spawnParticles(ParticleTypes.SPLASH, w.x, p.getY() + rise * 0.5, w.z, 14, 0.4, rise * 0.5, 0.4, 0.1);
-                    world.spawnParticles(ParticleTypes.CLOUD, w.x, p.getY() + rise, w.z, 2, 0.3, 0.2, 0.3, 0.02);
+                    if (back > CLOUD_NEAREST) world.spawnParticles(ParticleTypes.CLOUD, w.x, p.getY() + rise, w.z, 2, 0.3, 0.2, 0.3, 0.02);
                 }
                 if (at % 8 == 0) world.playSound(null, p.getBlockPos(), SoundEvents.AMBIENT_UNDERWATER_LOOP_ADDITIONS_RARE, SoundCategory.WEATHER, 1.5f + at / 14f, 0.6f);
             });
@@ -116,7 +120,9 @@ final class WorldEdge {
         RunManager.later(HIT, () -> {
             if (p.isRemoved()) return;
             world.playSound(null, p.getBlockPos(), SoundEvents.ENTITY_PLAYER_SPLASH_HIGH_SPEED, SoundCategory.WEATHER, 3f, 0.5f);
-            world.spawnParticles(ParticleTypes.SPLASH, p.getX(), p.getY() + 1.5, p.getZ(), 240, 1.5, 1.5, 1.5, 0.3);
+            // Over you and all round you, not in your eyes.
+            Vec3d over = p.getPos().add(outward.multiply(1.5));
+            world.spawnParticles(ParticleTypes.SPLASH, over.x, p.getY() + 2.6, over.z, 160, 2.2, 0.8, 2.2, 0.3);
             p.setAir(p.getMaxAir());
         });
         // Black by now: off the boat, onto the sand, and come round.

@@ -881,13 +881,15 @@ public final class Cutscene {
         Vec3d at = walker.at(q), heading = walker.heading(q), right = new Vec3d(-heading.z, 0, heading.x);
         // Off the outside of the turn: away from the way you're leaning.
         Vec3d out = right.multiply(bend > 0 ? -1 : 1);
-        Vec3d feet = at.add(heading.multiply(2.4)).add(0, -1.5, 0);
-        int count = 1 + (int) (hard * 5);
+        // Off the tips, out ahead and down by the snow, where you'd see it go: finer and more of it, so it's a spray
+        // and not lumps thrown past your face.
+        Vec3d feet = at.add(heading.multiply(3.4)).add(0, -1.6, 0);
+        int count = 2 + (int) (hard * 8);
         for (int i = 0; i < count; i++) {
-            double spread = (client.world.random.nextDouble() - 0.5) * 0.6;
-            Vec3d from = feet.add(out.multiply(0.4 + client.world.random.nextDouble() * 0.3)).add(heading.multiply(spread));
-            Vec3d v = out.multiply(0.12 + hard * 0.2).add(0, 0.06 + client.world.random.nextDouble() * 0.08, 0);
-            client.world.addParticle(net.minecraft.particle.ParticleTypes.SNOWFLAKE, from.x, from.y, from.z, v.x, v.y, v.z);
+            double spread = (client.world.random.nextDouble() - 0.5) * 0.8;
+            Vec3d from = feet.add(out.multiply(0.5 + client.world.random.nextDouble() * 0.4)).add(heading.multiply(spread));
+            Vec3d v = out.multiply(0.1 + hard * 0.18).add(heading.multiply(0.05)).add(0, 0.04 + client.world.random.nextDouble() * 0.07, 0);
+            SkiParty.spray(client, from.x, from.y, from.z, v.x, v.y, v.z);
         }
     }
 

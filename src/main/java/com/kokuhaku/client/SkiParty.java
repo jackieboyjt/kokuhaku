@@ -55,6 +55,24 @@ public final class SkiParty {
         fallenSeen = -1;
     }
 
+    /** The snow thrown up: never closer to your eyes than this, and drawn full size only from this far off. */
+    private static final double SPRAY_NEAREST = 1.6, SPRAY_FULL_FROM = 9;
+    /** The biggest a flake of it is drawn, and the smallest, next to you, as a share of the game's own snowflake. */
+    private static final float SPRAY_BIGGEST = 0.7f, SPRAY_SMALLEST = 0.3f;
+
+    /**
+     * A grain of snow off a ski edge. The game's snowflake is drawn as big as a hailstone, which right by your eyes
+     * comes out as lumps: this one is finer, finer still the nearer it is, and none at all right in front of you.
+     */
+    static void spray(MinecraftClient client, double x, double y, double z, double vx, double vy, double vz) {
+        if (client.world == null) return;
+        Vec3d eye = client.gameRenderer.getCamera().getPos();
+        double away = Math.sqrt(eye.squaredDistanceTo(x, y, z));
+        if (away < SPRAY_NEAREST) return;
+        net.minecraft.client.particle.Particle flake = client.particleManager.addParticle(ParticleTypes.SNOWFLAKE, x, y, z, vx, vy, vz);
+        if (flake != null) flake.scale(MathHelper.lerp((float) MathHelper.clamp((away - SPRAY_NEAREST) / (SPRAY_FULL_FROM - SPRAY_NEAREST), 0, 1), SPRAY_SMALLEST, SPRAY_BIGGEST));
+    }
+
     static void stop() {
         crew = List.of();
         byId.clear();
@@ -147,7 +165,7 @@ public final class SkiParty {
                     fallenSeen = m.id();
                     for (int i = 0; i < 40; i++) {
                         double vx = (world.random.nextDouble() - 0.5) * 0.4, vy = world.random.nextDouble() * 0.3, vz = (world.random.nextDouble() - 0.5) * 0.4;
-                        world.addParticle(ParticleTypes.SNOWFLAKE, p.feet.x, p.feet.y + 0.3, p.feet.z, vx + heading.x * 0.2, vy, vz + heading.z * 0.2);
+                        spray(client, p.feet.x, p.feet.y + 0.3, p.feet.z, vx + heading.x * 0.2, vy, vz + heading.z * 0.2);
                     }
                     world.playSound(p.feet.x, p.feet.y, p.feet.z, net.minecraft.sound.SoundEvents.BLOCK_POWDER_SNOW_FALL, net.minecraft.sound.SoundCategory.NEUTRAL, 1f, 0.8f, false);
                 }
@@ -160,7 +178,7 @@ public final class SkiParty {
             for (int i = 0; i < count; i++) {
                 Vec3d from = p.feet.add(out.multiply(0.3)).add(heading.multiply(-0.3 + (world.random.nextDouble() - 0.5) * 0.8));
                 Vec3d v = out.multiply(0.08 + hard * 0.22).add(heading.multiply(-0.05)).add(0, 0.05 + world.random.nextDouble() * 0.1, 0);
-                world.addParticle(ParticleTypes.SNOWFLAKE, from.x, from.y + 0.1, from.z, v.x, v.y, v.z);
+                spray(client, from.x, from.y + 0.1, from.z, v.x, v.y, v.z);
             }
         }
     }
