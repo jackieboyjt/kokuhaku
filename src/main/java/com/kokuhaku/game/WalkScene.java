@@ -36,6 +36,10 @@ public final class WalkScene {
     /** How quickly someone drops in front of you, or comes back alongside, and how far from your height the ground under them can be. */
     private static final double DROPS_IN_PER_TICK = 0.05, LEVEL_WITH_YOU = 0.9, TUCK_IN = 0.1, BACK_STEP = 0.2, MOST_BACK = 0.8;
     private static final float PIVOT_FROM = 30f, PIVOT_PER_TICK = 16f, SIDLES = 35f;
+    /** Going on ahead of you round a tight corner, someone turns with it in a step or two, not sidling round it. */
+    private static final float SHARP_FROM = 50f, SHARP_PER_TICK = 36f;
+    /** A step that goes this far the other way from where someone faces (as the cosine) is walking backwards. */
+    private static final double BACKWARDS = -0.35;
     private static final float TURN_PER_TICK = 9f, MOST_NECK = 100f, NECK_PER_TICK = 11f;
     /** How far someone beside you drifts ahead or back of you, and in or out, as they walk; and how often, and for how long, they glance across at you. */
     private static final double DRIFT_ALONG = 0.35, DRIFT_ACROSS = 0.08;
@@ -87,6 +91,8 @@ public final class WalkScene {
     }
 
     private static final Map<UUID, Scene> scenes = new HashMap<>();
+    /** Developer testing: where each tick that's counted against the walk happens. */
+    private static final boolean WALK_LOG = System.getenv("KOKUHAKU_BOT") != null;
     /**
      * Every minute any walk has put on the clock, by jumping it to the usual time or running it on faster.
      * The clock is everyone's: in a party, what one walk has already put on counts towards the next one's.
@@ -332,7 +338,7 @@ public final class WalkScene {
                 next = new Vec3d(start.x + (next.x - start.x) * eased, start.y + (next.y - start.y) * eased, start.z + (next.z - start.z) * eased);
                 if (first) was = start;
             }
-            Float turnTo = null;
+            Float turnTo = null, pivotTo = null;
             // Facing the door, they turn round on the spot first, and only then step off: nobody sidles away from a door.
             if (scene.joinFrom[i] != null && scene.age < JOIN_TICKS) {
                 Vec3d step = next.subtract(was);
@@ -342,17 +348,43 @@ public final class WalkScene {
                     turnTo = toward;
                 }
             }
+            // Nobody walks backwards to keep their place: dropped back behind a post or into a narrow way, they stand a
+            // moment and let you come up, rather than stepping back through it.
+            if (!first && turnTo == null && !(scene.joinFrom[i] != null && scene.age < JOIN_TICKS)) {
+                Vec3d step = next.subtract(was);
+                float body = scene.bodyYaw[i] * net.minecraft.util.math.MathHelper.RADIANS_PER_DEGREE;
+                double len = Math.sqrt(step.horizontalLengthSquared());
+                if (len > 0.02 && (step.x * -net.minecraft.util.math.MathHelper.sin(body) + step.z * net.minecraft.util.math.MathHelper.cos(body)) / len < BACKWARDS) next = was;
+                else if (len > 0.02) {
+                    // Round a tight corner, or dropping in front of you: they turn with it first, then step, as anyone
+                    // does, rather than sidle off sideways.
+                    float toward = (float) (Math.toDegrees(Math.atan2(step.z, step.x)) - 90);
+                    if (Math.abs(net.minecraft.util.math.MathHelper.wrapDegrees(toward - scene.bodyYaw[i])) > SHARP_FROM) {
+                        next = was;
+                        pivotTo = toward;
+                    }
+                }
+            }
             scene.feet[i] = next;
             scene.furthest = Math.max(scene.furthest, next.distanceTo(at));
             Vec3d moved = next.subtract(was);
-            float facing = turnTo != null ? turnTo : moved.horizontalLengthSquared() > 0.0004 ? (float) (Math.toDegrees(Math.atan2(moved.z, moved.x)) - 90) : yaw;
+            float facing = turnTo != null ? turnTo : pivotTo != null ? pivotTo : moved.horizontalLengthSquared() > 0.0004 ? (float) (Math.toDegrees(Math.atan2(moved.z, moved.x)) - 90) : yaw;
             // A body turns at an easy pace, but swings round quicker when the way you're going has changed a lot.
-            float off = net.minecraft.util.math.MathHelper.wrapDegrees(facing - scene.bodyYaw[i]), most = Math.abs(off) > PIVOT_FROM ? PIVOT_PER_TICK : TURN_PER_TICK;
+            float off = net.minecraft.util.math.MathHelper.wrapDegrees(facing - scene.bodyYaw[i]), most = pivotTo != null ? SHARP_PER_TICK : Math.abs(off) > PIVOT_FROM ? PIVOT_PER_TICK : TURN_PER_TICK;
             scene.bodyYaw[i] += Math.max(-most, Math.min(most, off));
-            if (moved.horizontalLengthSquared() > 0.0004 && Math.abs(net.minecraft.util.math.MathHelper.wrapDegrees(facing - scene.bodyYaw[i])) > 40) scene.crabbing++;
-            if (!WalkRoute.fits(world, next.x, next.y, next.z)) scene.inWall++;
+            if (moved.horizontalLengthSquared() > 0.0004 && Math.abs(net.minecraft.util.math.MathHelper.wrapDegrees(facing - scene.bodyYaw[i])) > 40) {
+                scene.crabbing++;
+                if (WALK_LOG) Kokuhaku.LOG.info("Walk: {} sideways at {} (age {})", i, next, scene.age);
+            }
+            if (!WalkRoute.fits(world, next.x, next.y, next.z)) {
+                scene.inWall++;
+                if (WALK_LOG) Kokuhaku.LOG.info("Walk: {} in a wall at {} (age {}, you at {})", i, next, scene.age, at);
+            }
             Double ground = WalkRoute.ground(world, next.x, next.z, next.y, scene.player);
-            if (ground != null && next.y - ground > FLOATING) scene.floating++;
+            if (ground != null && next.y - ground > FLOATING) {
+                scene.floating++;
+                if (WALK_LOG) Kokuhaku.LOG.info("Walk: {} floating at {} (age {})", i, next, scene.age);
+            }
             e.refreshPositionAndAngles(next.x, next.y, next.z, scene.bodyYaw[i], 0f);
             e.setBodyYaw(scene.bodyYaw[i]);
             // Whoever's talking glances at you, as far as a neck goes.
