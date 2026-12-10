@@ -54,15 +54,20 @@ public final class Traffic {
     private static final int STUCK_TICKS = 50, PUSH_TICKS = 70;
     private static final String[] COLOURS = {"wr", "wb", "wbl", "ww", "wg", "wlg", "wy", "wo"};
 
-    /** Corner by corner, as x, z. The first four are loops; the last two run the length of the main road. */
+    /**
+     * Corner by corner, as x, z. The first four are loops; the last two run the length of the main road. On the main
+     * road the lanes keep in from the kerbs, two blocks either side of the middle (MainStreet brought the kerbs in to
+     * match), except going south past the bus, where the kerb's where it was and the lane keeps out to it.
+     */
+    private static final double MAIN_WEST = -649.4, MAIN_EAST = -645.6, PAST_THE_BUS = -645;
     private static final double[][][] LANES = {
-            {{-767.75, -206.75}, {-645, -206.75}, {-645, -145.25}, {-684, -145.25}, {-692, -142.25}, {-767.75, -142.25}},
-            {{-765.25, -204.25}, {-765.25, -144.75}, {-692, -144.75}, {-684, -147.75}, {-650, -147.75}, {-650, -204.25}},
-            {{-688.75, -147.75}, {-645, -147.75}, {-645, -80.5}, {-688.75, -80.5}},
+            {{-767.75, -206.75}, {MAIN_EAST, -206.75}, {MAIN_EAST, -145.25}, {-684, -145.25}, {-692, -142.25}, {-767.75, -142.25}},
+            {{-765.25, -204.25}, {-765.25, -144.75}, {-692, -144.75}, {-684, -147.75}, {MAIN_WEST, -147.75}, {MAIN_WEST, -204.25}},
+            {{-688.75, -147.75}, {PAST_THE_BUS, -147.75}, {PAST_THE_BUS, -110}, {MAIN_EAST, -104}, {MAIN_EAST, -80.5}, {-688.75, -80.5}},
             // Northbound on the main road swings out round the bus parked in its lane.
-            {{-686.25, -145.25}, {-686.25, -84.5}, {-650, -84.5}, {-650, -111}, {-647.5, -115}, {-647.5, -145.25}},
-            {{-645, -285}, {-645, 100}},
-            {{-650, 100}, {-650, -111}, {-647.5, -115}, {-647.5, -144}, {-650, -148}, {-650, -285}},
+            {{-686.25, -145.25}, {-686.25, -84.5}, {MAIN_WEST, -84.5}, {MAIN_WEST, -111}, {-647.5, -115}, {-647.5, -145.25}},
+            {{MAIN_EAST, -285}, {MAIN_EAST, -154}, {PAST_THE_BUS, -148}, {PAST_THE_BUS, -110}, {MAIN_EAST, -104}, {MAIN_EAST, 100}},
+            {{MAIN_WEST, 100}, {MAIN_WEST, -111}, {-647.5, -115}, {-647.5, -144}, {MAIN_WEST, -148}, {MAIN_WEST, -285}},
     };
     /** Every lane's corners, for anything that has to keep out of the cars' way. */
     public static double[][][] lanes() {

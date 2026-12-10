@@ -150,6 +150,7 @@ public final class Town {
         if (world != null) TownEdge.drain(world);
         if (world != null) Greenery.grow(world);
         if (world != null) Pavements.widen(world);
+        if (world != null) MainStreet.reshape(world);
         if (world != null) Neighbourhood.build(world);
         if (world != null) Streetscape.dress(world);
         if (world != null) HouseBuilder.build(world, this);
