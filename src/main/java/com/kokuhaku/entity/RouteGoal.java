@@ -83,6 +83,7 @@ public class RouteGoal extends Goal {
 
     @Override
     public void start() {
+        straightOn = false;
         nearest = Double.MAX_VALUE;
         progressAt = mob.age;
     }
@@ -223,6 +224,8 @@ public class RouteGoal extends Goal {
         }
     }
 
+    private boolean straightOn;
+
     private void closeDoors(Vec3d pos) {
         opened.removeIf(at -> {
             if (at.getSquaredDistance(pos) < SHUTS_FROM * SHUTS_FROM) return false;
@@ -350,6 +353,12 @@ public class RouteGoal extends Goal {
         }
         Path current = mob.getNavigation().getCurrentPath();
         boolean runningOut = current == null || current.getLength() - current.getCurrentNodeIndex() <= 3;
+        // Going straight for it, for now: on that way until it's time to look for a better one.
+        if (straightOn && mob.age - lastPath < REPATH_TICKS) {
+            mob.getMoveControl().moveTo(target.x, target.y, target.z, speed());
+            return;
+        }
+        straightOn = false;
         if (mob.getNavigation().isIdle() || (runningOut && mob.age - lastPath >= REPATH_TICKS)) {
             Path path = mob.getNavigation().findPathTo(BlockPos.ofFloored(mob.waypointAhead(LOOK_AHEAD)), 0);
             // Half a path just walks them up to the wall in the way, so that's no use if there's a whole one nearer.
@@ -357,8 +366,17 @@ public class RouteGoal extends Goal {
                 Path nearer = mob.getNavigation().findPathTo(BlockPos.ofFloored(target), 0);
                 if (nearer != null) path = nearer;
             }
-            mob.getNavigation().startMovingAlong(path, speed());
             lastPath = mob.age;
+            // No way found (from a doorway, say, or between the desks, the pathfinder can come back with nothing, or
+            // with a "way" that's only the spot they're standing on): they stood there, on the ground and going
+            // nowhere, until someone came and moved them. Straight for the next point instead, and work the way out on
+            // the ground from here.
+            if (path == null || path.getLength() <= 1 || !mob.getNavigation().startMovingAlong(path, speed()) || mob.getNavigation().isIdle()) {
+                mob.getNavigation().stop();
+                mob.getMoveControl().moveTo(target.x, target.y, target.z, speed());
+                com.kokuhaku.game.Paths.ask(mob);
+                straightOn = true;
+            }
         }
     }
 }

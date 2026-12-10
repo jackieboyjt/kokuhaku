@@ -568,6 +568,7 @@ public class StudentEntity extends PathAwareEntity {
         laidUntil = 0;
         chair = chairAt;
         arriveYaw = yawOnArrival;
+        if (isSittingDown()) offTheSeat();
         dataTracker.set(SITTING, false);
         if (!getWorld().isClient) com.kokuhaku.game.Paths.ask(this);
     }
@@ -604,7 +605,36 @@ public class StudentEntity extends PathAwareEntity {
     }
 
     public void standUp() {
+        if (isSittingDown()) offTheSeat();
         dataTracker.set(SITTING, false);
+    }
+
+    /**
+     * Up out of a chair onto the floor beside it, behind it if there's room, the way anyone gets up from a desk.
+     * Standing up where they sat left them stood on the seat, between the desks, where no way out could be found
+     * from: they stood there stuck until nobody was looking.
+     */
+    private void offTheSeat() {
+        if (getWorld().isClient) return;
+        BlockPos seat = BlockPos.ofFloored(getX(), getY() + 0.01, getZ());
+        net.minecraft.block.BlockState state = getWorld().getBlockState(seat);
+        if (state.getCollisionShape(getWorld(), seat).isEmpty() || !com.kokuhaku.world.town.Furniture.is(getWorld(), seat, state)) return;
+        float yaw = getYaw() * net.minecraft.util.math.MathHelper.RADIANS_PER_DEGREE;
+        double fx = -net.minecraft.util.math.MathHelper.sin(yaw), fz = net.minecraft.util.math.MathHelper.cos(yaw);
+        // Behind first, then either side, then in front; then the corners.
+        double[][] ways = {{-fx, -fz}, {fz, -fx}, {-fz, fx}, {fx, fz}, {-fx + fz, -fz - fx}, {-fx - fz, -fz + fx}};
+        for (double[] w : ways) {
+            BlockPos to = seat.add((int) Math.round(w[0]), 0, (int) Math.round(w[1]));
+            if (!standable(to)) continue;
+            refreshPositionAndAngles(to.getX() + 0.5, to.getY(), to.getZ() + 0.5, getYaw(), 0f);
+            return;
+        }
+    }
+
+    private boolean standable(BlockPos feet) {
+        World world = getWorld();
+        return world.getBlockState(feet).getCollisionShape(world, feet).isEmpty() && world.getBlockState(feet.up()).getCollisionShape(world, feet.up()).isEmpty()
+                && world.getBlockState(feet.down()).isSideSolidFullSquare(world, feet.down(), net.minecraft.util.math.Direction.UP);
     }
 
     /** Nobody wants to be near this. They get up and go, and don't look back. */
@@ -790,6 +820,33 @@ public class StudentEntity extends PathAwareEntity {
         if (!getPos().equals(seatedAt)) setPosition(seatedAt);
         setBodyYaw(seatedYaw);
         setYaw(seatedYaw);
+    }
+
+    /** As high a step as anyone takes with a chair or a desk at their shin: not up onto the seat, let alone the desk. */
+    private static final float BY_THE_FURNITURE = 0.4f;
+
+    /**
+     * Up a kerb in their stride, but never up onto the furniture. A whole block's step took anyone who brushed a
+     * classroom chair up onto it, and from there onto the desk, where they stood stuck above the room.
+     */
+    @Override
+    public float getStepHeight() {
+        float step = super.getStepHeight();
+        if (step <= BY_THE_FURNITURE || getWorld().isClient || hasVehicle() || noClip) return step;
+        net.minecraft.util.math.Box reach = getBoundingBox().expand(0.3, 0, 0.3);
+        int y = net.minecraft.util.math.MathHelper.floor(getY() + 0.01);
+        BlockPos.Mutable at = new BlockPos.Mutable();
+        for (int x = net.minecraft.util.math.MathHelper.floor(reach.minX); x <= net.minecraft.util.math.MathHelper.floor(reach.maxX); x++) {
+            for (int z = net.minecraft.util.math.MathHelper.floor(reach.minZ); z <= net.minecraft.util.math.MathHelper.floor(reach.maxZ); z++) {
+                at.set(x, y, z);
+                net.minecraft.block.BlockState state = getWorld().getBlockState(at);
+                if (state.isAir()) continue;
+                // Chairs, and anything a whole block high that's furniture: a doorstep or a flight of stairs is never either.
+                boolean seat = state.isOf(net.minecraft.block.Blocks.PURPUR_STAIRS) || state.getBlock() instanceof net.minecraft.block.AnvilBlock;
+                if ((seat || state.isFullCube(getWorld(), at)) && com.kokuhaku.world.town.Furniture.is(getWorld(), at, state)) return BY_THE_FURNITURE;
+            }
+        }
+        return step;
     }
 
     @Override
