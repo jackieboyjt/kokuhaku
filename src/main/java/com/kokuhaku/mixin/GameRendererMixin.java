@@ -31,5 +31,7 @@ public class GameRendererMixin {
     @Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/WorldRenderer;drawEntityOutlinesFramebuffer()V", shift = At.Shift.AFTER))
     private void kokuhaku$filmLook(float tickDelta, long startTime, boolean tick, CallbackInfo ci) {
         FilmLook.render(tickDelta);
+        // Behind the menu, now and then, the picture breaks up for a second over her real wall.
+        com.kokuhaku.client.HerWall.screen();
     }
 }

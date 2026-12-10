@@ -153,6 +153,7 @@ public final class PosterWall {
         java.util.Arrays.fill(lift, 0f);
         takedown = null;
         balls.clear();
+        HerWall.reset();
         sentLook = sentFlipped = sentTearing = false;
         sentHovered = -1;
     }
@@ -256,6 +257,9 @@ public final class PosterWall {
         projection = new Matrix4f(context.projectionMatrix());
         long now = System.currentTimeMillis();
         if (takedown != null) takedown.step(client, now);
+        // What else is on the wall, and now and then, for a second, what's really on it.
+        HerWall.step(client, now, lookWanted && look >= 1f, takedown != null);
+        HerWall.render(client, matrices, consumers, cameraAt, now);
         lights(matrices, consumers, now);
         for (int i = 0; i < POSTERS.length; i++) poster(client, matrices, consumers, i, now);
         note(client, matrices, consumers, now);

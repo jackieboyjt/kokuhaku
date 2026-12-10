@@ -194,12 +194,16 @@ public final class DevShots {
         }
     }
 
+    /** How many photographs posters-glitch takes once her wall's forced through, one every four ticks. */
+    private static final int HERWALL_SHOTS = Integer.parseInt(System.getenv().getOrDefault("KOKUHAKU_HERWALL_SHOTS", "40"));
+
     /**
      * The posters on the bedroom wall (KOKUHAKU_MENUSHOTS2=posters): the head turning to them, each one looked at,
      * the note turned over, and Impossible chosen, with her taking the others down. posters-back turns back round
      * instead, after a walk along them with the keys; posters-beg leaves the mouse on Impossible until she loses
-     * patience. KOKUHAKU_GUISCALE sets the GUI scale first, KOKUHAKU_WINDOW the window size, and KOKUHAKU_FRESH
-     * forgets you ever saw her do it.
+     * patience; posters-glitch forces her real wall through and photographs it (KOKUHAKU_HERWALL_SLOW to slow it,
+     * KOKUHAKU_HERWALL_SHOTS for how many). KOKUHAKU_GUISCALE sets the GUI scale first, KOKUHAKU_WINDOW the window
+     * size, and KOKUHAKU_FRESH forgets you ever saw her do it.
      */
     private static void posterShots(MinecraftClient client, net.minecraft.client.gui.screen.Screen title) {
         String mode = System.getenv("KOKUHAKU_MENUSHOTS2");
@@ -216,6 +220,15 @@ public final class DevShots {
         }
         if (t == 55) take();
         if (t == 60) client.setScreen(new com.kokuhaku.screen.DifficultyScreen(title));
+        if (mode.equals("posters-glitch")) {
+            // The clean wall, then her real one forced through (slowed with KOKUHAKU_HERWALL_SLOW to catch every part), then clean again.
+            if (t == 110) take();
+            if (t == 120) HerWall.force();
+            if (t > 120 && t <= 120 + HERWALL_SHOTS * 4 && t % 4 == 0) take();
+            if (t == 140 + HERWALL_SHOTS * 4) take();
+            if (t == 150 + HERWALL_SHOTS * 4) com.kokuhaku.Kokuhaku.LOG.info("MENUSHOT done");
+            return;
+        }
         if (t == 68 || t == 76 || t == 100) take();
         int[][] looks = {{104, 1}, {124, 3}, {144, PosterWall.NOTE}, {176, 0}};
         for (int[] l : looks) {

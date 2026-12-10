@@ -225,15 +225,13 @@ public final class MenuRoom {
     private static final int BACK = 3, RIGHT = 4, LEFT = 5;
 
     /**
-     * Where the photographs go, in the order she puts them up: over the back wall first, where she can see them
-     * from the bed, then over the desk, then by the door. Each one: x, y, z, the way it faces, and which kind.
+     * Where the photographs go, in the order she puts them up: one a visit, never more than these, spaced out, and
+     * never on the wall with the posters, which is meant to look like any girl's bedroom wall. Over the bed first,
+     * where she can see them from it, then over the desk, then by the door. Each one: x, y, z, the way it faces, and
+     * which kind. Her real wall is another thing, and you only ever catch it for a moment (client/HerWall).
      */
     private static final int[][] PHOTOS = {
-            {1, 101, -6, BACK, 0}, {2, 102, -6, BACK, 1}, {0, 102, -6, BACK, 2}, {3, 101, -6, BACK, 1}, {1, 102, -6, BACK, 3},
-            {4, 102, -4, RIGHT, 0}, {2, 101, -6, BACK, 2}, {4, 101, -5, RIGHT, 1}, {0, 101, -6, BACK, 1}, {4, 102, -2, RIGHT, 2},
-            {3, 102, -6, BACK, 3}, {4, 102, -5, RIGHT, 1}, {-4, 102, -4, LEFT, 0}, {4, 101, -1, RIGHT, 3}, {-4, 101, -3, LEFT, 1},
-            {-4, 102, -2, LEFT, 3}, {4, 102, -3, RIGHT, 1}, {-4, 101, -1, LEFT, 2}, {-2, 103, -6, BACK, 1}, {-4, 102, -3, LEFT, 1},
-            {4, 101, -4, RIGHT, 2}, {-4, 102, -1, LEFT, 0}, {4, 102, -1, RIGHT, 3}, {-4, 101, -4, LEFT, 3}};
+            {2, 102, -6, BACK, 1}, {4, 102, -4, RIGHT, 0}, {4, 101, -1, RIGHT, 3}, {-4, 102, 1, LEFT, 2}, {1, 101, -6, BACK, 0}};
     /** Where your name goes up, once it does: by the desk, over the window and by the door. */
     private static final int[][] NAMES = {{4, 101, -2, RIGHT}, {-1, 103, -6, BACK}, {-4, 101, 1, LEFT}, {-3, 103, -6, BACK}};
 
@@ -264,11 +262,11 @@ public final class MenuRoom {
     }
 
     /**
-     * Her walls, after this many visits: a photograph the first time, more every time after, and from the
+     * Her walls, after this many visits: a photograph the first time, one more each time after, and from the
      * fourth, your name. With no name yet, the signs wait for you to come in. At the end it's everything.
      */
     public static void dress(ServerWorld world, int visits, String name) {
-        int shown = visits >= ALL ? PHOTOS.length : Math.min(PHOTOS.length, 1 + 3 * (visits - 1));
+        int shown = visits >= ALL ? PHOTOS.length : Math.min(PHOTOS.length, visits);
         for (int i = 0; i < shown; i++) {
             int[] at = PHOTOS[i];
             BlockPos pos = new BlockPos(at[0], at[1], at[2]);
