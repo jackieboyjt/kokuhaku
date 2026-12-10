@@ -39,19 +39,14 @@ final class Jealousy {
     private static final int WALK_MINUTES = 5;
     private static final String[] COUNT = {"", "once", "twice", "three times", "four times", "five times", "every day"};
 
-    /** This morning's line about whoever died last night, said once and forgotten. */
-    private static String because = null;
-    /** Somebody she went for wasn't on her own: she'll try again tomorrow night. */
-    private static boolean thwarted = false;
     private static final Map<Integer, Integer> walking = new HashMap<>();
     private static int walkDay = -1;
 
     private Jealousy() {
     }
 
+    /** This morning's line (RunState.because) and whether she was thwarted (RunState.thwarted) are kept with the run. */
     static void reset() {
-        because = null;
-        thwarted = false;
         walking.clear();
         walkDay = -1;
     }
@@ -123,7 +118,7 @@ final class Jealousy {
         boolean marked = s.livingVictim >= 0 && !s.dead.contains(s.livingVictim);
         if (!ordinary(s)) return marked || s.day >= 2 && new Random(s.seed ^ s.day * 0x4A45414CL).nextFloat() < CHANCE[s.difficulty.ordinal()] * 0.6f * Habits.killing(s) * Investigation.bolder(s);
         if (s.day < FIRST_NIGHT) return false;
-        if (marked || thwarted || s.dead.isEmpty() && s.day >= FIRST_BODY_BY) return true;
+        if (marked || s.thwarted || s.dead.isEmpty() && s.day >= FIRST_BODY_BY) return true;
         return new Random(s.seed ^ s.day * 0x4A45414CL).nextFloat() < CHANCE[s.difficulty.ordinal()] * week(s.day) * Habits.killing(s) * Investigation.bolder(s);
     }
 
@@ -146,20 +141,21 @@ final class Jealousy {
 
     /** She went for someone who wasn't alone tonight. Nothing happens, this time, and she'll be back. */
     static void thwarted(RunState s, int girl) {
-        thwarted = true;
+        s.thwarted = true;
         String name = Roster.get(girl).firstName(), their = Roster.get(girl).female() ? "her" : "his";
         Kokuhaku.LOG.info("Night {}: she went for {}, who wasn't alone", s.day, name);
         Shadow.saw(s, "She went to " + name + "'s house. " + name + " wasn't on " + their + " own tonight, so she stood across the road until the lights went out.");
-        because = pick(s, girl,
+        s.because = pick(s, girl,
                 name + "'s mum says somebody stood across the road from their house half the night. She didn't go out to look.",
                 "Somebody was outside " + name + "'s house last night. Just stood there. " + name + " doesn't know you know.");
     }
 
     /** Somebody died. Works out, for the morning, the plain thing that ties it back to you, without saying who. */
     static void died(RunState s, int girl, boolean marked) {
-        thwarted = false;
-        because = cause(s, girl, marked);
-        Kokuhaku.LOG.info("Night {}: {} died (envy {}). Morning: {}", s.day, Roster.get(girl).firstName(), String.format("%.1f", envy(s, girl)), because);
+        s.thwarted = false;
+        s.because = cause(s, girl, marked);
+        s.markDirty();
+        Kokuhaku.LOG.info("Night {}: {} died (envy {}). Morning: {}", s.day, Roster.get(girl).firstName(), String.format("%.1f", envy(s, girl)), s.because);
     }
 
     private static String cause(RunState s, int g, boolean marked) {
@@ -198,13 +194,14 @@ final class Jealousy {
     }
 
     /** The line for this morning, for each of you, or null. */
-    static String morning() {
-        return because;
+    static String morning(RunState s) {
+        return s.because;
     }
 
     /** A new night: last night's line has been said. */
-    static void nightFalls() {
-        because = null;
+    static void nightFalls(RunState s) {
+        s.because = null;
+        s.markDirty();
     }
 
     // ------------------------------------------------------------ walking her home
@@ -299,7 +296,7 @@ final class Jealousy {
             return;
         }
         if (pictures) RunManager.later(440, () -> devMorning(p, s));
-        else RunManager.later(440, () -> Kokuhaku.LOG.info("Dev: morning of day {}: dead {}, \"{}\"", s.day, s.dead.stream().map(i -> Roster.get(i).firstName()).toList(), because));
+        else RunManager.later(440, () -> Kokuhaku.LOG.info("Dev: morning of day {}: dead {}, \"{}\"", s.day, s.dead.stream().map(i -> Roster.get(i).firstName()).toList(), s.because));
     }
 
     /**

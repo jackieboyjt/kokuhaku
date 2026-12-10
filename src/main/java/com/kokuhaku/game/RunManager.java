@@ -2056,7 +2056,7 @@ public final class RunManager {
 
     private static void nightFalls(MinecraftServer server, RunState s) {
         waitedAwake.clear();
-        Jealousy.nightFalls();
+        Jealousy.nightFalls(s);
         // One chain is one night, for every door in the party.
         boolean chainTonight = s.chains > 0, chainUsed = false;
         Map<UUID, String> mine = new HashMap<>();
@@ -2312,7 +2312,7 @@ public final class RunManager {
             if (s.day == 1 && Accomplice.active()) announce(p, "One of you is lying.", "Someone in your party is working for her. Your voices won't carry.", 0);
             announce(p, "Day " + s.day, sub, 0);
             // Whoever didn't see the morning: the one plain thing that ties it back to you.
-            String why = Jealousy.morning();
+            String why = Jealousy.morning(s);
             if (why != null) announce(p, "", why, 0);
             boolean awayLastNight = sleepover.containsKey(p.getUuid());
             sleepover.remove(p.getUuid());

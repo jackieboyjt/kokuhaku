@@ -47,14 +47,12 @@ final class YearsStory {
     private static final int CLUB_MINUTES = 55, FOYER_NEAR = 11, APPROACH_UNTIL = 95, WALK_TIMEOUT = 20 * 9;
     private static final Random RANDOM = new Random();
 
-    private static int approachedDay = -1;
     private static StudentEntity holding;
 
     private YearsStory() {
     }
 
     static void clear() {
-        approachedDay = -1;
         letGo();
         TunnelWalk.clear();
         Minamidai.clear();
@@ -132,7 +130,7 @@ final class YearsStory {
         if (living.isEmpty() || s.devoted || Living.active(s) || Kept.on(s) || s.day > Schedule.DAYS || !Schedule.isSchoolDay(s.day) || Festival.on(s) || SkiTrip.schoolOff(s)) return;
         int m = s.minute;
         // Not before the note in your pocket has turned up (at five past), so the two never talk over each other.
-        if (approachedDay == s.day || m < Schedule.AFTER_SCHOOL + 6 || m > Schedule.AFTER_SCHOOL + APPROACH_UNTIL || holding != null) return;
+        if (s.kouhaiOn == s.day || m < Schedule.AFTER_SCHOOL + 6 || m > Schedule.AFTER_SCHOOL + APPROACH_UNTIL || holding != null) return;
         Town town = RunManager.town();
         if (town == null) return;
         BlockPos foyer = town.graph.pos(town.place("foyer"));
@@ -142,7 +140,7 @@ final class YearsStory {
             if (dx * dx + dz * dz > FOYER_NEAR * FOYER_NEAR || Math.abs(p.getY() - foyer.getY()) > 4) continue;
             Beat b = due(s);
             if (b == null) return;
-            approachedDay = s.day;
+            s.kouhaiOn = s.day;
             mark(s, b);
             Kokuhaku.LOG.info("YearsStory: {} on day {}", b, s.day);
             play(p, s, b);
@@ -642,10 +640,10 @@ final class YearsStory {
         Years.settle(p.server, s, RunManager.town());
         p.teleport(p.getServerWorld(), foyer.getX() + 0.5, foyer.getY(), foyer.getZ() + 0.5, 90f, 5f);
         Kokuhaku.LOG.info("KOUHAI {} on day {}", b, s.day);
-        approachedDay = s.day;
+        s.kouhaiOn = s.day;
         int before = meetings;
         RunManager.later(40, () -> {
-            approachedDay = s.day;
+            s.kouhaiOn = s.day;
             mark(s, b);
             play(p, s, b);
             devAwait(p, s, foyer, list, i, b, before, 0);

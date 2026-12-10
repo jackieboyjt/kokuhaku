@@ -120,6 +120,17 @@ final class Investigation {
         c.putBoolean("Locker", s.lockerDue);
         c.putBoolean("Gate", s.gateDue);
         c.putBoolean("Name", s.nameDue);
+        // How much asking around and following each of you has done today, so a Continue doesn't hand it all back.
+        NbtCompound perDay = new NbtCompound();
+        for (Map.Entry<UUID, int[]> e : asks.entrySet()) perDay.putIntArray(e.getKey().toString(), e.getValue());
+        c.put("Asks", perDay);
+        NbtCompound followed = new NbtCompound();
+        for (Map.Entry<UUID, Integer> e : followedOn.entrySet()) followed.putInt(e.getKey().toString(), e.getValue());
+        c.put("Followed", followed);
+        net.minecraft.nbt.NbtList once = new net.minecraft.nbt.NbtList();
+        for (String key : asked) once.add(net.minecraft.nbt.NbtString.of(key));
+        c.put("Asked", once);
+        c.putInt("LateAsked", lateAskedOn);
         return c;
     }
 
@@ -138,6 +149,31 @@ final class Investigation {
         s.lockerDue = c.getBoolean("Locker");
         s.gateDue = c.getBoolean("Gate");
         s.nameDue = c.getBoolean("Name");
+        // Older saves don't have these: nobody's asked or followed anyone yet today.
+        asks.clear();
+        followedOn.clear();
+        asked.clear();
+        NbtCompound perDay = c.getCompound("Asks");
+        for (String id : perDay.getKeys()) {
+            int[] today = perDay.getIntArray(id);
+            UUID who = uuid(id);
+            if (who != null && today.length == 2) asks.put(who, today.clone());
+        }
+        NbtCompound followed = c.getCompound("Followed");
+        for (String id : followed.getKeys()) {
+            UUID who = uuid(id);
+            if (who != null) followedOn.put(who, followed.getInt(id));
+        }
+        for (net.minecraft.nbt.NbtElement e : c.getList("Asked", net.minecraft.nbt.NbtElement.STRING_TYPE)) asked.add(e.asString());
+        lateAskedOn = c.getInt("LateAsked");
+    }
+
+    private static UUID uuid(String id) {
+        try {
+            return UUID.fromString(id);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     /** Off: she's a known quantity, or there's nobody to dig into. */
