@@ -26,7 +26,7 @@ import java.util.Random;
 final class Turning {
     private static final int NOTICED = 3, FIGURE = Stalker.HUNT_DAY, KNOWS = 17, QUESTIONS = 18, KEY = 22, WITNESS = 26;
     /** The vigil: by the front doors after school, until they're sent home. */
-    private static final int VIGIL_FROM = Schedule.AFTER_SCHOOL + 10, VIGIL_TO = 17 * 60 + 20, CANDLES = 9, CANDLE_REACH = 5;
+    private static final int VIGIL_FROM = Schedule.AFTER_SCHOOL + 10, VIGIL_TO = 17 * 60 + 20, CANDLES = 9, CANDLE_REACH = 4;
     private static final double SEEN_FROM = 60;
 
     private static int doneOn = 0;
@@ -206,9 +206,11 @@ final class Turning {
         for (BlockPos at : BlockPos.iterateOutwards(doors, CANDLE_REACH, 1, CANDLE_REACH)) {
             if (world.isAir(at) && RunManager.standable(world, at) && at.getManhattanDistance(doors) >= 2) floor.add(at.toImmutable());
         }
-        Collections.shuffle(floor, new Random(s.seed ^ 0x43414E44L));
-        for (int i = 0; i < CANDLES && i < floor.size(); i++) {
-            BlockPos at = floor.get(i);
+        // The same draw SchoolLife makes for the flowers, so a candle never stands where a bunch has been laid.
+        Collections.shuffle(floor, new Random(s.seed));
+        int flowers = Math.min(10, s.dead.size());
+        for (int i = 0; i < CANDLES && flowers + i < floor.size(); i++) {
+            BlockPos at = floor.get(flowers + i);
             var candle = (i % 3 == 0 ? Blocks.WHITE_CANDLE : i % 3 == 1 ? Blocks.CANDLE : Blocks.RED_CANDLE).getDefaultState().with(CandleBlock.CANDLES, 1 + i % 3).with(CandleBlock.LIT, true);
             world.setBlockState(at, candle);
             lit.add(at);

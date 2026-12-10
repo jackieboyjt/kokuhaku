@@ -6,6 +6,9 @@ import com.kokuhaku.world.town.Town;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
+
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,7 +33,7 @@ final class Jealousy {
     /** What each kind of day with you weighs with her, and how fast a day fades from her mind. */
     private static final float TALK = 1f, LUNCH = 2f, WALK = 2f, EVENING = 3f, FADES = 0.72f;
     /** How much more likely a girl is for each point of it. */
-    private static final float PER_POINT = 2.5f;
+    private static final float PER_POINT = 2.5f, BOY = 0.5f;
     /** Walking her home: this close, for this many minutes of her way. */
     private static final double BESIDE = 7;
     private static final int WALK_MINUTES = 5;
@@ -129,7 +132,8 @@ final class Jealousy {
         float total = 0f;
         float[] weights = new float[girls.size()];
         for (int i = 0; i < girls.size(); i++) {
-            weights[i] = 1f + PER_POINT * envy(s, girls.get(i));
+            // The boys are never what she minds most; any of them can still be the one.
+            weights[i] = Roster.get(girls.get(i)).female() ? 1f + PER_POINT * envy(s, girls.get(i)) : BOY;
             total += weights[i];
         }
         float roll = random.nextFloat() * total;
@@ -143,9 +147,9 @@ final class Jealousy {
     /** She went for someone who wasn't alone tonight. Nothing happens, this time, and she'll be back. */
     static void thwarted(RunState s, int girl) {
         thwarted = true;
-        String name = Roster.get(girl).firstName();
+        String name = Roster.get(girl).firstName(), their = Roster.get(girl).female() ? "her" : "his";
         Kokuhaku.LOG.info("Night {}: she went for {}, who wasn't alone", s.day, name);
-        Shadow.saw(s, "She went to " + name + "'s house. " + name + " wasn't on her own tonight, so she stood across the road until the lights went out.");
+        Shadow.saw(s, "She went to " + name + "'s house. " + name + " wasn't on " + their + " own tonight, so she stood across the road until the lights went out.");
         because = pick(s, girl,
                 name + "'s mum says somebody stood across the road from their house half the night. She didn't go out to look.",
                 "Somebody was outside " + name + "'s house last night. Just stood there. " + name + " doesn't know you know.");
@@ -159,6 +163,7 @@ final class Jealousy {
     }
 
     private static String cause(RunState s, int g, boolean marked) {
+        if (!Roster.get(g).female()) return marked ? "He'd got too close to you, somehow. You can't think how." : "You hardly knew him. Nobody can say why him.";
         if (s.dating == g) return "She was your girlfriend. Everyone knew that.";
         if (s.warnedAbout.contains(g) && marked) return "You'd been asked to stay away from her. In writing.";
         // Marked for what she knew, not for you.
@@ -250,13 +255,51 @@ final class Jealousy {
         Kokuhaku.LOG.info("Dev: {} has had lunch with you three days running (envy {})", Roster.get(g).firstName(), String.format("%.1f", envy(s, g)));
     }
 
-    /** Developer testing only: once it's that day and you're awake, the morning after. */
-    static void devAfterNight(ServerPlayerEntity p, RunState s, int day) {
-        if (s.day < day) {
-            RunManager.later(20, () -> devAfterNight(p, s, day));
+    /**
+     * Developer testing only: after school on day 9, you keep beside the girl you've had lunch with all week until
+     * you've walked her home, then straight to bed. She's the one she'd go for, and tonight she can't.
+     */
+    static void devWalkHome(ServerPlayerEntity p, RunState s) {
+        Town town = RunManager.town();
+        int g = -1;
+        for (int i : Roster.active(s.party.size())) if (s.lunchWith[i] != 0) g = i;
+        if (g < 0) return;
+        s.minute = Schedule.AFTER_SCHOOL + 5;
+        devSettle(p, s, town);
+        devFollow(p, s, g, 0);
+    }
+
+    private static void devFollow(ServerPlayerEntity p, RunState s, int g, int ticks) {
+        if (on(s.walkedWith, g, s.day)) {
+            Kokuhaku.LOG.info("Dev: walked {} home at {}; to bed", Roster.get(g).firstName(), Schedule.clock(s.minute));
+            RunManager.goToSleep(p.server, s);
+            devAfterNight(p, s, s.day + 1, false);
             return;
         }
-        RunManager.later(440, () -> devMorning(p, s));
+        if (ticks > 20 * 600) {
+            Kokuhaku.LOG.info("Dev: never walked {} home", Roster.get(g).firstName());
+            return;
+        }
+        StudentEntity e = RunManager.studentsOf(p.server).stream().filter(x -> x.getSkin() == g).findFirst().orElse(null);
+        if (e != null) {
+            Vec3d at = e.getPos().add(Vec3d.fromPolar(0f, e.getBodyYaw()).multiply(-2.5));
+            p.teleport(p.getServerWorld(), at.x, e.getY(), at.z, e.getBodyYaw(), 10f);
+        }
+        RunManager.later(10, () -> devFollow(p, s, g, ticks + 10));
+    }
+
+    /** Developer testing only: once it's that day and you're awake, the morning after. */
+    static void devAfterNight(ServerPlayerEntity p, RunState s, int day) {
+        devAfterNight(p, s, day, true);
+    }
+
+    private static void devAfterNight(ServerPlayerEntity p, RunState s, int day, boolean pictures) {
+        if (s.day < day) {
+            RunManager.later(20, () -> devAfterNight(p, s, day, pictures));
+            return;
+        }
+        if (pictures) RunManager.later(440, () -> devMorning(p, s));
+        else RunManager.later(440, () -> Kokuhaku.LOG.info("Dev: morning of day {}: dead {}, \"{}\"", s.day, s.dead.stream().map(i -> Roster.get(i).firstName()).toList(), because));
     }
 
     /**
@@ -266,6 +309,8 @@ final class Jealousy {
     static void devMorning(ServerPlayerEntity p, RunState s) {
         Town town = RunManager.town();
         int her = s.freeYandere();
+        // Keep the note, so it's out of the way of the pictures.
+        if (Talk.waiting(p)) Talk.choose(p, 0);
         for (int g : Roster.active(s.party.size())) {
             if (Tells.inLateAfter(s, g) || Tells.bandaged(s, g) || Tells.apart(s, g) || Tells.skipsClub(s, g)) {
                 Kokuhaku.LOG.info("Dev tells day {}: {}{} late {} bandaged {} apart {} skips club {}", s.day, Roster.get(g).firstName(), g == her ? " (her)" : "",
@@ -276,25 +321,49 @@ final class Jealousy {
         net.minecraft.server.world.ServerWorld world = p.getServerWorld();
         s.minute = 7 * 60 + 58;
         world.setTimeOfDay(Schedule.worldTime(s.day, s.minute));
-        for (StudentEntity e : RunManager.studentsOf(p.server)) Routines.settle(e, s, town);
-        p.teleport(world, -530.5, 22, -62.5, -90f, 8f);
+        devSettle(p, s, town);
+        p.teleport(world, -514.5, 22, -62.5, -90f, 6f);
         RunManager.later(80, () -> net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(p, com.kokuhaku.net.Net.SHOT, net.fabricmc.fabric.api.networking.v1.PacketByteBufs.empty()));
         RunManager.later(200, () -> {
-            s.minute = Schedule.PERIOD_START[1] + 12;
+            s.minute = Schedule.PERIOD_START[1] + Schedule.PERIOD_LENGTH + 4;
             world.setTimeOfDay(Schedule.worldTime(s.day, s.minute));
-            for (StudentEntity e : RunManager.studentsOf(p.server)) Routines.settle(e, s, town);
+            devSettle(p, s, town);
             RunManager.later(40, () -> {
                 StudentEntity e = RunManager.studentsOf(p.server).stream().filter(x -> x.getSkin() == her).findFirst().orElse(null);
                 if (e == null) return;
-                // Stood in front of her, a little to her left, looking at her hand.
-                net.minecraft.util.math.Vec3d at = e.getPos().add(net.minecraft.util.math.Vec3d.fromPolar(0f, e.getBodyYaw()).multiply(1.6)).add(net.minecraft.util.math.Vec3d.fromPolar(0f, e.getBodyYaw() - 90f).multiply(-0.5));
+                // Out in the hall at the break: stood in front of her, a little to her left, looking at her hand.
+                e.getNavigation().stop();
+                e.setAiDisabled(true);
+                RunManager.later(160, () -> e.setAiDisabled(false));
+                // Whichever way round her there's a clear view from, her front first.
+                net.minecraft.util.math.Vec3d at = e.getPos().add(Vec3d.fromPolar(0f, e.getBodyYaw()).multiply(2.4));
+                for (int turn = 0; turn < 8; turn++) {
+                    Vec3d dir = Vec3d.fromPolar(0f, e.getBodyYaw() + 45f * (turn % 2 == 0 ? turn / 2 : -(turn + 1) / 2));
+                    boolean clear = true;
+                    for (double k = 0.6; k <= 2.6; k += 0.3) {
+                        BlockPos b = BlockPos.ofFloored(e.getPos().add(dir.multiply(k)).add(0, 1.5, 0));
+                        if (!world.getBlockState(b).getCollisionShape(world, b).isEmpty() || !world.getBlockState(b.down()).getCollisionShape(world, b.down()).isEmpty()) clear = false;
+                    }
+                    if (clear) {
+                        at = e.getPos().add(dir.multiply(2.4));
+                        break;
+                    }
+                }
                 float yaw = (float) (Math.toDegrees(Math.atan2(e.getZ() - at.z, e.getX() - at.x)) - 90);
-                p.teleport(world, at.x, at.y, at.z, yaw, 30f);
+                p.teleport(world, at.x, e.getY(), at.z, yaw, 12f);
                 Kokuhaku.LOG.info("Dev: looking at {} at {} (bandaged {})", Roster.get(her).firstName(), e.getBlockPos().toShortString(), e.isBandaged());
                 RunManager.later(40, () -> net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(p, com.kokuhaku.net.Net.SHOT, net.fabricmc.fabric.api.networking.v1.PacketByteBufs.empty()));
                 RunManager.later(120, () -> devVigil(p, s));
             });
         });
+    }
+
+    /** Developer testing only: everyone straight to where they'd be now, with you out of the way so nobody has to walk there. */
+    private static void devSettle(ServerPlayerEntity p, RunState s, Town town) {
+        net.minecraft.util.math.Vec3d was = p.getPos();
+        p.teleport(p.getServerWorld(), was.x, was.y + 120, was.z, p.getYaw(), p.getPitch());
+        for (StudentEntity e : RunManager.studentsOf(p.server)) Routines.settle(e, s, town);
+        p.teleport(p.getServerWorld(), was.x, was.y, was.z, p.getYaw(), p.getPitch());
     }
 
     /** Developer testing only: on to the vigil, by the front doors after school. */
@@ -310,13 +379,22 @@ final class Jealousy {
         net.minecraft.server.world.ServerWorld world = p.getServerWorld();
         s.minute = Schedule.AFTER_SCHOOL + 30;
         world.setTimeOfDay(Schedule.worldTime(s.day, s.minute));
-        for (StudentEntity e : RunManager.studentsOf(p.server)) Routines.settle(e, s, town);
+        devSettle(p, s, town);
         net.minecraft.util.math.BlockPos doors = town.graph.pos(town.foyer);
-        p.teleport(world, doors.getX() + 0.5, doors.getY(), doors.getZ() - 6.5, 0f, 25f);
-        Kokuhaku.LOG.info("Dev: the vigil, day {}, at the doors {}", s.day, doors.toShortString());
+        List<StudentEntity> there = RunManager.studentsOf(p.server).stream().filter(e -> e.routeKey() != null && e.routeKey().startsWith("vigil")).toList();
+        net.minecraft.util.math.Vec3d mid = Vec3d.ofBottomCenter(doors);
+        if (!there.isEmpty()) mid = there.stream().map(StudentEntity::getPos).reduce(Vec3d.ZERO, Vec3d::add).multiply(1.0 / there.size());
+        Kokuhaku.LOG.info("Dev: the vigil, day {}, at the doors {}: {} there, gathered round {}", s.day, doors.toShortString(), there.size(), BlockPos.ofFloored(mid).toShortString());
+        // From behind whoever's furthest back, looking past everyone to the candles.
+        Vec3d look = Vec3d.ofBottomCenter(doors);
+        StudentEntity back = there.stream().filter(e -> e.getPos().distanceTo(look) < 9).max(java.util.Comparator.comparingDouble(e -> e.getPos().distanceTo(look))).orElse(null);
+        there.stream().limit(8).forEach(e -> Kokuhaku.LOG.info("Dev: at the vigil {} at {}", Roster.get(e.getSkin()).firstName(), e.getBlockPos().toShortString()));
+        Vec3d from = back == null ? look.add(0, 0, -4) : back.getPos().add(back.getPos().subtract(look).normalize().multiply(1.2));
+        float yaw = (float) (Math.toDegrees(Math.atan2(look.z - from.z, look.x - from.x)) - 90);
+        p.teleport(world, from.x, from.y, from.z, yaw, 18f);
         RunManager.later(160, () -> net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(p, com.kokuhaku.net.Net.SHOT, net.fabricmc.fabric.api.networking.v1.PacketByteBufs.empty()));
         RunManager.later(200, () -> {
-            p.teleport(world, doors.getX() + 0.5, doors.getY(), doors.getZ() + 6.5, 180f, 25f);
+            p.teleport(world, look.x, look.y, look.z, yaw + 180f, 15f);
             RunManager.later(40, () -> {
                 Kokuhaku.LOG.info("Dev: vigil shot two");
                 net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(p, com.kokuhaku.net.Net.SHOT, net.fabricmc.fabric.api.networking.v1.PacketByteBufs.empty());

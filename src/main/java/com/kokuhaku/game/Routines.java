@@ -71,7 +71,7 @@ public final class Routines {
         // Monday assembly, out on the sports ground in your class's lines.
         if (Years.assembly(s)) return com.kokuhaku.game.Homeroom.lineUp(st, s, town);
         // The vigil by the front doors: the whole year stays behind for it.
-        if (m >= Schedule.AFTER_SCHOOL && Turning.vigil(s)) return scattered("vigil", "foyer", town, daily, 3);
+        if (m >= Schedule.AFTER_SCHOOL && Turning.vigil(s)) return scattered("vigil", "foyer", town, daily, 2);
         // Not at club today: off home at the bell.
         if (m >= Schedule.AFTER_SCHOOL && Tells.skipsClub(s, id)) return home(id, s, town);
         if (m >= Schedule.AFTER_SCHOOL) return Rain.indoors(s) && s.mystery().clubs[id] == Club.TENNIS ? scattered("club", "gym", town, daily, 3) : club(s.mystery().clubs[id], town, daily);

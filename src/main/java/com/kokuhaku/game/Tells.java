@@ -12,7 +12,7 @@ final class Tells {
     /** Hers, out of 100: in late after, the bandage after, alone at lunch on the day, missing from club on the day. */
     private static final int LATE = 75, BANDAGE = 50, APART = 55, SKIPS = 60;
     /** Anyone else's, out of 100, on any school day. */
-    private static final int OTHERS_BANDAGE = 3, OTHERS_APART = 6, OTHERS_SKIP = 7;
+    private static final int OTHERS_BANDAGE = 2, OTHERS_APART = 4, OTHERS_SKIP = 6;
     /** A bandage stays on for this many days. */
     private static final int BANDAGE_DAYS = 2;
 
@@ -23,8 +23,8 @@ final class Tells {
         return id >= 0 && id < Roster.GIRLS && s.mystery().isYandere(id) && !s.caught.contains(id) && !s.dead.contains(id);
     }
 
-    /** Developer testing only: every one of hers comes up. */
-    private static final boolean DEV = System.getenv("KOKUHAKU_TELLS") != null;
+    /** Developer testing only (KOKUHAKU_TELLS, or the "tells" stage): every one of hers comes up. */
+    private static final boolean DEV = System.getenv("KOKUHAKU_TELLS") != null || "tells".equals(System.getenv("KOKUHAKU_STAGE"));
 
     private static int roll(RunState s, int day, int id, long what) {
         if (DEV && s.mystery().isYandere(id)) return 0;

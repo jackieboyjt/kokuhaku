@@ -4092,7 +4092,14 @@ public final class RunManager {
             case "weekend" -> later(60, () -> Weekends.dev(p, s));
             case "clues" -> later(60, () -> Clues.dev(p, s));
             case "dig" -> later(60, () -> Investigation.dev(p, s));
-            case "deathmorning" -> {
+            case "walkhome" -> {
+                // Day 9 again, but this time you walk her home first.
+                s.day = Jealousy.FIRST_BODY_BY;
+                s.chains = 9;
+                Jealousy.devSetUp(s);
+                later(20, () -> Jealousy.devWalkHome(p, s));
+            }
+            case "deathmorning", "tells" -> {
                 // The night of day 9: someone you've had lunch with all week, and the morning after.
                 s.day = Jealousy.FIRST_BODY_BY;
                 s.chains = 9;
