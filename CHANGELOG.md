@@ -3,6 +3,13 @@
 Kokuhaku runs on Minecraft 1.20.1 (Fabric), launched through Prism Launcher.
 Versions before 1.3.0 weren't tagged at the time; their entries were written up afterwards.
 
+## 1.7.4 — 10 December 2026
+
+### Changed
+
+- **A quieter wall.** Her bedroom's walls are quieter now: a photo or two over the bed and the desk, one more each time you come back, and the wall with the posters looks like any girl's wall, fairy lights and all, with just two snapshots and a bit of red string in the corner by the bed.
+- **Her real wall.** But while you're choosing, look at that wall long enough and for a second it isn't hers any more, it's her real one: every inch of it photos of you, string from pin to pin, your name scrawled over the top. Then the picture tears, and it's only a wall again.
+
 ## 1.7.3 — 10 December 2026
 
 ### New
