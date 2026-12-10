@@ -3,6 +3,42 @@
 Kokuhaku runs on Minecraft 1.20.1 (Fabric), launched through Prism Launcher.
 Versions before 1.3.0 weren't tagged at the time; their entries were written up afterwards.
 
+## 1.7.3 — 10 December 2026
+
+### New
+
+- **A board on your bedroom wall.** Every girl it could be is pinned up as a photo with her name and class, and everything you've found out is pinned beside them. Hover a girl to see which notes fit her, or a note to see who it fits. Cross her off, put her back, or circle her. It only links what you could know yourself: her club and street stay a question until you've found them out. Nobody gets crossed off but by you.
+- **Her month, night by night.** When it's over, after the reel, read everything she did, day by day: where she was after school, who she watched you with, what she dropped and where, who she killed and how she got in, and every time someone noticed something about her, with whether you ever asked. It was all there.
+- **What she drops is a real thing now.** A hair clip under the desks, a box cutter by the shoe lockers, a ticket by your gate: there on the floor, catching the light if you're near. Pick it up and it tells you plainly what it means. Sometimes there's something on a dead girl's front step. People talk about things lying around, and the caretaker wants them picked up.
+- **Asking where she was.** Ask a girl's neighbours where she was last night. Her light was on till late, or it wasn't, and someone saw her go past after eleven.
+- **Following her home.** Crouch behind a girl after school and follow her home. Keep back. When she stops, she's about to look round.
+- **The late book.** The teachers keep a late book. Someone always signs out after six on the nights before a note turns up.
+- **She hears about every question.** First a note in your locker, then someone at your gate, then your phone. Then whoever told you.
+- **Deaths answer to you.** Nobody dies in the first week. The first body comes in the second, and from then on she takes whoever has had your time lately: lunch together, walking home, an evening, even just talking. Walk a girl home, or keep her with you for the evening, and she's safe that night. Someone will be standing across the road from her house. She'll wait. The morning after, one line tells you what you did.
+- **The month has a shape.** It turns each week: she notices you, the first body, she knows you're looking, then the hunt, with new cards for Noticed, She Knows and Questions. A special assembly on the sports field the morning after the first death, and candles by the front doors a day or two later.
+- **Quiet days have tells.** On ordinary days she gives herself away a little. She's in late the morning after, there's a bandage on her hand, she eats on her own, she isn't at club. Other girls do too, now and then.
+- **The first few days.** Haruto texts you what he'd do.
+- **The other years.** After school, a first year might be waiting by the shoe lockers: Kana wants someone to time her four hundred, Momo has just moved into the flats over the ridge, and up in the music room Asuka Morimoto of 3-B has seen something from the window she'll only say once. Walk Momo home, or don't.
+- **Clubs.** Ask a first or third year if you can come along, and lose an hour to the track, the courts, the gym, the music room or the library, beside whichever of your classmates are in it too.
+- **Minamidai after dark.** The foot tunnel under the ridge has lights that don't stay on, and footsteps that stop when you do. Somebody sits on the bench by the sandpit at one in the morning, looking up at the flats. A school bag turns up in the canal one morning; somebody ought to look inside it. A new weekend plan (the bench in Minamidai park, through the tunnel, with pudding), and a new nightmare about the tunnel.
+- **The difficulty's on her wall.** Turn and look: four posters under the fairy lights, Easy to Impossible, and a sticky note for the mode. Take one off its pins. Choose Impossible and she sees to the rest herself: she comes past you to the wall and takes the others down, one at a time. Seen her do it once? A click gets it over with. In a party, everyone turns to the wall with the host and watches.
+- **The main street.** The cars keep to narrower lanes, the kerbs and their lamps have come in a step, and under the hill the bank is cut back behind a new stone wall with its hedge along the top. The row of shops across from the school has gone up a floor, windows and window boxes above the old ones, the tiled roofs lifted with them.
+
+### Changed
+
+- **A wrong name costs more.** Name the wrong girl and she won't come to school for days, nobody will hear another name from you for a while, and the real one heard you get it wrong.
+- At your desk you sit up and lean in, and can see the board and the teacher over the class.
+- Dragged down the hall, you see her now: a lantern's warm light on her face, catching her edges against the dark.
+- The chairlift rides high over the hillside, chairs and all, instead of brushing the snow.
+- Snow off your skis sprays out ahead of you instead of past your eyes, and the wave at the edge of the world breaks just short of you.
+
+### Fixed
+
+- Nobody stands on the classroom chairs any more. They get up onto the floor like anyone would.
+- Nobody in your class gets lost in their own route: a stuck student's way no longer doubles every time they think again.
+- Whoever walks you to school turns with the corner before they step, and never backs away from you.
+- Signs at the ski resort no longer fill the log with complaints as the mountain loads.
+
 ## 1.7.2 — 10 December 2026
 
 This release also brings everything from 1.7.1, which never went out on its own.
