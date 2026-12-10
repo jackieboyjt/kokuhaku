@@ -3,7 +3,7 @@
 Kokuhaku runs on Minecraft 1.20.1 (Fabric), launched through Prism Launcher.
 Versions before 1.3.0 weren't tagged at the time; their entries were written up afterwards.
 
-## 1.7.2 — 9 December 2026
+## 1.7.2 — 10 December 2026
 
 This release also brings everything from 1.7.1, which never went out on its own.
 
@@ -88,6 +88,7 @@ This release also brings everything from 1.7.1, which never went out on its own.
 
 ### Fixed
 
+- **Feet on the pavement.** On the walk to school, you and whoever walks you in no longer drift a block up off the pavement along the kerb on the old-town street. The walk crosses the side street and the level crossing on the ground, goes round a house's corner on the pavement rather than over its front step, and whoever walks with you tucks in behind you past posts and corners and turns round on the doorstep before setting off.
 - The long, square-edged strip of water round the town's west and north sides is gone. It was left over from the map; it's grass and trees now, level with the land round it.
 - You could find yourself sharing a house with a classmate, who came home every evening to the other bedroom. You live on your own now: nobody else is given a room in your house.
 
