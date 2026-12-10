@@ -83,6 +83,11 @@ public class StudentEntity extends PathAwareEntity {
     private StudentEntity chatPartner = null;
     private int chatLeft = 0, speakFor = 0, stared = 0, waveTicks = 0, lookBack = 0;
     private PlayerEntity listeningTo = null, lookingBackAt = null;
+    /** Stood in line: now and then a look aside, a few degrees, held a moment, and back to the front. */
+    private static final int GLANCE_ODDS = 600, GLANCE_MIN = 30, GLANCE_MORE = 30, GLANCE_BACK = 10;
+    private static final float GLANCE_TURN = 3f;
+    private int glanceFor = 0;
+    private float glanceBy = 0f;
     private boolean walkTalking = false;
 
     public StudentEntity(EntityType<? extends PathAwareEntity> type, World world) {
@@ -532,30 +537,30 @@ public class StudentEntity extends PathAwareEntity {
         goalSelector.add(4, new LookAtEntityGoal(this, StudentEntity.class, 5f, 0.4f) {
             @Override
             public boolean canStart() {
-                return !isChatting() && super.canStart();
+                return !isChatting() && !inLine() && super.canStart();
             }
 
             @Override
             public boolean shouldContinue() {
-                return !isChatting() && super.shouldContinue();
+                return !isChatting() && !inLine() && super.shouldContinue();
             }
         });
         goalSelector.add(5, new WanderAroundGoal(this, 0.5, 300) {
             @Override
             public boolean canStart() {
                 // Indoors only: outside, nobody just wanders off the pavement.
-                return !hasRoute() && !isSittingDown() && !isCatchingUp() && !keptClose && !isChatting() && !getWorld().isSkyVisible(getBlockPos()) && super.canStart();
+                return !hasRoute() && !isSittingDown() && !isCatchingUp() && !keptClose && !isChatting() && !inLine() && !getWorld().isSkyVisible(getBlockPos()) && super.canStart();
             }
         });
         goalSelector.add(6, new LookAroundGoal(this) {
             @Override
             public boolean canStart() {
-                return !isChatting() && super.canStart();
+                return !isChatting() && !inLine() && super.canStart();
             }
 
             @Override
             public boolean shouldContinue() {
-                return !isChatting() && super.shouldContinue();
+                return !isChatting() && !inLine() && super.shouldContinue();
             }
         });
     }
@@ -565,6 +570,40 @@ public class StudentEntity extends PathAwareEntity {
     /** Developer testing only: where they think they are going. */
     public String routeKey() {
         return routeKey;
+    }
+
+    /** Arrived at their place in the lines at assembly, and stood there. */
+    public boolean inLine() {
+        String key = routeKey();
+        return !hasRoute() && key != null && key.startsWith("assembly:");
+    }
+
+    /**
+     * In line, facing the front: square on to it, and the head with it, unless it's turned to something that
+     * matters (you staring at them, or her staring at you). Once in a long while a small look aside, and back.
+     */
+    public void faceFront(float yaw) {
+        setYaw(yaw);
+        setBodyYaw(yaw);
+        if (staring || lookBack > 0 || glanceFor > 0) return;
+        if (Math.abs(net.minecraft.util.math.MathHelper.wrapDegrees(getHeadYaw() - yaw)) < 12f) setHeadYaw(yaw);
+        if (getRandom().nextInt(GLANCE_ODDS) == 0) {
+            glanceFor = GLANCE_MIN + getRandom().nextInt(GLANCE_MORE);
+            glanceBy = (getRandom().nextBoolean() ? 1 : -1) * (10f + getRandom().nextFloat() * 14f);
+        }
+    }
+
+    /** A look aside from the line: slowly round, a moment, and slowly back. */
+    private void glance() {
+        if (glanceFor <= 0) return;
+        glanceFor--;
+        if (!inLine() || staring || lookBack > 0) {
+            glanceFor = 0;
+            return;
+        }
+        // The last half second of it is the head coming back round, as slowly as it went.
+        Vec3d to = Vec3d.fromPolar(0f, getBodyYaw() + (glanceFor > GLANCE_BACK ? glanceBy : 0f)).multiply(6);
+        getLookControl().lookAt(getX() + to.x, getEyeY(), getZ() + to.z, GLANCE_TURN, 10f);
     }
 
     public boolean isHeadingTo(String key) {
@@ -867,6 +906,9 @@ public class StudentEntity extends PathAwareEntity {
         if (talkingTicks > 0) talkingTicks--;
         if (flusterTicks > 0 && --flusterTicks == 0) dataTracker.set(FLUSTERED, false);
         if (!getWorld().isClient) tickCompany();
+        if (!getWorld().isClient) glance();
+        // In line the body holds square to the front, wherever the head goes.
+        if (!getWorld().isClient && inLine() && !hasVehicle()) setBodyYaw(getYaw());
         if (!getWorld().isClient && age % CHECK_EVERY == 0) checkFree();
         if (staring && !getWorld().isClient) {
             PlayerEntity near = getWorld().getClosestPlayer(this, STARE_RANGE);

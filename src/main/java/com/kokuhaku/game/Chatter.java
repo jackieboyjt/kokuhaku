@@ -45,7 +45,7 @@ final class Chatter {
     }
 
     private static boolean free(StudentEntity e) {
-        return e.getSkin() < Roster.TOTAL && !e.hasRoute() && !e.isSittingDown() && !e.isTalking() && !e.isChatting() && !e.isAiDisabled() && !e.isHeld() && !e.hasVehicle() && !e.isKeptClose();
+        return e.getSkin() < Roster.TOTAL && !e.hasRoute() && !e.isSittingDown() && !e.isTalking() && !e.isChatting() && !e.isAiDisabled() && !e.isHeld() && !e.hasVehicle() && !e.isKeptClose() && !e.inLine();
     }
 
     private static boolean friends(StudentEntity a, StudentEntity b) {

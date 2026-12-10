@@ -385,11 +385,7 @@ public final class Years {
     /** In line, everyone faces the front. Anyone who's arrived turns to the podium. */
     private static void faceThePodium(MinecraftServer server, RunState s) {
         if (!assembly(s)) return;
-        for (StudentEntity e : server.getOverworld().getEntitiesByType(Kokuhaku.STUDENT, x -> !x.hasRoute() && x.routeKey() != null && x.routeKey().startsWith("assembly:"))) {
-            e.setYaw(90f);
-            e.setBodyYaw(90f);
-            e.setHeadYaw(90f);
-        }
+        for (StudentEntity e : server.getOverworld().getEntitiesByType(Kokuhaku.STUDENT, StudentEntity::inLine)) e.faceFront(90f);
     }
 
     // ------------------------------------------------------------ talking
