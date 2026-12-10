@@ -330,6 +330,20 @@ final class WalkRoute {
         return out;
     }
 
+    /**
+     * A leg's points on the end of the walk so far. Every leg starts where the last one finished, and that point twice
+     * over made a walk twice as many points each time it was laid out again: someone stuck by the railway, asking for
+     * their way over and over, ended up with thousands in the same few blocks.
+     */
+    private static void onTo(List<Vec3d> route, List<Vec3d> leg) {
+        for (Vec3d p : leg) {
+            if (!route.isEmpty() && route.get(route.size() - 1).squaredDistanceTo(p) < SAME_SPOT * SAME_SPOT) continue;
+            route.add(p);
+        }
+    }
+
+    private static final double SAME_SPOT = 0.01;
+
     /** The whole walk, a short step at a time, on the ground. */
     static List<Vec3d> fit(ServerWorld world, List<Vec3d> waypoints, Entity who) {
         List<Vec3d> route = new ArrayList<>();
@@ -357,7 +371,7 @@ final class WalkRoute {
                 // block up off the pavement and along the kerb.
                 List<Vec3d> across = cells == null ? straight(world, at, next, who, RADIUS, false, true) : null;
                 if (across != null) {
-                    route.addAll(across);
+                    onTo(route, across);
                     at = route.get(route.size() - 1);
                     continue;
                 }
@@ -372,7 +386,7 @@ final class WalkRoute {
                     leg.addAll(piece != null ? piece : List.of(cells.get(c)));
                 }
             }
-            route.addAll(leg);
+            onTo(route, leg);
             at = route.get(route.size() - 1);
         }
         route = eased(world, straighten(world, route, who));

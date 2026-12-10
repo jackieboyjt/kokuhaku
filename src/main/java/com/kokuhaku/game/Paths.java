@@ -20,6 +20,8 @@ import java.util.Set;
 public final class Paths {
     /** How far ahead gets worked out at a time, and how near you have to be to someone for theirs to be worked out first. */
     private static final double STRETCH = 48, WATCHED = 72;
+    /** However the points are spaced, no more than this many at a time: points on top of each other add nothing to the length. */
+    private static final int MOST_AT_A_TIME = 240;
     private static final long NANOS_A_TICK = 5_000_000L;
     private static final Set<StudentEntity> waiting = new LinkedHashSet<>();
     private static long spent = 0;
@@ -62,7 +64,7 @@ public final class Paths {
         int used = 0;
         Vec3d at = e.getPos();
         for (Vec3d point : left) {
-            if (length > STRETCH) break;
+            if (length > STRETCH || used >= MOST_AT_A_TIME) break;
             length += at.distanceTo(point);
             at = point;
             stretch.add(point);
