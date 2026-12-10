@@ -122,9 +122,17 @@ final class Gossip {
             if (g != speakerId && !s.dead.contains(g) && !s.caught.contains(g)) girls.add(g);
         }
         if (girls.isEmpty()) return false;
+        String speaker = Roster.get(speakerId).firstName();
+        // Sometimes it's not about anyone: it's about something lying where it shouldn't be.
+        String lying = Clues.rumour(s, RANDOM);
+        if (lying != null) {
+            p.sendMessage(Text.literal("You overhear " + speaker + ": " + lying).formatted(Formatting.GRAY, Formatting.ITALIC), false);
+            RunManager.tell(p, "", "You overhear " + speaker + ": " + lying);
+            today[1]++;
+            return true;
+        }
         int subject = girls.get(RANDOM.nextInt(girls.size()));
         String line = fragment(s, subject, RANDOM);
-        String speaker = Roster.get(speakerId).firstName();
         p.sendMessage(Text.literal("You overhear " + speaker + ": " + line).formatted(Formatting.GRAY, Formatting.ITALIC), false);
         // Something odd goes in the bag. Who's in which club, you'll have to remember.
         if (!isFact(s, line)) {

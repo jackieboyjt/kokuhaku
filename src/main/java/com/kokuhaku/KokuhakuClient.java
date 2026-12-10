@@ -267,7 +267,7 @@ public class KokuhakuClient implements ClientModInitializer {
         });
         net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.AFTER_ENTITIES.register(com.kokuhaku.client.ChalkBoard::render);
         net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.AFTER_ENTITIES.register(com.kokuhaku.client.SkiParty::renderChairs);
-        BlockRenderLayerMap.INSTANCE.putBlocks(RenderLayer.getCutout(), ModBlocks.EVIDENCE, ModBlocks.PHOTOS);
+        BlockRenderLayerMap.INSTANCE.putBlocks(RenderLayer.getCutout(), ModBlocks.EVIDENCE, ModBlocks.PHOTOS, ModBlocks.CLUE);
         com.kokuhaku.client.MachineModels.init();
         BlockRenderLayerMap.INSTANCE.putBlocks(RenderLayer.getCutout(), com.kokuhaku.block.StreetBlocks.CUTOUT);
         BlockRenderLayerMap.INSTANCE.putBlocks(RenderLayer.getCutout(), com.kokuhaku.block.SchoolBlocks.CUTOUT);
@@ -275,6 +275,7 @@ public class KokuhakuClient implements ClientModInitializer {
         com.kokuhaku.client.PowerRenders.init();
         // With blood off, the stains are only ever dark marks.
         net.fabricmc.fabric.api.client.rendering.v1.ColorProviderRegistry.BLOCK.register((state, world, pos, tint) -> com.kokuhaku.client.GameSettings.noBlood ? NO_BLOOD : 0xFFFFFF, ModBlocks.EVIDENCE);
+        net.fabricmc.fabric.api.client.rendering.v1.ColorProviderRegistry.BLOCK.register((state, world, pos, tint) -> com.kokuhaku.block.ClueBlock.HAIR_RGB[Math.min(state.get(com.kokuhaku.block.ClueBlock.COLOUR), 6)], ModBlocks.CLUE);
         ClientPlayNetworking.registerGlobalReceiver(Net.LESSON, (client, handler, buf, sender) -> {
             NbtCompound nbt = buf.readNbt();
             client.execute(() -> client.setScreen(new LessonScreen(nbt)));

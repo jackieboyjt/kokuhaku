@@ -550,6 +550,8 @@ public final class Homeroom {
         List<String> said = new ArrayList<>();
         String trip = Years.tripNews(s);
         if (trip != null) said.add(trip);
+        String lying = Clues.notice(s);
+        if (lying != null) said.add(lying);
         if (Years.assembly(s) || Schedule.weekday(s.day) == 0 && s.day >= Years.ASSEMBLY_FIRST_DAY) said.add("Thank you for standing nicely at assembly. Mostly.");
         if (s.day < Festival.DAY) said.add("The festival's on Saturday, up on the sports ground. Every year has a stall. Ours is the one with the goldfish, so somebody had better learn how.");
         if (!s.dead.isEmpty()) {

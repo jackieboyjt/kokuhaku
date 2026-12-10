@@ -59,6 +59,8 @@ public class RunState extends PersistentState {
     /** What's still lying where it was left: crime-scene clues by id, and what she's dropped. Put back on Continue. */
     public final Map<BlockPos, Integer> evidence = new LinkedHashMap<>();
     public final Map<BlockPos, String> trail = new LinkedHashMap<>();
+    /** For each thing on the trail, what it looks like, where it is and when it's swept up (Clues.Look). Older saves have none: those stay stains. */
+    public final Map<BlockPos, String> trailLook = new LinkedHashMap<>();
     /** How each girl feels about you, from -5 to 5. Notes in class move it. */
     public final int[] fondness = new int[Roster.TOTAL];
     /**
@@ -296,6 +298,8 @@ public class RunState extends PersistentState {
             NbtCompound c = new NbtCompound();
             c.putLong("Pos", e.getKey().asLong());
             c.putString("Text", e.getValue());
+            String look = trailLook.get(e.getKey());
+            if (look != null) c.putString("Look", look);
             dropped.add(c);
         }
         nbt.put("Trail", dropped);
@@ -322,6 +326,7 @@ public class RunState extends PersistentState {
         for (java.util.Collection<?> c : List.of(party, found, known, accused, caught, dead, atScene, burned, scenarios, pages, notes, favoured, shadow, warnedAbout, registered)) c.clear();
         evidence.clear();
         trail.clear();
+        trailLook.clear();
         java.util.Arrays.fill(fondness, 0);
         for (int[] a : new int[][]{outfit, wardrobe, seenOutfit, talkDays, lastTalk, hangouts, hungOutOn, askAgain, turnedDown, lunchOrdered, eatVisits, lastDish, workedOn, diedOn, daysWith, marks, markedOn}) java.util.Arrays.fill(a, 0);
         java.util.Arrays.fill(memos, null);
@@ -436,6 +441,7 @@ public class RunState extends PersistentState {
         for (NbtElement e : nbt.getList("Trail", NbtElement.COMPOUND_TYPE)) {
             NbtCompound c = (NbtCompound) e;
             s.trail.put(BlockPos.fromLong(c.getLong("Pos")), c.getString("Text"));
+            if (c.contains("Look")) s.trailLook.put(BlockPos.fromLong(c.getLong("Pos")), c.getString("Look"));
         }
         s.status = Status.values()[nbt.getInt("Status")];
         s.studentsSpawned = nbt.getBoolean("Spawned");

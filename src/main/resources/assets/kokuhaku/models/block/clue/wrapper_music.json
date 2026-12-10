@@ -1,0 +1,1 @@
+{"ambientocclusion":false,"textures":{"particle":"kokuhaku:block/clue/wrapper_music","t0":"kokuhaku:block/clue/wrapper_music"},"elements":[{"from":[0,0.12,0],"to":[16,0.12,16],"shade":false,"faces":{"up":{"texture":"#t0","uv":[0,0,16,16]}}}]}

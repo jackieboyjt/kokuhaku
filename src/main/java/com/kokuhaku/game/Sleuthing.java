@@ -1,10 +1,10 @@
 package com.kokuhaku.game;
 
+import com.kokuhaku.block.ClueBlock.Thing;
 import com.kokuhaku.game.Roster.Student;
 import com.kokuhaku.game.Traits.Club;
 import com.kokuhaku.game.Traits.District;
 import com.kokuhaku.world.town.Town;
-import net.minecraft.util.math.BlockPos;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -14,12 +14,17 @@ import java.util.Random;
 /**
  * Detective work you do with your feet. Registers tell you who's in a club or
  * lives on a street, so a clue that says "art club" sends you to the art room.
- * And every few days she drops something, somewhere she's been. Now and then
- * so does a girl who isn't her.
+ * And every few days she drops something, somewhere she's been: a real thing on
+ * the floor (Clues), that catches the light if you're near. Now and then so does
+ * a girl who isn't her.
  */
 final class Sleuthing {
-    /** Something on the floor, where it is, and what the morning says about it. */
-    record Drop(BlockPos at, String text, String hint) {
+    /**
+     * Something on the floor: the place it's near (a Town place name, or "home" for the doorstep of your house), what
+     * it is and looks like, what picking it up tells you, what the morning says about it, and where it is in words
+     * ("in the library"), for the morning and for gossip.
+     */
+    record Drop(String place, Thing thing, int colour, String text, String hint, String where) {
     }
 
     private static final int FIRST_DROP = 2, DAYS_BETWEEN = 4;
@@ -56,25 +61,29 @@ final class Sleuthing {
         int[][] days = schedule(s);
         // Some days it's someone else's.
         for (int k = 0; k < days[1].length; k++) {
-            if (days[1][k] == s.day) return s.dead.contains(decoy(s)) ? null : place(s, town, decoyTemplate(s, s.mystery(), k));
+            if (days[1][k] == s.day) return s.dead.contains(decoy(s)) ? null : place(s, decoyTemplate(s, s.mystery(), k));
         }
         int index = -1;
         for (int i = 0; i < days[0].length; i++) if (days[0][i] == s.day) index = i;
         if (index < 0) return null;
         Mystery m = s.mystery();
         Student her = Roster.get(s.freeYandere());
-        int level = Math.max(1, s.difficulty.ordinal());
         String clubRoom = Routines.clubPlace(m.clubs[her.id()]);
+        String inClub = Clues.inClubRoom(m.clubs[her.id()]);
         // Each is a place worth going back to, and something that could only have come from her.
         Object[][] drops = {
-                {clubRoom, "her club's room", "A hair clip on the floor. " + her.hair().phrase(level)},
-                {"foyer", "the entrance hall", "A pencil case left by the shoe lockers. " + her.homeroom().phrase(level)},
-                {"center:Library", "the library", "A borrowed book with your name in the margins. " + her.length().phrase(level)},
-                {"station", "the station", "A crumpled receipt. " + m.districts[her.id()].phrase(level)},
-                {"park", "the park", (her.glasses() == Traits.Glasses.YES
-                        ? "A lens cloth, folded very neatly. "
-                        : "A hand mirror, polished spotless. ") + her.glasses().phrase(level)},
-                {clubRoom, "her club's room", "A page of practice signatures. All of them are your surname with her first initial: " + her.firstName().charAt(0) + "."},
+                clip(her, clubRoom, inClub),
+                cutter(her),
+                {"center:Library", "by the library", Thing.BOOK, 0, "A library book, dropped face down on the floor by the library and left there. Your name is written in the margins, over and over, in pencil. "
+                        + (her.length() == Traits.Length.LONG
+                        ? "Pressed between two pages as a bookmark: a single hair, longer than your arm. Whoever reads this has long hair."
+                        : "Caught in the spine: a few snipped hairs, none of them longer than a finger. Whoever reads this has short hair.")},
+                ticket(m.districts[her.id()]),
+                her.glasses() == Traits.Glasses.YES
+                        ? new Object[]{"park", "in the park", Thing.LENS, 0, "A lens from a pair of glasses, lying in the grass, and beside it the tiny screw that held it in. She was here, and she can't see much without these. She wears glasses."}
+                        : new Object[]{"park", "in the park", Thing.LENS_CASE, 0, "A contact lens case, the left cap screwed on crooked, as if she'd put them in here in a hurry. Whoever dropped it wears contacts. She doesn't wear glasses."},
+                {clubRoom, inClub, Thing.PHOTO, 0, "A photograph of you on your first day at the gate, dropped between the desks. The girls around you have had their faces scratched out with the point of a compass, over and over. "
+                        + "Yours is circled in red. On the back, in pencil, one letter: " + her.firstName().charAt(0) + "."},
         };
         // Which of the first two comes first is the seed's call, as it is for the other girl's.
         if (index < 2) {
@@ -82,7 +91,32 @@ final class Sleuthing {
             Collections.shuffle(order, new Random(s.seed ^ 0x48455253L));
             index = order.get(index);
         }
-        return place(s, town, drops[index]);
+        return place(s, drops[index]);
+    }
+
+    /** A hair clip with her hair still caught in it, somewhere she spends her afternoons. */
+    private static Object[] clip(Student who, String clubRoom, String inClub) {
+        String colour = who.hair().label().toLowerCase();
+        return new Object[]{clubRoom, inClub, Thing.CLIP, who.hair().ordinal(), "A hair clip with a pink star on it, kicked under the desks. A few strands are still caught in the spring, "
+                + colour + ". Whoever lost it has " + colour + " hair."};
+    }
+
+    /** A box cutter by the shoe lockers, with her class on the tape. */
+    private static Object[] cutter(Student who) {
+        String form = who.homeroom().label();
+        return new Object[]{"foyer", "by the shoe lockers", Thing.CUTTER, who.homeroom().ordinal(), "A box cutter on the floor by the shoe lockers, the blade pushed all the way out. There's masking tape round the handle with "
+                + form + " on it in marker, the way every class labels its supplies. It came from " + form + "."};
+    }
+
+    /** Something from her way home, outside your house: she stood at your gate long enough to drop it. */
+    private static Object[] ticket(District d) {
+        String text = switch (d) {
+            case NORTH_HILL -> "A bus ticket on the ground outside your house, punched for the last North Hill bus. Someone stood by your gate a long time before walking back to the stop. She lives up on North Hill.";
+            case RIVERSIDE -> "A receipt by your gate, from the konbini on the river road: one hot coffee, 11:52 at night. Someone drank it here, watching your window. She lives down by the river.";
+            case STATION -> "A train ticket by your gate, clipped at the station that evening and kept in a pocket till it went soft. Someone came straight here off the train. She lives near the station.";
+            case SHRINE -> "A fortune slip by your gate, from the shrine on Shrine Road. Instead of tying it up there she'd folded it small and carried it home, the long way, past your house. She lives on Shrine Road.";
+        };
+        return new Object[]{"home", "outside your house", Thing.TICKET, d.ordinal(), text};
     }
 
     /**
@@ -109,16 +143,15 @@ final class Sleuthing {
         return new int[][]{hers, theirs};
     }
 
-    /** Puts a drop a few steps from its place, with the morning's word on it. */
-    private static Drop place(RunState s, Town town, Object[] drop) {
-        Random r = new Random(s.seed ^ s.day * 4099L);
-        BlockPos at = town.graph.pos(town.graph.wander(town.place((String) drop[0]), 2 + r.nextInt(3), r));
+    /** A drop, with the morning's word on it. Clues finds the floor for it. */
+    private static Drop place(RunState s, Object[] drop) {
+        String where = (String) drop[1];
         String hint = switch (s.difficulty) {
-            case EASY -> "Something's been dropped in " + drop[1] + ".";
-            case MEDIUM -> "Someone was seen hurrying through " + drop[1] + " last night.";
+            case EASY -> "Someone's dropped something " + where + ".";
+            case MEDIUM -> "Someone was seen hanging about " + where + " last night.";
             default -> "";
         };
-        return new Drop(at, (String) drop[2], hint);
+        return new Drop((String) drop[0], (Thing) drop[2], (Integer) drop[3], (String) drop[4], hint, where);
     }
 
     /** The girl who keeps losing things. Never her, and the same one all run. */
@@ -134,12 +167,11 @@ final class Sleuthing {
     /** What she loses, and where: the same sort of thing as hers, and true of the girl who lost it. */
     private static Object[] decoyTemplate(RunState s, Mystery m, int k) {
         Student d = Roster.get(decoy(s));
-        int level = Math.max(1, s.difficulty.ordinal());
         List<Integer> order = new ArrayList<>(List.of(0, 1));
         Collections.shuffle(order, new Random(s.seed ^ 0x44524F50L));
         Object[][] templates = {
-                {Routines.clubPlace(m.clubs[d.id()]), "her club's room", "A hair clip on the floor. " + d.hair().phrase(level)},
-                {"foyer", "the entrance hall", "A pencil case left by the shoe lockers. " + d.homeroom().phrase(level)},
+                clip(d, Routines.clubPlace(m.clubs[d.id()]), Clues.inClubRoom(m.clubs[d.id()])),
+                cutter(d),
         };
         return templates[order.get(k)];
     }
@@ -149,16 +181,13 @@ final class Sleuthing {
         List<String> lines = new ArrayList<>();
         Mystery m = s.mystery();
         Student her = Roster.get(s.freeYandere());
-        int level = Math.max(1, s.difficulty.ordinal());
         // If the other girl's matched one of hers word for word, there's no telling which you picked up.
-        List<String> hers = List.of("A hair clip on the floor. " + her.hair().phrase(level),
-                "A pencil case left by the shoe lockers. " + her.homeroom().phrase(level));
+        List<String> hers = List.of((String) clip(her, "", "")[4], (String) cutter(her)[4]);
         for (int k = 0; k < DECOYS[s.difficulty.ordinal()]; k++) {
             Object[] t = decoyTemplate(s, m, k);
-            String text = (String) t[2];
+            String text = (String) t[4];
             if (!s.notes.contains(text) || hers.contains(text)) continue;
-            lines.add("The " + (text.startsWith("A hair clip") ? "hair clip" : "pencil case") + " in "
-                    + ((String) t[1]).replace("her club's room", "the club room") + " wasn't hers. It was "
+            lines.add("The " + (t[2] == Thing.CLIP ? "hair clip" : "box cutter") + " " + t[1] + " wasn't hers. It was "
                     + Roster.get(decoy(s)).firstName() + "'s. She'd been looking for it all week.");
         }
         return lines;

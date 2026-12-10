@@ -23,6 +23,9 @@ public final class ModBlocks {
     public static final Block JOB_BOARD = register("job_board", new ThinPanelBlock(AbstractBlock.Settings.copy(Blocks.OAK_PLANKS).nonOpaque()));
     public static final Block EVIDENCE = register("evidence", new EvidenceBlock(AbstractBlock.Settings.copy(Blocks.OAK_PLANKS).nonOpaque().noCollision()));
 
+    /** Something she dropped, lying where it shouldn't be (game/Clues). */
+    public static final Block CLUE = register("clue", new ClueBlock(AbstractBlock.Settings.copy(Blocks.WHITE_WOOL).nonOpaque().noCollision().strength(-1f, 3600000f).sounds(net.minecraft.sound.BlockSoundGroup.WOOL)));
+
     public static final Block RADIO = register("radio", new RadioBlock(AbstractBlock.Settings.copy(Blocks.OAK_PLANKS).nonOpaque()));
 
     /** One and a half blocks wide and one tall: the rock on the beach. */

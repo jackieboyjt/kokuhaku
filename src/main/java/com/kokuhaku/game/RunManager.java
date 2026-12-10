@@ -463,7 +463,7 @@ public final class RunManager {
         evidence.putAll(s.evidence);
         trail.putAll(s.trail);
         for (BlockPos at : s.evidence.keySet()) world.setBlockState(at, ModBlocks.EVIDENCE.getDefaultState());
-        for (BlockPos at : s.trail.keySet()) world.setBlockState(at, ModBlocks.EVIDENCE.getDefaultState());
+        Clues.restore(world, s);
         // The diary pages you'd already read aren't lying about waiting for you again.
         for (var e : town.pages.entrySet()) if (s.pages.contains(e.getValue())) world.removeBlock(e.getKey(), false);
         s.markDirty();
@@ -885,6 +885,10 @@ public final class RunManager {
         trail.remove(pos);
     }
 
+    static void layTrail(BlockPos pos, String text) {
+        trail.put(pos, text);
+    }
+
     /** Her hand on your shoulder, out in the dark. */
     static void caughtOutside(ServerPlayerEntity p, RunState s) {
         found(p);
@@ -990,6 +994,7 @@ public final class RunManager {
             Talk.say(player, town.registers.get(pos).startsWith("club") ? "Club register" : "Residents' board", Sleuthing.read(s, town.registers.get(pos)), Talk.leave("Noted."));
             return ActionResult.SUCCESS;
         }
+        if (trail.containsKey(pos) && Clues.pickUp(player, s, pos)) return ActionResult.SUCCESS;
         if (trail.containsKey(pos)) {
             String text = trail.remove(pos);
             s.trail.remove(pos);
@@ -2184,14 +2189,8 @@ public final class RunManager {
             Festival.packUp(server.getOverworld());
         }
         Townsfolk.thinOut(server, s.day);
-        Sleuthing.Drop drop = Sleuthing.todaysDrop(s, town);
-        if (drop != null) {
-            server.getOverworld().setBlockState(drop.at(), ModBlocks.EVIDENCE.getDefaultState());
-            trail.put(drop.at(), drop.text());
-            s.trail.put(drop.at(), drop.text());
-        }
         // Tonight's black screen has already been and gone: it's told in the morning, if there's anything to tell.
-        dropHint = drop == null ? "" : drop.hint();
+        dropHint = Clues.morning(server.getOverworld(), s, town);
         Body.morning(s, living(server));
         s.bedtime = 0;
         // One table each, and one wallet between you.
@@ -2491,6 +2490,7 @@ public final class RunManager {
             s.evidence.put(at, held.id());
             s.atScene.add(held.id());
         }
+        Clues.afterDeath(world, s, town, victim);
         String name = Roster.get(victim).name();
         return switch (s.difficulty) {
             case EASY -> name + " was found dead at home.\nSomeone should look around that room.";
@@ -4046,6 +4046,7 @@ public final class RunManager {
             case "railmap" -> later(60, () -> RailSurvey.run(p.getServerWorld(), town));
             case "rides" -> later(60, () -> Stations.devRides(p, s));
             case "weekend" -> later(60, () -> Weekends.dev(p, s));
+            case "clues" -> later(60, () -> Clues.dev(p, s));
             case "years" -> later(60, () -> Homeroom.dev(p, s));
             case "wave" -> later(60, () -> WorldEdge.dev(p, s));
             case "hurt" -> {
