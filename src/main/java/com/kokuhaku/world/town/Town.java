@@ -154,6 +154,7 @@ public final class Town {
         if (world != null) Neighbourhood.build(world);
         if (world != null) Streetscape.dress(world);
         if (world != null) HouseBuilder.build(world, this);
+        if (world != null) ShopStoreys.raise(world, graph);
         // KOKUHAKU_SCHOOL_BARE=1, developer testing only: the school as the map has it, to compare.
         if (world != null && System.getenv("KOKUHAKU_SCHOOL_BARE") == null) SchoolBuilder.build(world, this);
         if (world != null && System.getenv("KOKUHAKU_SCHOOL_DUMP") != null) SchoolBuilder.dump(world, graph, System.getenv("KOKUHAKU_SCHOOL_DUMP"));
