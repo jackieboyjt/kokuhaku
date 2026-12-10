@@ -200,7 +200,8 @@ public final class WalkScene {
     }
 
     private static boolean begin(ServerPlayerEntity p, RunState s, List<Vec3d> points, List<StudentEntity> with, String hello) {
-        if (points.size() < 2) return false;
+        // Out on the water nobody walks you anywhere: the walk would lift you out of the boat and onto the road.
+        if (points.size() < 2 || p.getRootVehicle() instanceof net.minecraft.entity.vehicle.BoatEntity) return false;
         Scene scene = new Scene();
         scene.player = p;
         scene.path = new PathWalker(points);

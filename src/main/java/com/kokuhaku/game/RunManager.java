@@ -1197,7 +1197,7 @@ public final class RunManager {
         for (ServerPlayerEntity p : living(server)) {
             if (!calledDown.contains(p.getUuid()) || MorningCall.active(p)) continue;
             BlockPos door = frontDoor(p.getServerWorld(), homeOf(s, p));
-            if (door != null && p.getPos().squaredDistanceTo(Vec3d.ofBottomCenter(door)) < AT_THE_DOOR * AT_THE_DOOR && !inScene(p)) {
+            if (door != null && p.getPos().squaredDistanceTo(Vec3d.ofBottomCenter(door)) < AT_THE_DOOR * AT_THE_DOOR && !inScene(p) && !p.hasVehicle()) {
                 calledDown.remove(p.getUuid());
                 WalkScene.start(p, s, town);
             } else if (s.minute >= GIVE_UP_WAITING) {
