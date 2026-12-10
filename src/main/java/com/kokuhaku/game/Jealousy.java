@@ -41,6 +41,8 @@ final class Jealousy {
 
     private static final Map<Integer, Integer> walking = new HashMap<>();
     private static int walkDay = -1;
+    /** Developer testing only: who she goes for tonight, whatever the odds say. */
+    private static int devGoesFor = -1;
 
     private Jealousy() {
     }
@@ -48,6 +50,7 @@ final class Jealousy {
     /** This morning's line (RunState.because) and whether she was thwarted (RunState.thwarted) are kept with the run. */
     static void reset() {
         walking.clear();
+        devGoesFor = -1;
         walkDay = -1;
     }
 
@@ -124,6 +127,11 @@ final class Jealousy {
 
     /** Whoever's had the most of you lately is the likeliest, but nobody's safe. */
     static int choose(RunState s, List<Integer> girls, Random random) {
+        if (devGoesFor >= 0 && girls.contains(devGoesFor)) {
+            int g = devGoesFor;
+            devGoesFor = -1;
+            return g;
+        }
         float total = 0f;
         float[] weights = new float[girls.size()];
         for (int i = 0; i < girls.size(); i++) {
@@ -261,6 +269,8 @@ final class Jealousy {
         int g = -1;
         for (int i : Roster.active(s.party.size())) if (s.lunchWith[i] != 0) g = i;
         if (g < 0) return;
+        // She's the likeliest by a distance, but likeliest isn't certain: for the test, certain.
+        devGoesFor = g;
         s.minute = Schedule.AFTER_SCHOOL + 5;
         devSettle(p, s, town);
         devFollow(p, s, g, 0);

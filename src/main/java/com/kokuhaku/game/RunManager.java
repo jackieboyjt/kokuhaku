@@ -924,6 +924,26 @@ public final class RunManager {
         scheduled.add(new Object[]{ticks + delayTicks, task});
     }
 
+    /**
+     * Developer testing only: once you're up, through the waking scene and the walk in, and it's school time. Looks
+     * every second for up to three minutes, then goes ahead anyway.
+     */
+    static void whenFree(ServerPlayerEntity p, RunState s, Runnable then) {
+        whenFree(p, s, then, 0);
+    }
+
+    private static void whenFree(ServerPlayerEntity p, RunState s, Runnable then, int waited) {
+        if (p.isRemoved()) return;
+        boolean free = !inOwnScene(p) && !WalkScene.active(p) && s.minute >= Schedule.HOMEROOM;
+        if (!free && waited < 20 * 180) {
+            later(20, () -> whenFree(p, s, then, waited + 20));
+            return;
+        }
+        if (free) Kokuhaku.LOG.info("Dev: free after {} s, at {}", waited / 20, Schedule.clock(s.minute));
+        else Kokuhaku.LOG.warn("Dev: still not free after {} s; going ahead", waited / 20);
+        then.run();
+    }
+
     // --------------------------------------------------------------- blocks
 
     /** Right-clicking blocks: bed, lockers, vending machines, job boards, your door, crime scenes. */
@@ -4097,7 +4117,7 @@ public final class RunManager {
                 s.day = Jealousy.FIRST_BODY_BY;
                 s.chains = 9;
                 Jealousy.devSetUp(s);
-                later(20, () -> Jealousy.devWalkHome(p, s));
+                whenFree(p, s, () -> Jealousy.devWalkHome(p, s));
             }
             case "deathmorning", "tells" -> {
                 // The night of day 9: someone you've had lunch with all week, and the morning after.
@@ -4109,10 +4129,10 @@ public final class RunManager {
                 Jealousy.devAfterNight(p, s, Jealousy.FIRST_BODY_BY + 1);
             }
             case "years" -> later(60, () -> Homeroom.dev(p, s));
-            case "kouhai" -> later(60, () -> YearsStory.dev(p, s));
-            case "tunnel" -> later(60, () -> TunnelWalk.dev(p, s));
-            case "canal" -> later(60, () -> YearsStory.devCanal(p, s));
-            case "wave" -> later(60, () -> WorldEdge.dev(p, s));
+            case "kouhai" -> whenFree(p, s, () -> YearsStory.dev(p, s));
+            case "tunnel" -> whenFree(p, s, () -> TunnelWalk.dev(p, s));
+            case "canal" -> whenFree(p, s, () -> YearsStory.devCanal(p, s));
+            case "wave" -> whenFree(p, s, () -> WorldEdge.dev(p, s));
             case "hurt" -> {
                 s.yen = "broke".equals(System.getenv("KOKUHAKU_MONEY")) ? 0 : s.yen;
                 p.teleport(p.getServerWorld(), -647.5, 22, -120.5, 0f, 0f);

@@ -219,13 +219,22 @@ final class WorldEdge {
         return Vec3d.ofBottomCenter(top);
     }
 
-    /** Developer testing only. KOKUHAKU_STAGE=wave: out in a boat, south past the islands, just too far out. */
+    /**
+     * Developer testing only. KOKUHAKU_STAGE=wave: out in a boat, south past the islands, just too far out. With
+     * KOKUHAKU_WAVE_NEAR set, just off the beach instead, to row out yourself.
+     */
     static void dev(ServerPlayerEntity p, RunState s) {
         ServerWorld world = p.getServerWorld();
         LandShape land = Zones.land(world);
         TownMask mask = TownMask.current();
         int x = -712, z = -120;
-        while (z < 3000 && (mask.distance(x, z) < Horizon.SEA_PUSH_BACK + 3 || land.seaward(x, z) <= 0.1)) z += 2;
+        if (System.getenv("KOKUHAKU_WAVE_NEAR") != null) {
+            // South to the first open water, then a few strokes out.
+            while (z < 3000 && (land.seaward(x, z) <= 0.1 || !world.getBlockState(new BlockPos(x, ChinetsuTerrain.SEA, z)).isOf(Blocks.WATER))) z++;
+            z += 6;
+        } else {
+            while (z < 3000 && (mask.distance(x, z) < Horizon.SEA_PUSH_BACK + 3 || land.seaward(x, z) <= 0.1)) z += 2;
+        }
         BoatEntity boat = new BoatEntity(world, x + 0.5, ChinetsuTerrain.SEA + 0.1, z + 0.5);
         boat.setYaw(0f);
         world.spawnEntity(boat);
