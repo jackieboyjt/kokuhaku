@@ -38,7 +38,7 @@ public abstract class CameraMixin {
         float dip = com.kokuhaku.client.BodyFeel.dip(client, tickDelta);
         net.minecraft.util.math.Vec3d at = getPos();
         // Onto a seat or up off it, your eyes go there over a moment and not in a frame.
-        net.minecraft.util.math.Vec3d settle = com.kokuhaku.client.Settle.offset(client, at);
+        net.minecraft.util.math.Vec3d settle = com.kokuhaku.client.Settle.offset(client, at).add(com.kokuhaku.client.DeskPosture.offset(client));
         if (dip != 0f || settle != net.minecraft.util.math.Vec3d.ZERO) setPos(at.x + settle.x, at.y - dip + settle.y, at.z + settle.z);
     }
 
