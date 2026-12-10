@@ -27,7 +27,10 @@ public class ReelScreen extends Screen {
     public ReelScreen(String text, Runnable after) {
         super(KokuhakuClient.menuText("What She Did"));
         this.lines = text.split("\n", -1);
-        this.after = after;
+        // Then her month, night by night, if there's one to show.
+        net.minecraft.nbt.NbtCompound recap = com.kokuhaku.client.ClientRun.recap;
+        com.kokuhaku.client.ClientRun.recap = null;
+        this.after = recap == null ? after : () -> net.minecraft.client.MinecraftClient.getInstance().setScreen(new RecapScreen(recap, after));
     }
 
     @Override

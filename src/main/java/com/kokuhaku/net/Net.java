@@ -6,7 +6,7 @@ import net.minecraft.util.Identifier;
 /** Packet ids. The game is single-player, but client and integrated server still talk through packets. */
 public final class Net {
     /** Which build of the packets this is. Change it whenever any packet's contents change. */
-    public static final int PROTOCOL = 155;
+    public static final int PROTOCOL = 156;
 
     // Server -> client
     /** Sent first on joining, run or not: the host's PROTOCOL. */
@@ -60,6 +60,10 @@ public final class Net {
 
     /** Everything she did, for after the ending: text. */
     public static final Identifier REEL = id("reel");
+    /** NBT: her month night by night, for after the reel (see Recap). */
+    public static final Identifier RECAP = id("recap");
+    /** NBT: the suspect board on your bedroom wall (see SuspectBoard). Marks go back as MARK. */
+    public static final Identifier BOARD = id("board");
     /** NBT: every message, and any answers you can give. */
     public static final Identifier PHONE = id("phone");
     /** A message has arrived: from, sender, body, from the dead, is a photo. For the banner across the top. */

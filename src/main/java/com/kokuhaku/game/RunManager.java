@@ -940,7 +940,7 @@ public final class RunManager {
             return ActionResult.SUCCESS;
         }
         if (Practical.use(player, s, state)) return ActionResult.SUCCESS;
-        if (PowerGrid.use(player, s, pos, state) || Outage.use(player, s, pos, state)) return ActionResult.SUCCESS;
+        if (PowerGrid.use(player, s, pos, state) || Outage.use(player, s, pos, state) || SuspectBoard.use(player, s, state)) return ActionResult.SUCCESS;
         if (town.pages.containsKey(pos)) {
             readPage(player, s, pos);
             return ActionResult.SUCCESS;
@@ -1253,6 +1253,7 @@ public final class RunManager {
         Chase.tick(s);
         NightTrail.tick(s);
         PowerGrid.tick(s, living(server));
+        SuspectBoard.tick(s, living(server), ticks);
         Outage.tick(server, s, living(server));
         if (ticks % 20 == 0) for (ServerPlayerEntity p : living(server)) PowerGrid.comingHome(s, p, isHome(p, s));
         if (ticks % GHOST_GLOW_EVERY == 0) {
@@ -1388,6 +1389,7 @@ public final class RunManager {
         Body.minute(s, living(server));
         Clothes.minute(server, s);
         Keepsakes.minute(server, s, living(server));
+        Recap.minute(s, town);
         if (!transitioning && lessonPending.isEmpty() && !living(server).isEmpty() && !WalkScene.active(living(server).get(0))) {
             Scenarios.tick(living(server).get(0), s);
             for (ServerPlayerEntity p : living(server)) overhear(p, s, all);
@@ -2496,6 +2498,7 @@ public final class RunManager {
             s.atScene.add(held.id());
         }
         Clues.afterDeath(world, s, town, victim);
+        Recap.killed(s, victim, marked, held == null ? -1 : held.id());
         String name = Roster.get(victim).name();
         return switch (s.difficulty) {
             case EASY -> name + " was found dead at home.\nSomeone should look around that room.";
@@ -4179,6 +4182,11 @@ public final class RunManager {
                 later(70, () -> ServerPlayNetworking.send(p, Net.SHOT, PacketByteBufs.empty()));
             }
             case "talk" -> devTalk(p, s);
+            case "board", "boardearly" -> later(60, () -> SuspectBoard.dev(p, s, System.getenv("KOKUHAKU_STAGE").equals("board")));
+            case "recap" -> later(60, () -> {
+                Recap.devMonth(p, s);
+                end(p.server, s, 0, "Too late.\nShe was already in the house.");
+            });
             case "reel" -> {
                 s.day = 9;
                 Shadow.saw(s, "She took that photo from the foot of your bed.");

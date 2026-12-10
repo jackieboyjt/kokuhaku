@@ -24,7 +24,7 @@ final class Sleuthing {
      * it is and looks like, what picking it up tells you, what the morning says about it, and where it is in words
      * ("in the library"), for the morning and for gossip.
      */
-    record Drop(String place, Thing thing, int colour, String text, String hint, String where) {
+    record Drop(String place, Thing thing, int colour, String text, String hint, String where, int whose) {
     }
 
     private static final int FIRST_DROP = 2, DAYS_BETWEEN = 4;
@@ -61,7 +61,7 @@ final class Sleuthing {
         int[][] days = schedule(s);
         // Some days it's someone else's.
         for (int k = 0; k < days[1].length; k++) {
-            if (days[1][k] == s.day) return s.dead.contains(decoy(s)) ? null : place(s, decoyTemplate(s, s.mystery(), k));
+            if (days[1][k] == s.day) return s.dead.contains(decoy(s)) ? null : place(s, decoyTemplate(s, s.mystery(), k), decoy(s));
         }
         int index = -1;
         for (int i = 0; i < days[0].length; i++) if (days[0][i] == s.day) index = i;
@@ -91,7 +91,7 @@ final class Sleuthing {
             Collections.shuffle(order, new Random(s.seed ^ 0x48455253L));
             index = order.get(index);
         }
-        return place(s, drops[index]);
+        return place(s, drops[index], her.id());
     }
 
     /** A hair clip with her hair still caught in it, somewhere she spends her afternoons. */
@@ -144,14 +144,14 @@ final class Sleuthing {
     }
 
     /** A drop, with the morning's word on it. Clues finds the floor for it. */
-    private static Drop place(RunState s, Object[] drop) {
+    private static Drop place(RunState s, Object[] drop, int whose) {
         String where = (String) drop[1];
         String hint = switch (s.difficulty) {
             case EASY -> "Someone's dropped something " + where + ".";
             case MEDIUM -> "Someone was seen hanging about " + where + " last night.";
             default -> "";
         };
-        return new Drop((String) drop[0], (Thing) drop[2], (Integer) drop[3], (String) drop[4], hint, where);
+        return new Drop((String) drop[0], (Thing) drop[2], (Integer) drop[3], (String) drop[4], hint, where, whose);
     }
 
     /** The girl who keeps losing things. Never her, and the same one all run. */

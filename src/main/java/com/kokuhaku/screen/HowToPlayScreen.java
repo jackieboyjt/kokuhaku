@@ -43,7 +43,7 @@ public class HowToPlayScreen extends Screen {
                     new Card(BAT, "Marks", "Absences and bad lessons earn marks. Too many and you're expelled. A teacher will let you work one off after school.")),
             new Page("Finding her",
                     new Card(TALK, "Ask everyone", "Right-click people. Ask about them, and what they've noticed. Listen to what they avoid saying. Some people are surer than others."),
-                    new Card(BAG, "Your bag", "Press E. Every clue goes in here, with the day you got it. It won't remember people for you: who's in which club, who lives where, who likes you. Type a name to see what mentions her."),
+                    new Card(BAG, "Your bag", "Press E. Every clue goes in here, with the day you got it. The board on your bedroom wall pins them up beside every girl's photo. Cross off whoever it can't be."),
                     new Card(CLUE, "Look around", "Clubs and neighbourhoods have registers. She drops things. She isn't the only one. Someone who dies may leave something in their room."),
                     new Card(TALK, "Your phone", "Press G. Your class never stops messaging, and from day 3 there's a number you don't know.")),
             new Page("Staying alive",

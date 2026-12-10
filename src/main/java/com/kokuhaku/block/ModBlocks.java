@@ -41,6 +41,9 @@ public final class ModBlocks {
     /** Photographs pinned to a wall and strung together in red. */
     public static final Block PHOTOS = register("photos", new PhotosBlock(AbstractBlock.Settings.copy(Blocks.WHITE_WOOL).nonOpaque().noCollision().strength(0.2f)));
 
+    /** The corkboard on your bedroom wall: every girl it could be, and what you've found out. Two blocks wide. */
+    public static final Block SUSPECT_BOARD = register("suspect_board", new SuspectBoardBlock(AbstractBlock.Settings.copy(Blocks.OAK_PLANKS).nonOpaque().noCollision().strength(-1f, 3600000f)));
+
     private ModBlocks() {
     }
 

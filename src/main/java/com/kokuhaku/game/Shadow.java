@@ -131,6 +131,8 @@ final class Shadow {
     static void send(ServerPlayerEntity p, RunState s, boolean masked) {
         PacketByteBuf buf = PacketByteBufs.create();
         buf.writeString(reel(s, masked, s.party.indexOf(p.getUuid())));
+        // With friends still out there, you don't get to see her month: it'd say who she is.
+        if (!masked) Recap.send(p, s);
         ServerPlayNetworking.send(p, Net.REEL, buf);
     }
 }

@@ -22,6 +22,8 @@ public final class ClientRun {
     public static int temper = -1;
     /** What she did, ready for after the ending. It outlives the run, as the ending does. */
     public static String reel = null;
+    /** Her month, night by night, for after the reel; null if there's none to show. */
+    public static net.minecraft.nbt.NbtCompound recap = null;
     /** Messages you haven't read. */
     public static int unread = 0;
     /** Seconds left to get home with something behind you, or -1. */

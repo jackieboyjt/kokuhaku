@@ -136,6 +136,10 @@ public class RunState extends PersistentState {
     public final Set<Integer> favoured = new LinkedHashSet<>();
     /** Everything she really did, for the reel at the end. */
     public final List<String> shadow = new ArrayList<>();
+    /** What she did, kept plainly for the recap at the end (see Recap): day, kind, text and what it refers to, tab-separated. */
+    public final List<String> herLog = new ArrayList<>();
+    /** The day you came by each clue in found, or 0 if it was before this was kept. */
+    public final Map<Integer, Integer> foundOn = new LinkedHashMap<>();
     /** The day each student died, or 0, so their friends still grieve after a Continue. */
     public final int[] diedOn = new int[Roster.TOTAL];
     /** Which days you spent time with each girl (one bit a day), and who she's told you to stay away from. */
@@ -165,6 +169,7 @@ public class RunState extends PersistentState {
     @Override
     public void markDirty() {
         while (noteDays.size() < notes.size()) noteDays.add(day);
+        for (int id : found) foundOn.putIfAbsent(id, day);
         super.markDirty();
     }
 
@@ -222,6 +227,11 @@ public class RunState extends PersistentState {
         NbtList seen = new NbtList();
         for (String line : shadow) seen.add(NbtString.of(line));
         nbt.put("Shadow", seen);
+        NbtList log = new NbtList();
+        for (String line : herLog) log.add(NbtString.of(line));
+        nbt.put("HerLog", log);
+        nbt.putIntArray("FoundOnIds", foundOn.keySet().stream().mapToInt(Integer::intValue).toArray());
+        nbt.putIntArray("FoundOnDays", foundOn.values().stream().mapToInt(Integer::intValue).toArray());
         nbt.putIntArray("DiedOn", diedOn);
         nbt.putIntArray("DaysWith", daysWith);
         nbt.putIntArray("WarnedAbout", warnedAbout.stream().mapToInt(Integer::intValue).toArray());
@@ -323,7 +333,8 @@ public class RunState extends PersistentState {
     /** Everything from a saved run, over whatever this one held. */
     void read(NbtCompound nbt) {
         RunState s = this;
-        for (java.util.Collection<?> c : List.of(party, found, known, accused, caught, dead, atScene, burned, scenarios, pages, notes, favoured, shadow, warnedAbout, registered)) c.clear();
+        for (java.util.Collection<?> c : List.of(party, found, known, accused, caught, dead, atScene, burned, scenarios, pages, notes, favoured, shadow, herLog, warnedAbout, registered)) c.clear();
+        foundOn.clear();
         evidence.clear();
         trail.clear();
         trailLook.clear();
@@ -448,6 +459,11 @@ public class RunState extends PersistentState {
         s.townBuilt = nbt.getBoolean("TownBuilt");
         if (nbt.contains("Homes")) s.homes = nbt.getIntArray("Homes");
         for (int i : nbt.getIntArray("Found")) s.found.add(i);
+        // Older saves don't have these: nothing logged, and whatever was found then was found on a day nobody kept.
+        for (NbtElement line : nbt.getList("HerLog", NbtElement.STRING_TYPE)) s.herLog.add(line.asString());
+        int[] foundIds = nbt.getIntArray("FoundOnIds"), foundDays = nbt.getIntArray("FoundOnDays");
+        for (int i = 0; i < Math.min(foundIds.length, foundDays.length); i++) s.foundOn.put(foundIds[i], foundDays[i]);
+        for (int i : s.found) s.foundOn.putIfAbsent(i, 0);
         for (int i : nbt.getIntArray("Known")) s.known.add(i);
         for (int i : nbt.getIntArray("Accused")) s.accused.add(i);
         for (int i : nbt.getIntArray("Caught")) s.caught.add(i);

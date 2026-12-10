@@ -373,6 +373,14 @@ public class KokuhakuClient implements ClientModInitializer {
             String reel = buf.readString();
             client.execute(() -> ClientRun.reel = reel);
         });
+        ClientPlayNetworking.registerGlobalReceiver(Net.RECAP, (client, handler, buf, sender) -> {
+            NbtCompound nbt = buf.readNbt();
+            client.execute(() -> ClientRun.recap = nbt);
+        });
+        ClientPlayNetworking.registerGlobalReceiver(Net.BOARD, (client, handler, buf, sender) -> {
+            NbtCompound nbt = buf.readNbt();
+            client.execute(() -> client.setScreen(new com.kokuhaku.screen.BoardScreen(nbt)));
+        });
         ClientPlayNetworking.registerGlobalReceiver(Net.PHONE_PING, (client, handler, buf, sender) -> {
             if (otherVersion(handler)) return;
             String chat = buf.readString(), from = buf.readString(), body = buf.readString();

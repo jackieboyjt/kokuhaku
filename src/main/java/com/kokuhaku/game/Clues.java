@@ -120,7 +120,9 @@ public final class Clues {
         BlockPos near = drop.place().equals("home") ? doorstep(world, town.homes.get(s.homes[Roster.TOTAL])) : town.graph.pos(town.place(drop.place()));
         if (near == null) near = town.graph.pos(town.homes.get(s.homes[Roster.TOTAL]).inside());
         BlockPos at = place(world, s, drop.thing(), drop.colour(), near, drop.text(), drop.where(), LASTS[s.difficulty.ordinal()]);
-        return at == null ? "" : drop.hint();
+        if (at == null) return "";
+        Recap.dropped(s, drop);
+        return drop.hint();
     }
 
     /** A girl died in the night: whoever did it waited on her step first, and left something there. */
