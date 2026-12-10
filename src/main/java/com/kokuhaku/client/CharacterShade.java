@@ -50,6 +50,10 @@ public final class CharacterShade implements VertexConsumer {
     private float sunX, sunY, sunZ, sunW;
     private float lampX, lampY, lampZ, lampW;
     private boolean upright;
+    /** Down her hall: the lanterns' warm pool is on her, and their light catches the edges of her against the dark. */
+    private boolean hallLit;
+    /** How much the lantern light lifts her, in light levels, the least she's lit by, and how much more her edges catch. */
+    private static final float HALL_POOL = 2.5f, HALL_LEAST = 10.5f, HALL_RIM = 4.5f;
     /** What the last corner's light came to, while it's being written. */
     private float sampledBlock, sampledSky, open;
 
@@ -87,6 +91,7 @@ public final class CharacterShade implements VertexConsumer {
         s.meanSky = (light >>> 16 & 0xFFFF) / 16f;
         s.skyCap = s.meanSky + 1.5f;
         s.gather(at, tickDelta);
+        s.hallLit = Cutscene.active() && Cutscene.type() == Cutscene.Type.DRAG;
         return s;
     }
 
@@ -207,6 +212,16 @@ public final class CharacterShade implements VertexConsumer {
         int packed = MathHelper.clamp(Math.round(bl * 16), 0, 240) | MathHelper.clamp(Math.round(sk * 16), 0, 240) << 16;
 
         float shade = shade(wx, wy, wz, lx, lz, ly);
+        if (hallLit) {
+            // Edge on to your eyes, a face catches the lamps behind it: the outline of her shows against the hall.
+            // Everything else is only a little lifted out of the dark, so she's still mostly shadow.
+            float vl = MathHelper.sqrt(x * x + y * y + z * z), nl = MathHelper.sqrt(nx * nx + ny * ny + nz * nz);
+            float facing = vl > 1e-4f && nl > 1e-4f ? Math.abs((x * nx + y * ny + z * nz) / (vl * nl)) : 1f;
+            float rim = (1f - facing) * (1f - facing);
+            float lit = Math.max(bl + HALL_POOL, HALL_LEAST) + HALL_RIM * rim;
+            packed = MathHelper.clamp(Math.round(Math.min(15f, lit) * 16), 0, 240) | (packed & 0xFFFF0000);
+            shade = Math.min(1f, shade + 0.12f + 0.3f * rim);
+        }
         out.vertex(x, y, z, red * shade, green * shade, blue * shade, alpha, u, v, overlay, packed, upX, upY, upZ);
     }
 
