@@ -183,7 +183,7 @@ final class HospitalGrounds extends Zones.Zone {
             try {
                 String text = line == 1 ? name + "  " + name + "  " + name : name + "  " + name;
                 String json = Text.Serializer.toJson(Text.literal(text).styled(s -> s.withColor(0xF2F0EA))).replace("\\", "\\\\").replace("'", "\\'");
-                written.readNbt(StringNbtReader.parse("{text:'" + json + "',background:0,see_through:0b,shadow:0b,text_opacity:-50b,"
+                written.readNbt(StringNbtReader.parse("{text:'" + json + "',alignment:\"center\",background:0,see_through:0b,shadow:0b,text_opacity:-50b,"
                         + "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[0.6f,0.6f,0.6f]}}"));
                 written.refreshPositionAndAngles(wall.x + (line - 1) * 0.6, wall.y - line * 0.42, wall.z, 0f, 0f);
                 written.addCommandTag(TAG);

@@ -257,7 +257,7 @@ final class SkiGrounds extends Zones.Zone {
         String json = Text.Serializer.toJson(Text.literal(new StringBuilder(name).reverse().toString()).styled(st -> st.withColor(0x2C3A4A))).replace("\\", "\\\\").replace("'", "\\'");
         float scale = Math.min(0.55f, 0.85f / Math.max(1, name.length() * 0.2f));
         // Written from the inside, so from out here it reads the wrong way round. (A mirrored text display only shows from behind, so the letters run backwards instead.)
-        props.add(display(world, EntityType.TEXT_DISPLAY, new Vec3d(-445.5, SkiResort.FLOOR + 1.36, -315.4), "{text:'" + json + "',background:0,see_through:0b,shadow:0b,brightness:{sky:12,block:12},"
+        props.add(display(world, EntityType.TEXT_DISPLAY, new Vec3d(-445.5, SkiResort.FLOOR + 1.36, -315.4), "{text:'" + json + "',alignment:\"center\",background:0,see_through:0b,shadow:0b,brightness:{sky:12,block:12},"
                 + "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[" + scale + "f," + scale + "f," + scale + "f]}}"));
         props.removeIf(e -> e == null);
         Zones.murmur(p, "The ticket booth's window has frosted over. There's something on it.");

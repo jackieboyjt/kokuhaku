@@ -195,7 +195,7 @@ final class SkiResort {
      */
     static void words(ServerWorld world, String key, Vec3d at, float yaw, String text, int argbColour, int argbBack, float scale) {
         String json = Text.Serializer.toJson(Text.literal(text).styled(s -> s.withColor(argbColour & 0xFFFFFF))).replace("\\", "\\\\").replace("'", "\\'");
-        spawn(world, key, EntityType.TEXT_DISPLAY, at, yaw, "{text:'" + json + "',background:" + argbBack + ",line_width:400,view_range:4f,shadow:0b,brightness:{sky:15,block:15}"
+        spawn(world, key, EntityType.TEXT_DISPLAY, at, yaw, "{text:'" + json + "',alignment:\"center\",background:" + argbBack + ",line_width:400,view_range:4f,shadow:0b,brightness:{sky:15,block:15}"
                 + ",transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[" + scale + "f," + scale + "f," + scale + "f]}}");
     }
 
