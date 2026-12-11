@@ -328,6 +328,25 @@ public final class Homeroom {
         c.wait = GAP;
         script(c, s, form);
         Kokuhaku.LOG.info("Homeroom: {} of 2-A at their desks, {} due, teacher {} (front {}), you at {}", c.pupils.size(), due, c.teacher == null ? "missing" : c.teacher.getBlockPos().toShortString(), front.toShortString(), c.lead.getBlockPos().toShortString());
+        logNextDoor(server, s, town);
+    }
+
+    /** 2-B have theirs next door at the same time, without you: how many of them are sat at their desks for it. */
+    private static void logNextDoor(MinecraftServer server, RunState s, Town town) {
+        Town.Room b = town.rooms.get(Schedule.roomKey(Schedule.HOMEROOM_2A + 1));
+        if (b == null) return;
+        int due = 0, sat = 0;
+        List<String> astray = new ArrayList<>();
+        for (StudentEntity e : RunManager.studentsOf(server)) {
+            if (e.getSkin() >= Roster.TOTAL || Roster.get(e.getSkin()).homeroom() != Traits.Homeroom.B || e.getSkin() == s.livingWith) continue;
+            // Not anyone who isn't meant to be in yet: late today, off sick, or somewhere they'd rather be.
+            if (!"homeroom".equals(Routines.target(e.getSkin(), s, town).key())) continue;
+            due++;
+            if (e.isSittingDown() && b.contains(e.getPos())) sat++;
+            else astray.add(e.getName().getString() + " " + e.getBlockPos().toShortString());
+        }
+        int teacher = Teachers.front(town, Schedule.HOMEROOM_2A + 1);
+        Kokuhaku.LOG.info("Homeroom: {} of 2-B at their desks, {} due, front {}{}", sat, due, town.graph.pos(teacher).toShortString(), astray.isEmpty() ? "" : ", not sat: " + astray);
     }
 
     private static StudentEntity teacher(MinecraftServer server) {
@@ -696,7 +715,8 @@ public final class Homeroom {
         if (vasesOn == s.day || s.dead.isEmpty() || !Schedule.isSchoolDay(s.day)) return;
         Town.Room room = room(town);
         if (room == null) return;
-        boolean near = living.stream().anyMatch(p -> p.getPos().squaredDistanceTo(room.x2() + 6, room.y(), room.z1() + 7) < VASES_FROM * VASES_FROM);
+        // From the corridor outside the room: the doors are on its east side, and the corridor runs past them.
+        boolean near = living.stream().anyMatch(p -> p.getPos().squaredDistanceTo(room.x2() + 3.5, room.y(), room.z1() + 9) < VASES_FROM * VASES_FROM);
         if (near) layVases(server.getOverworld(), s, town);
     }
 
