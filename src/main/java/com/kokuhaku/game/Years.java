@@ -2,6 +2,7 @@ package com.kokuhaku.game;
 
 import com.kokuhaku.Kokuhaku;
 import com.kokuhaku.entity.StudentEntity;
+import com.kokuhaku.world.town.School;
 import com.kokuhaku.world.town.Town;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -203,18 +204,30 @@ public final class Years {
             int r = Schedule.roomFor(s.seed, weekday, period, g);
             if (r > 0) taken[r] = true;
         }
-        // Your year's two homerooms aren't lent out, and nor is 11.
-        taken[Schedule.HOMEROOM_2A] = taken[Schedule.HOMEROOM_2A + 1] = taken[11] = true;
+        // Your year's two homerooms aren't lent out.
+        taken[Schedule.HOMEROOM_2A] = taken[Schedule.HOMEROOM_2A + 1] = true;
         int room = 0;
         for (int f = 0; f <= form; f++) {
             if ((f + weekday * 2) % Schedule.PERIOD_START.length == period || away(f < 2 ? 1 : 3, s.day)) continue;
-            room = FORM_ROOMS[f];
-            int tries = 0;
-            while (taken[room] && tries++ < Schedule.ROOMS) room = room % Schedule.ROOMS + 1;
-            if (taken[room]) return -1;
+            room = freeRoom(taken, FORM_ROOMS[f]);
+            if (room < 0) return -1;
             taken[room] = true;
         }
         return room;
+    }
+
+    /**
+     * The first free room from a form's own on: an empty classroom in the classroom block if there is one, and only
+     * then the lab, the art, music or home economics room over in the front block.
+     */
+    private static int freeRoom(boolean[] taken, int from) {
+        for (boolean special : new boolean[]{false, true}) {
+            for (int i = 0; i < Schedule.ROOMS; i++) {
+                int room = (from - 1 + i) % Schedule.ROOMS + 1;
+                if (!taken[room] && (School.ROOMS[room - 1].block() == 0) == special) return room;
+            }
+        }
+        return -1;
     }
 
     private static Routines.Target seat(Town town, int room, int index) {
