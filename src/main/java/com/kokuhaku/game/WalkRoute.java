@@ -189,6 +189,11 @@ final class WalkRoute {
     /** A straight line that ends this far above or below where it was going has gone along the wrong floor. */
     private static final double OTHER_FLOOR = 1.6;
 
+    private static boolean inSchool(Vec3d p) {
+        return p.x >= com.kokuhaku.world.town.School.WEST_X1 && p.x < com.kokuhaku.world.town.School.EAST_X2 + 1
+                && p.z >= com.kokuhaku.world.town.School.NORTH && p.z < com.kokuhaku.world.town.School.SOUTH + 1;
+    }
+
     /** Developer testing only: how a leg goes, the straight way (with a route's clearance) and round about. */
     static String legReport(ServerWorld world, Vec3d a, Vec3d b, Entity who) {
         List<Vec3d> line = straight(world, a, b, who);
@@ -405,8 +410,10 @@ final class WalkRoute {
                     continue;
                 }
                 if (cells == null) {
-                    // Nothing on the ground reaches it: leave this leg out and aim for the one after.
-                    if (i < waypoints.size() - 1) continue;
+                    // Nothing on the ground reaches it: leave this leg out and aim for the one after. In the school,
+                    // not past the stairs: skipping every leg from somewhere awkward upstairs had them walk at the
+                    // outside wall, for the gate three floors down beyond it.
+                    if (i < waypoints.size() - 1 && !(inSchool(at) && Math.abs(waypoints.get(i + 1).y - at.y) > OTHER_FLOOR)) continue;
                     cells = List.of(at, next);
                 }
                 leg = new ArrayList<>();
