@@ -741,12 +741,14 @@ public final class Homeroom {
         RunManager.sendState(p, s);
         for (StudentEntity e : RunManager.studentsOf(p.server)) if (s.dead.contains(e.getSkin())) e.discard();
         settleAll(p.server, s);
+        // Whatever was being said when the stage came in (the call from downstairs) is over.
+        Talk.close(p);
         String looks = System.getenv("KOKUHAKU_LOOKS");
         if (looks == null) return;
         devLook(p, looks.split(";"), 0);
     }
 
-    private static void settleAll(MinecraftServer server, RunState s) {
+    static void settleAll(MinecraftServer server, RunState s) {
         Town town = RunManager.town();
         for (StudentEntity e : RunManager.studentsOf(server)) Routines.settle(e, s, town);
         Teachers.settle(server, s, town);

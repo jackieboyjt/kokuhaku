@@ -122,7 +122,11 @@ public final class Routines {
     private static Target lesson(String subject, Student st, int group, Town town, Random daily, RunState s, int period) {
         int day = s.day;
         int room = Schedule.roomFor(s.seed, Schedule.weekday(day), period, group);
-        if (Schedule.practical(subject, day)) return scattered("lesson:" + subject, Schedule.practicalPlace(subject), town, daily, 2);
+        if (Schedule.practical(subject, day)) {
+            // On your feet at a bench: the one behind your usual desk in the lab or the kitchen, each group along its own stretch.
+            Target desk = seat(st, group, Schedule.roomNumber(subject), town);
+            return new Target("lesson:" + subject + ":" + Schedule.practicalPlace(subject), desk.node(), null, Float.NaN);
+        }
         return room == 0 ? scattered("lesson:" + subject, Schedule.swimming(day) ? "pool" : "gym", town, daily, 3) : seat(st, group, room, town);
     }
 

@@ -4557,18 +4557,50 @@ public final class RunManager {
                 }
                 Kokuhaku.LOG.info("Scan done");
             }
-            case "practical" -> {
-                s.day = 2;
-                s.minute = Schedule.PERIOD_START[1];
-                BlockPos at = town.graph.pos(town.place("lab"));
-                Kokuhaku.LOG.info("Lab at {}", at.toShortString());
-                p.teleport(p.getServerWorld(), at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+            case "practical" -> whenFree(p, s, () -> {
+                // KOKUHAKU_SUBJECT=Home Economics for the kitchen; Science (the lab) if it isn't set. The first practical
+                // day that has it for your group, a couple of minutes into the lesson, with everyone where they'd be.
+                String subject = System.getenv("KOKUHAKU_SUBJECT") == null ? "Science" : System.getenv("KOKUHAKU_SUBJECT");
+                boolean lab = subject.equals("Science");
+                for (int day = 2; day <= Schedule.DAYS; day++) {
+                    if (!Schedule.isSchoolDay(day) || !Schedule.practical(subject, day)) continue;
+                    int period = Schedule.subjects(s.seed, Schedule.weekday(day)).indexOf(subject);
+                    if (period < 0) continue;
+                    s.day = day;
+                    s.minute = Schedule.PERIOD_START[period] + 2;
+                    break;
+                }
+                p.getServerWorld().setTimeOfDay(Schedule.worldTime(s.day, s.minute));
+                sendState(p, s);
+                Homeroom.settleAll(p.server, s);
+                com.kokuhaku.world.town.School.Slot room = com.kokuhaku.world.town.School.ROOMS[lab ? 4 : 7];
+                Kokuhaku.LOG.info("Practical stage: {} on day {} at {}, room {}..{} / {}..{} y {}", subject, s.day, Schedule.clock(s.minute), room.x1(), room.x2(), room.z1(), room.z2(), room.y());
+                // From the back corner by the door, looking up the room at the benches and the board.
+                p.teleport(p.getServerWorld(), room.x2() + 0.5, room.y(), room.z2() + 0.5, 155f, 12f);
+                Talk.close(p);
                 lessonSettled.add(p.getUuid());
                 lessonPending.add(p.getUuid());
-                Practical.start(p, s, "Science");
-                later(20, () -> Kokuhaku.LOG.info("Practical use: {}", useBlock(p, new BlockPos(-616, 31, -112))));
-                for (int delay : new int[]{50, 140, 240}) later(delay, () -> ServerPlayNetworking.send(p, Net.SHOT, PacketByteBufs.empty()));
-            }
+                Practical.start(p, s, subject);
+                later(200, () -> {
+                    long there = students(p.server).stream().filter(e -> Practical.there(e.getPos(), subject)).count();
+                    Kokuhaku.LOG.info("Practical stage: {} in the room, {} of them standing still", there, students(p.server).stream().filter(e -> Practical.there(e.getPos(), subject) && !e.hasRoute()).count());
+                    for (StudentEntity e : students(p.server)) {
+                        if (e.getSkin() >= Roster.TOTAL || e.routeKey() == null || !e.routeKey().startsWith("lesson:" + subject)) continue;
+                        Kokuhaku.LOG.info("Practical stage: {} at {} ({}), route {}, {} left", e.getName().getString(), e.getBlockPos().toShortString(), Practical.there(e.getPos(), subject) ? "in" : "out", e.routeKey(), e.waypointsLeft());
+                    }
+                    ServerPlayNetworking.send(p, Net.SHOT, PacketByteBufs.empty());
+                });
+                later(240, () -> {
+                    p.teleport(p.getServerWorld(), room.x1() + 6.5, room.y(), room.z1() + 2.5, 0f, 8f);
+                    later(40, () -> ServerPlayNetworking.send(p, Net.SHOT, PacketByteBufs.empty()));
+                });
+                later(300, () -> {
+                    BlockPos gear = new BlockPos(room.x1() + 1, room.y(), room.z1() + 1);
+                    p.teleport(p.getServerWorld(), gear.getX() + 0.5, room.y(), gear.getZ() + 2.5, 180f, 30f);
+                    later(10, () -> Kokuhaku.LOG.info("Practical use {}: {}", p.getServerWorld().getBlockState(gear).getBlock(), useBlock(p, gear)));
+                    later(60, () -> ServerPlayNetworking.send(p, Net.SHOT, PacketByteBufs.empty()));
+                });
+            });
             case "kept" -> {
                 Kokuhaku.LOG.info("Kept test: on {}, curfew {}", Kept.on(s), curfewOf(s));
                 later(900, () -> {
