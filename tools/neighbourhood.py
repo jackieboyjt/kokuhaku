@@ -188,6 +188,10 @@ RAIL = (-722, -708)
 for x in range(RAIL[0], RAIL[1] + 1):
     for z in range(21, 140):
         taken.add((x, z))
+# And along the shore, where the line turns east at z 134 (Railway.SHORE_Z) and its way is cleared 4 either side.
+for x in range(RAIL[0], -430):
+    for z in range(130, 139):
+        taken.add((x, z))
 # Between S1 and the railway, a strip of grass and cherry trees with a fence along the line.
 rect('GREEN', S1_E[1] + 1, S1_Z[0] + 1, RAIL[0] - 1, S2_N[0] - 1, 'E')
 rect('GREEN', S1_E[1] + 1, S2_S[1] + 1, RAIL[0] - 1, S3_N[0] - 1, 'E')

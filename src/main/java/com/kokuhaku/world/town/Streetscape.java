@@ -202,7 +202,8 @@ final class Streetscape {
 
     private static boolean handsOff(int x, int z) {
         for (int[] b : HANDS_OFF) if (x >= b[0] && x <= b[2] && z >= b[1] && z <= b[3]) return true;
-        return false;
+        // The railway's way is cleared through whatever's on it once it's laid, so nothing goes there to be cut in half.
+        return com.kokuhaku.game.Railway.nearTrack(x, z, 4);
     }
 
     /** Every walkway at street level in the town's path network, as x1 z1 x2 z2, crossings included. */

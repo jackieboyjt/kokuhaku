@@ -50,6 +50,8 @@ final class Neighbourhood {
     private static final int FLAGS = Block.NOTIFY_LISTENERS | Block.FORCE_STATE;
     /** Higher ground than this anywhere on a lot and the lot's left as hillside. */
     private static final int TOO_STEEP = 27, WALL_HEIGHT = 6;
+    /** How far either side of the track the railway clears its way: the train's body, and a block more. */
+    private static final int RAIL_ROOM = 4;
 
     private final ServerWorld world;
     private final BlockPos.Mutable cursor = new BlockPos.Mutable();
@@ -542,6 +544,7 @@ final class Neighbourhood {
 
     /** Somebody's bed, against the back wall downstairs: the town's list of homes has it as theirs. */
     private void bed(int hx, int hz, int fx, int fz) {
+        if (com.kokuhaku.game.Railway.nearTrack(hx, hz, RAIL_ROOM + 3)) return;
         Direction facing = Direction.fromVector(Integer.signum(hx - fx), 0, Integer.signum(hz - fz));
         if (facing == null) return;
         BlockState bed = BEDS[hash(hx, hz, 9) % BEDS.length].getDefaultState().with(net.minecraft.block.BedBlock.FACING, facing);
@@ -549,10 +552,35 @@ final class Neighbourhood {
         set(hx, STREET, hz, bed.with(net.minecraft.block.BedBlock.PART, net.minecraft.block.enums.BedPart.HEAD));
     }
 
+    /** Whether the railway's way, cleared through whatever's on it once the line's laid, crosses any of a lot. */
+    private static boolean onTheLine(int[] b) {
+        for (int x = b[0]; x <= b[2]; x++) for (int z = b[1]; z <= b[3]; z++) if (com.kokuhaku.game.Railway.nearTrack(x, z, RAIL_ROOM)) return true;
+        return false;
+    }
+
+    /** A lot the line runs through: no house, only grass, and a fence along the line where the cutting starts. */
+    private void trackside(int[] b) {
+        BlockState fence = Blocks.DARK_OAK_FENCE.getDefaultState();
+        for (int x = b[0]; x <= b[2]; x++) {
+            for (int z = b[1]; z <= b[3]; z++) {
+                set(x, SURFACE, z, Blocks.GRASS_BLOCK.getDefaultState());
+                if (com.kokuhaku.game.Railway.nearTrack(x, z, RAIL_ROOM)) continue;
+                boolean edge = com.kokuhaku.game.Railway.nearTrack(x, z + 1, RAIL_ROOM) || com.kokuhaku.game.Railway.nearTrack(x, z - 1, RAIL_ROOM);
+                if (edge) set(x, STREET, z, fence.with(net.minecraft.block.FenceBlock.EAST, x < b[2]).with(net.minecraft.block.FenceBlock.WEST, x > b[0]));
+                else if (hash(x, z, 23) % 5 == 0) set(x, STREET, z, (hash(x, z, 24) % 3 == 0 ? Blocks.OXEYE_DAISY : Blocks.GRASS).getDefaultState());
+            }
+        }
+    }
+
     private void house(int[] b, Direction front, int yard, int depth, int seed) {
         Lot lot = new Lot(b[0], b[1], b[2], b[3], front);
         // Left as hillside: the lot wasn't levelled.
         if (!levelled.contains(key(b[0], b[1])) || !levelled.contains(key(b[2], b[3]))) return;
+        // The line along the shore came after these streets were laid out: where it runs through a lot, no house.
+        if (onTheLine(b)) {
+            trackside(b);
+            return;
+        }
         houses++;
         int w = lot.width();
         Block[] style = STYLES[seed % STYLES.length];
