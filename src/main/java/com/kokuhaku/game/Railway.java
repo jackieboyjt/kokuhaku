@@ -181,6 +181,7 @@ public final class Railway {
         BlockState controls = block("controls");
         world.setBlockState(new BlockPos(TRACK_X, TRACK_Y + 3, CONTROLS_NORTH), controls.with(Properties.HORIZONTAL_FACING, Direction.NORTH), flags);
         world.setBlockState(new BlockPos(TRACK_X, TRACK_Y + 3, CONTROLS_SOUTH), controls.with(Properties.HORIZONTAL_FACING, Direction.SOUTH), flags);
+        looseFromTheTrain(world);
         world.spawnEntity(new SuperGlueEntity(world, new Box(TRAIN_WEST, TRACK_Y + 1, TRAIN_NORTH, TRAIN_EAST + 1, TRAIN_TOP + 1, TRAIN_SOUTH + 1)));
         finishCurves(world);
         station(world, TRACK_X, STATION_Z, false);
@@ -195,6 +196,46 @@ public final class Railway {
         Stations.build(world);
         // The line's way was cut through the trees: what it left of them comes down too.
         com.kokuhaku.world.town.Town.pruneTrees(world);
+    }
+
+    private static boolean onTrain(int x, int y, int z) {
+        return x >= TRAIN_WEST && x <= TRAIN_EAST && y > TRACK_Y && y <= TRAIN_TOP && z >= TRAIN_NORTH && z <= TRAIN_SOUTH;
+    }
+
+    /**
+     * The map's train has window boxes and the like on its sides and ends, just past where it's glued together: they'd
+     * stay hanging in the air where it stood once it pulls out. Anything there that's held up by the train alone goes.
+     */
+    private static void looseFromTheTrain(ServerWorld world) {
+        java.util.Set<BlockPos> ring = new java.util.HashSet<>(), held = new java.util.HashSet<>();
+        java.util.ArrayDeque<BlockPos> q = new java.util.ArrayDeque<>();
+        for (int x = TRAIN_WEST - 1; x <= TRAIN_EAST + 1; x++) {
+            for (int z = TRAIN_NORTH - 1; z <= TRAIN_SOUTH + 1; z++) {
+                for (int y = TRACK_Y + 1; y <= TRAIN_TOP + 1; y++) {
+                    BlockPos at = new BlockPos(x, y, z);
+                    if (!onTrain(x, y, z) && !world.isAir(at)) ring.add(at);
+                }
+            }
+        }
+        // Held: touching something solid that's neither the train nor another of these, or touching one that is.
+        for (BlockPos at : ring) {
+            for (Direction d : Direction.values()) {
+                BlockPos n = at.offset(d);
+                if (!ring.contains(n) && !onTrain(n.getX(), n.getY(), n.getZ()) && !world.isAir(n)) {
+                    held.add(at);
+                    q.add(at);
+                    break;
+                }
+            }
+        }
+        while (!q.isEmpty()) {
+            BlockPos at = q.poll();
+            for (Direction d : Direction.values()) {
+                BlockPos n = at.offset(d);
+                if (ring.contains(n) && held.add(n)) q.add(n);
+            }
+        }
+        for (BlockPos at : ring) if (!held.contains(at)) world.setBlockState(at, Blocks.AIR.getDefaultState(), Block.NOTIFY_LISTENERS);
     }
 
     private static void keepAwake(ServerWorld world) {
