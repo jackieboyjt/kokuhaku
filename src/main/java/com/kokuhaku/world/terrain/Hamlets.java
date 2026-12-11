@@ -866,6 +866,10 @@ final class Hamlets {
 
     /** A hipped roof, sloping on all four sides: tiles or tin in stairs, or thatch thick and steep. */
     static void hipRoof(Country.Plot p, int x0, int z0, int x1, int z1, int y, Roof roof) {
+        if (roof != Roof.THATCH) {
+            kawaraHip(p, x0, z0, x1, z1, y, roof.colour());
+            return;
+        }
         for (int k = 0; ; k++) {
             int a0 = x0 + k, a1 = x1 - k, b0 = z0 + k, b1 = z1 - k;
             if (a0 > a1 || b0 > b1) break;
@@ -900,6 +904,42 @@ final class Hamlets {
                     for (int z = b0; z <= b1; z++) {
                         boolean end = (b1 - b0 == 1) ? (x == a0 || x == a1) : (z == b0 || z == b1);
                         if (!end) p.set(x, yy + 1, z, roof == Roof.THATCH ? Blocks.DARK_OAK_LOG.getDefaultState().with(PillarBlock.AXIS, b1 - b0 == 1 ? Direction.Axis.X : Direction.Axis.Z) : roof.slab());
+                    }
+                }
+                break;
+            }
+        }
+    }
+
+    /**
+     * A hipped roof in kawara, the way a temple's or a bathhouse's is: the round ends of the tiles along the eaves all
+     * round, then whole courses a block up each, steep, to a ridge of round tiles along the top.
+     */
+    static void kawaraHip(Country.Plot p, int x0, int z0, int x1, int z1, int y, int colour) {
+        for (int k = 0; ; k++) {
+            int a0 = x0 + k, a1 = x1 - k, b0 = z0 + k, b1 = z1 - k;
+            if (a0 > a1 || b0 > b1) break;
+            int yy = y + Math.max(0, k - 1), shape = k == 0 ? 2 : 1;
+            boolean line = a0 == a1 || b0 == b1, last = line || a1 - a0 == 1 || b1 - b0 == 1;
+            for (int x = a0; x <= a1; x++) {
+                for (int z = b0; z <= b1; z++) {
+                    boolean n = z == b0, s = z == b1, w = x == a0, e = x == a1;
+                    if (!(n || s || w || e)) continue;
+                    // Down the slope this cell is on; along a ridge, down the long sides.
+                    boolean wide = a1 - a0 >= b1 - b0;
+                    Direction down = wide ? (n ? Direction.NORTH : s ? Direction.SOUTH : w ? Direction.WEST : Direction.EAST)
+                            : (w ? Direction.WEST : e ? Direction.EAST : n ? Direction.NORTH : Direction.SOUTH);
+                    p.set(x, yy, z, HouseBlocks.kawara(down, colour, line ? 1 : shape));
+                    for (int f = y; f < yy; f++) p.set(x, f, z, HouseBlocks.kawara(down, colour, 1));
+                }
+            }
+            if (last) {
+                // The ridge: round tiles along the top, on whichever row runs the length of it.
+                boolean alongX = b1 - b0 <= a1 - a0;
+                for (int x = a0; x <= a1; x++) {
+                    for (int z = b0; z <= b1; z++) {
+                        if (alongX ? z != b0 : x != a0) continue;
+                        p.set(x, yy + 1, z, HouseBlocks.ridge(alongX ? Direction.Axis.X : Direction.Axis.Z, colour, false));
                     }
                 }
                 break;
