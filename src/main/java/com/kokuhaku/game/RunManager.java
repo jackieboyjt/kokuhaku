@@ -1449,7 +1449,8 @@ public final class RunManager {
             if (System.getenv("KOKUHAKU_STUCKLOG") != null) {
                 Kokuhaku.LOG.info("CROSSINGS{}", Crossings.detail());
                 for (StudentEntity e : onFoot) if (Town.isRoad(overworld, e.getBlockX(), e.getBlockZ(), Town.WIDE_TURN)) Kokuhaku.LOG.info("ROAD {} skin {} folk {} ai {} route {} left {} at {} on {}", e.getName().getString(), e.getSkin(), Townsfolk.isOne(e), !e.isAiDisabled(), e.routeKey(), e.waypointsLeft(), e.getBlockPos().toShortString(), overworld.getBlockState(e.getBlockPos().down()).getBlock());
-                for (StudentEntity e : all) if (e.hasRoute()) Kokuhaku.LOG.info("WAY {} skin {} route {} left {} at {} next {} under {} around {}", e.getName().getString(), e.getSkin(), e.routeKey(), e.waypointsLeft(), e.getBlockPos().toShortString(), e.waypoint(), overworld.getBlockState(e.getBlockPos().down()).getBlock(), devAround(overworld, e.getBlockPos()));
+                for (StudentEntity e : all) if (!e.hasRoute() && e.getSkin() < Roster.TOTAL) Kokuhaku.LOG.info("AT {} {} at {}{}", e.getName().getString(), e.routeKey(), e.getBlockPos().toShortString(), e.isSittingDown() ? " sitting" : "");
+                for (StudentEntity e : all) if (e.hasRoute()) Kokuhaku.LOG.info("WAY {} skin {} route {} left {} at {} next {} under {} around {}", e.getName().getString(), e.getSkin(), e.routeKey(), e.waypointsLeft(), e.getBlockPos().toShortString(), e.waypoint(), overworld.getBlockState(e.getBlockPos().down()).getBlock(), devAround(overworld, e.getBlockPos()) + " then " + e.routeLeft().stream().limit(8).map(v -> String.format("%.1f/%.1f/%.1f", v.x, v.y, v.z)).toList());
             }
         }
     }
@@ -4630,6 +4631,32 @@ public final class RunManager {
                     });
                 });
             }
+            case "stairs" -> later(40, () -> {
+                // Developer testing only: every leg of every stair in the school, as a walk would be laid along it.
+                ServerWorld world = p.getServerWorld();
+                for (int b = 0; b < 2; b++) {
+                    for (int f = 0; f < com.kokuhaku.world.town.School.STOREYS - 1; f++) {
+                        for (int e : new int[]{com.kokuhaku.world.town.School.STAIR_N, com.kokuhaku.world.town.School.STAIR_S}) {
+                            int d = e == com.kokuhaku.world.town.School.STAIR_N ? -1 : 1, c = com.kokuhaku.world.town.School.corridor(b), y = com.kokuhaku.world.town.School.floor(f);
+                            Vec3d[] at = {new Vec3d(c + 1.5, y, e + 0.5), new Vec3d(c + 1.5, y + 3, e + 4 * d + 0.5), new Vec3d(c + 2.5, y + 3, e + 4 * d + 0.5), new Vec3d(c + 2.5, y + 6, e + 0.5)};
+                            StringBuilder legs = new StringBuilder();
+                            for (int i = 1; i < at.length; i++) legs.append(" | ").append(WalkRoute.legReport(world, at[i - 1], at[i], p)).append(" / back ").append(WalkRoute.legReport(world, at[i], at[i - 1], p));
+                            List<Vec3d> fitted = WalkRoute.fit(world, List.of(at), p);
+                            Kokuhaku.LOG.info("STAIR block {} floor {} end {}:{} ; fitted {} points, top y {}", b, f, e, legs, fitted.size(), fitted.isEmpty() ? "-" : String.format("%.2f", fitted.get(fitted.size() - 1).y));
+                        }
+                    }
+                }
+                // And a whole walk: from 2-A out to the sports hall, as a student would have it laid.
+                for (String[] trip : new String[][]{{"center:09", "gym_kendo"}, {"center:09", "center:07"}, {"center:01", "center:08"}, {"center:10", "gate"}}) {
+                    int from = town.place(trip[0]), to = town.place(trip[1]);
+                    List<Vec3d> nodes = new ArrayList<>();
+                    for (int n : town.graph.path(from, to)) nodes.add(Vec3d.ofBottomCenter(town.graph.pos(n)));
+                    List<Vec3d> fitted = WalkRoute.fit(world, nodes, p);
+                    StringBuilder ys = new StringBuilder();
+                    for (int i = 0; i < fitted.size(); i += Math.max(1, fitted.size() / 40)) ys.append(String.format(" %.0f/%.1f/%.0f", fitted.get(i).x, fitted.get(i).y, fitted.get(i).z));
+                    Kokuhaku.LOG.info("TRIP {} to {}: {} nodes, {} laid:{}", trip[0], trip[1], nodes.size(), fitted.size(), ys);
+                }
+            });
             case "hallmap" -> later(40, () -> {
                 ServerWorld world = p.getServerWorld();
                 BlockPos c = town.graph.pos(town.place("center:Cafeteria"));

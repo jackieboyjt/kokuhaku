@@ -54,7 +54,7 @@ public class RouteGoal extends Goal {
 
     /** How many times anyone had to give up on a route because they were stuck (logged for tuning). */
     public static int stuckHops = 0;
-    private static final boolean LOG = System.getenv("KOKUHAKU_BOT") != null;
+    private static final boolean LOG = System.getenv("KOKUHAKU_BOT") != null || System.getenv("KOKUHAKU_STUCKLOG") != null;
 
     private final StudentEntity mob;
     private int lastPath = -REPATH_TICKS;
@@ -309,8 +309,8 @@ public class RouteGoal extends Goal {
         if (mob.age - lastProgress > STUCK_TICKS && crowdedOut(pos)) return;
         if (mob.age - lastProgress > STUCK_TICKS) {
             stuckHops++;
-            if (System.getenv("KOKUHAKU_BOT") != null) com.kokuhaku.Kokuhaku.LOG.info("Stuck: {} {} at {} on the way to {}", mob.getWorld().getClosestPlayer(mob, SEEN_FROM) != null ? "SEEN" : "unseen", mob.getName().getString(), mob.getBlockPos().toShortString(), target);
-            if (System.getenv("KOKUHAKU_BOT") != null && mob.age % 5 == 0) {
+            if (LOG) com.kokuhaku.Kokuhaku.LOG.info("Stuck: {} {} at {} on the way to {}", mob.getWorld().getClosestPlayer(mob, SEEN_FROM) != null ? "SEEN" : "unseen", mob.getName().getString(), mob.getBlockPos().toShortString(), target);
+            if (LOG && mob.age % 5 == 0) {
                 StringBuilder near = new StringBuilder();
                 for (int dz = -4; dz <= 4; dz++) {
                     for (int dx = -4; dx <= 4; dx++) {
