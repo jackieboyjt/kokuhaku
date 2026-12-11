@@ -189,12 +189,13 @@ final class ToriiPath extends Hamlets.Hamlet {
         // The lanterns' lights, out.
         for (int x : new int[]{MX - 4, MX + 4}) for (int z : new int[]{28, 34}) p.set(x, g + 3, z, Blocks.AIR.getDefaultState());
         hall(p);
-        // Little torii, left by people whose wishes came true, stacked against each other by the hall.
-        for (int k = 0; k < 14; k++) {
-            int x = OX0 + 2 + Hamlets.mix(k, 1, 87) % 5, z = OZ0 + 2 + k;
-            if (z > OZ1 - 3) break;
-            mini(p, x, g + 1, z, Hamlets.mix(k, 2, 88) % 2 == 0);
-            mini(p, OX1 - 2 - Hamlets.mix(k, 3, 89) % 4, g + 1, z, Hamlets.mix(k, 4, 90) % 3 == 0);
+        // Little torii, left by people whose wishes came true, stood one behind another in rows either side of the hall,
+        // the way they line the ground at Fushimi; here and there a gap where one has fallen and been cleared away.
+        for (int z = OZ0 + 1; z <= OZ1 - 4; z += 2) {
+            for (int x : new int[]{MX - 7, MX + 7}) {
+                if (Hamlets.mix(x, z, 87) % 6 == 0) continue;
+                mini(p, x, g + 1, z, true);
+            }
         }
         // Cedars round the clearing.
         int[][] round = {{OX0 + 1, OZ0 - 1}, {OX0 - 1, OZ0 + 8}, {OX0 + 1, OZ1}, {OX1 - 1, OZ0 - 1}, {OX1 + 1, OZ0 + 9}, {OX1, OZ1 + 1}, {MX - 6, OZ0 - 2}, {MX + 7, OZ0 - 2}};
@@ -244,11 +245,12 @@ final class ToriiPath extends Hamlets.Hamlet {
         BlockState post = Blocks.MANGROVE_FENCE.getDefaultState(), top = Blocks.POLISHED_BLACKSTONE_SLAB.getDefaultState();
         int ox = alongX ? 1 : 0, oz = alongX ? 0 : 1;
         if (!p.get(x - ox, y, z - oz).isAir() || !p.get(x + ox, y, z + oz).isAir()) return;
+        // Two red posts, the red tie under the black beam across the top.
         p.set(x - ox, y, z - oz, post);
         p.set(x + ox, y, z + oz, post);
-        p.set(x - ox, y + 1, z - oz, Blocks.RED_CONCRETE.getDefaultState());
-        p.set(x, y + 1, z, Blocks.RED_CONCRETE.getDefaultState());
-        p.set(x + ox, y + 1, z + oz, Blocks.RED_CONCRETE.getDefaultState());
+        p.set(x - ox, y + 1, z - oz, post);
+        p.set(x, y + 1, z, Blocks.MANGROVE_SLAB.getDefaultState().with(net.minecraft.block.SlabBlock.TYPE, net.minecraft.block.enums.SlabType.TOP));
+        p.set(x + ox, y + 1, z + oz, post);
         p.set(x - ox, y + 2, z - oz, top);
         p.set(x, y + 2, z, top);
         p.set(x + ox, y + 2, z + oz, top);
