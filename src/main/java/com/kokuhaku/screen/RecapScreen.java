@@ -16,7 +16,9 @@ import java.util.List;
 /**
  * After the reel: her whole month, day by day. Where she was, who she watched
  * you with, what she dropped and who she killed, beside what people noticed and
- * whether you ever asked them. Scroll through it; it was all there.
+ * whether you ever asked them; and at the end, what was true all along. The reel
+ * had the worst of what she did; this has everything else. Scroll through it; it
+ * was all there.
  */
 public class RecapScreen extends Screen {
     private static final int WIDEST = 420, LINE = 10;
@@ -26,7 +28,7 @@ public class RecapScreen extends Screen {
     }
 
     private final List<Row> rows = new ArrayList<>();
-    private final List<String> her = new ArrayList<>(), summary = new ArrayList<>();
+    private final List<String> her = new ArrayList<>(), summary = new ArrayList<>(), truths = new ArrayList<>();
     private final Runnable after;
     private final long opened = System.currentTimeMillis();
     private double scroll = 0, shownScroll = 0;
@@ -39,6 +41,7 @@ public class RecapScreen extends Screen {
         this.after = after;
         for (NbtElement e : data.getList("Her", NbtElement.STRING_TYPE)) her.add(e.asString());
         for (NbtElement e : data.getList("Summary", NbtElement.STRING_TYPE)) summary.add(e.asString());
+        for (NbtElement e : data.getList("Truths", NbtElement.STRING_TYPE)) truths.add(e.asString());
         for (NbtElement d : data.getList("Days", NbtElement.COMPOUND_TYPE)) {
             NbtCompound day = (NbtCompound) d;
             rows.add(new Row(true, "Day " + day.getInt("Day") + "  ·  " + day.getString("Weekday"), null, "", false));
@@ -188,6 +191,21 @@ public class RecapScreen extends Screen {
             context.fill(left + 4, start, left + 6, y - 1, Ui.fade(bar, in * 0.9f));
             y += 4;
         }
+        if (!truths.isEmpty()) {
+            // What was true all along, under a last rule: the board, the rumours, the other things at your door.
+            y += 10;
+            int rule = Ui.fade(0x60E0283C, in), mid = left + wide / 2;
+            Ui.hGradient(context, left + wide / 5f, y, mid, y + 1, rule & 0xFFFFFF, rule);
+            Ui.hGradient(context, mid, y, left + wide * 4 / 5f, y + 1, rule, rule & 0xFFFFFF);
+            y += 9;
+            for (String line : truths) {
+                for (OrderedText part : textRenderer.wrapLines(Text.literal(line), wide - 20)) {
+                    context.drawCenteredTextWithShadow(textRenderer, part, width / 2, y, Ui.fade(Ui.SOFT, in));
+                    y += LINE;
+                }
+                y += 3;
+            }
+        }
         y += 8;
         for (OrderedText part : textRenderer.wrapLines(KokuhakuClient.menuText("It'll be someone else next time."), wide)) {
             context.drawCenteredTextWithShadow(textRenderer, part, width / 2, y, Ui.fade(Ui.MUTED, in));
@@ -228,6 +246,10 @@ public class RecapScreen extends Screen {
             y += textRenderer.wrapLines(Text.literal(row.text()), wide - 12).size() * LINE;
             if (row.after() != null) y += textRenderer.wrapLines(Text.literal(row.after()), wide - 14).size() * LINE;
             y += 4;
+        }
+        if (!truths.isEmpty()) {
+            y += 19;
+            for (String line : truths) y += textRenderer.wrapLines(Text.literal(line), wide - 20).size() * LINE + 3;
         }
         return y + 8 + LINE * 2;
     }

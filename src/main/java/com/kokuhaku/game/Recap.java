@@ -228,10 +228,11 @@ public final class Recap {
             }
         }
 
-        // What she did that you never saw.
+        // What she did that you never saw. The worst of it was the reel's, just now, and isn't said twice.
+        java.util.Set<String> inTheReel = new java.util.HashSet<>(Shadow.moments(s));
         for (String raw : s.shadow) {
             String line = raw.startsWith("\u0001") ? raw.substring(1) : raw;
-            if (!line.startsWith("Day ")) continue;
+            if (!line.startsWith("Day ") || inTheReel.contains(line)) continue;
             int colon = line.indexOf(':');
             if (colon < 0) continue;
             int day = parse(line.substring(4, colon));
@@ -333,8 +334,11 @@ public final class Recap {
         if (dropsHers > 0) sum.add(NbtString.of("She dropped " + dropsHers + (dropsHers == 1 ? " thing" : " things") + ". You picked up " + dropsFound + "."));
         int by = m.knowableBy();
         if (by > 0) sum.add(NbtString.of("Everything you needed was out there by day " + by + "."));
-        if (!s.dead.isEmpty()) sum.add(NbtString.of(s.dead.size() + (s.dead.size() == 1 ? " person" : " people") + " didn't see the end of it."));
         out.put("Summary", sum);
+        // And at the end, what was true that the days don't say.
+        NbtList truths = new NbtList();
+        for (String line : Shadow.truths(s, slot)) truths.add(NbtString.of(line));
+        out.put("Truths", truths);
         out.putBoolean("Won", s.status == RunState.Status.WON);
         return out;
     }
