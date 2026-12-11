@@ -98,6 +98,14 @@ public class HowToPlayScreen extends Screen {
         this.parent = parent;
     }
 
+    /** Developer testing only (GuiTour): the guide opened at a section and page. */
+    public static HowToPlayScreen at(int section, int page) {
+        HowToPlayScreen screen = new HowToPlayScreen(null);
+        screen.section = Section.values()[Math.min(section, Section.values().length - 1)];
+        screen.page = Math.max(0, Math.min(page, screen.pageCount() - 1));
+        return screen;
+    }
+
     private Page[] pages() {
         return switch (section) {
             case BASICS -> BASICS_PAGES;

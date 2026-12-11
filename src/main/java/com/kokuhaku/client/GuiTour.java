@@ -77,7 +77,9 @@ public final class GuiTour {
             };
             case "dialogue" -> new com.kokuhaku.screen.DialogueScreen(talk());
             case "bag" -> new com.kokuhaku.screen.BagScreen(bag());
-            default -> null;
+            case "endings" -> new com.kokuhaku.screen.EndingsScreen();
+            // "howto12": the guide's second section (0 Basics, 1 Multiplayer, 2 Modes), its third page.
+            default -> name.matches("howto\\d\\d") ? com.kokuhaku.screen.HowToPlayScreen.at(name.charAt(5) - '0', name.charAt(6) - '0') : null;
         };
     }
 
