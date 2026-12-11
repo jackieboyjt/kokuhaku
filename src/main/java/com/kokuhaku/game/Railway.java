@@ -130,9 +130,13 @@ public final class Railway {
 
     /** Through the hill, and anything else in the way. Before any track goes down. */
     private static void clearLine(ServerWorld world) {
-        clearWay(world, TRACK_X - BODY_REACH, HILL_FROM, TRACK_X + BODY_REACH, SHORE_Z + BODY_REACH);
-        clearWay(world, TRACK_X - BODY_REACH, SHORE_Z - BODY_REACH, EAST_X + BODY_REACH, SHORE_Z + BODY_REACH);
-        clearWay(world, EAST_X - BODY_REACH, EAST_NORTH, EAST_X + BODY_REACH, SHORE_Z + BODY_REACH);
+        int[][] ways = {{TRACK_X - BODY_REACH, HILL_FROM, TRACK_X + BODY_REACH, SHORE_Z + BODY_REACH},
+                {TRACK_X - BODY_REACH, SHORE_Z - BODY_REACH, EAST_X + BODY_REACH, SHORE_Z + BODY_REACH},
+                {EAST_X - BODY_REACH, EAST_NORTH, EAST_X + BODY_REACH, SHORE_Z + BODY_REACH}};
+        for (int[] w : ways) clearWay(world, w[0], w[1], w[2], w[3]);
+        // Where that's cut through a hill, its sides and roof are faced, not left as raw earth.
+        for (int[] w : ways) Stations.line(world, new BlockPos(w[0] - 1, TRACK_Y, w[1] - 1), new BlockPos(w[2] + 1, TRACK_Y + CLEARANCE + 1, w[3] + 1),
+                new BlockPos(w[0], TRACK_Y, w[1]), new BlockPos(w[2], TRACK_Y + CLEARANCE, w[3]));
     }
 
     /** Past the old end of the line: through the hill, round the shore and up to the snow. */

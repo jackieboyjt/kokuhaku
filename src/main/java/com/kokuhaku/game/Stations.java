@@ -184,6 +184,58 @@ public final class Stations {
                 set(world, f.at(LENGTH + i, c, y), step);
             }
         }
+        // Where it's dug into a hill, the bare earth round it is faced: walls of the platform's stone, a concrete
+        // ceiling with lights in it, as a station in a cutting under the hill would have.
+        line(world, f.at(-2, -8, TRACK_Y), f.at(LENGTH + 4, WIDTH + 1, TOP + 7), f.at(-1, -7, TRACK_Y), f.at(LENGTH + 3, WIDTH, TOP + 6));
+        for (int a = 2; a < LENGTH; a += 5) {
+            for (int c : new int[]{-4, 2}) {
+                BlockPos light = f.at(a, c, TOP + 7);
+                if (world.getBlockState(light).isOf(Blocks.SMOOTH_STONE)) set(world, light, Blocks.SEA_LANTERN.getDefaultState());
+            }
+        }
+    }
+
+    /** The bare ground and rock of a hill, which the line and its stops are cut through. */
+    static boolean natural(BlockState s) {
+        return s.isIn(net.minecraft.registry.tag.BlockTags.DIRT) || s.isIn(net.minecraft.registry.tag.BlockTags.BASE_STONE_OVERWORLD) || s.isOf(Blocks.GRAVEL)
+                || s.isOf(Blocks.COBBLESTONE) || s.isOf(Blocks.MOSSY_COBBLESTONE) || s.isOf(Blocks.CLAY) || s.isOf(Blocks.SAND) || s.isOf(Blocks.COARSE_DIRT)
+                || s.isOf(Blocks.COBBLED_DEEPSLATE);
+    }
+
+    /**
+     * Faces the bare earth round a space dug out between from and to (the space is within, inclusive): a wall where
+     * a cut side stands two or more high, a ceiling where it's overhead. Ground underfoot, and the top of a low bank,
+     * stay as they are.
+     */
+    static void line(ServerWorld world, BlockPos outerA, BlockPos outerB, BlockPos innerA, BlockPos innerB) {
+        BlockPos lo = new BlockPos(Math.min(outerA.getX(), outerB.getX()), Math.min(outerA.getY(), outerB.getY()), Math.min(outerA.getZ(), outerB.getZ()));
+        BlockPos hi = new BlockPos(Math.max(outerA.getX(), outerB.getX()), Math.max(outerA.getY(), outerB.getY()), Math.max(outerA.getZ(), outerB.getZ()));
+        int ix0 = Math.min(innerA.getX(), innerB.getX()), ix1 = Math.max(innerA.getX(), innerB.getX()), iy0 = Math.min(innerA.getY(), innerB.getY()), iy1 = Math.max(innerA.getY(), innerB.getY());
+        int iz0 = Math.min(innerA.getZ(), innerB.getZ()), iz1 = Math.max(innerA.getZ(), innerB.getZ());
+        List<BlockPos> walls = new ArrayList<>(), ceiling = new ArrayList<>();
+        BlockPos.Mutable n = new BlockPos.Mutable();
+        for (BlockPos at : BlockPos.iterate(lo, hi)) {
+            if (at.getY() < TRACK_Y || !natural(world.getBlockState(at))) continue;
+            n.set(at, Direction.DOWN);
+            if (inside(n, ix0, iy0, iz0, ix1, iy1, iz1) && world.isAir(n)) {
+                ceiling.add(at.toImmutable());
+                continue;
+            }
+            if (world.isAir(at.up())) continue;
+            for (Direction d : Direction.Type.HORIZONTAL) {
+                n.set(at, d);
+                if (inside(n, ix0, iy0, iz0, ix1, iy1, iz1) && world.isAir(n)) {
+                    walls.add(at.toImmutable());
+                    break;
+                }
+            }
+        }
+        for (BlockPos at : walls) set(world, at, Blocks.STONE_BRICKS.getDefaultState());
+        for (BlockPos at : ceiling) set(world, at, Blocks.SMOOTH_STONE.getDefaultState());
+    }
+
+    private static boolean inside(BlockPos p, int x0, int y0, int z0, int x1, int y1, int z1) {
+        return p.getX() >= x0 && p.getX() <= x1 && p.getY() >= y0 && p.getY() <= y1 && p.getZ() >= z0 && p.getZ() <= z1;
     }
 
     /** Solid from here down to whatever's underneath. */
@@ -213,45 +265,89 @@ public final class Stations {
         return i < 0 || i >= STOPS.size() ? "" : STOPS.get(i).romaji;
     }
 
-    /** The canopy, lanterns, benches, name board, lamps and ticket machine. Its own places: nothing's built over them. */
+    /** How high the posts stand, so the canopy's well over everyone's heads. */
+    private static final int CANOPY = 4;
+
+    /** The lowest thing overhead along the middle of the platform, the map's roof or a hill's, or MAX_VALUE if it's open to the sky. */
+    private static int roof(ServerWorld world, Frame f, int y) {
+        int lowest = Integer.MAX_VALUE, covered = 0, seen = 0;
+        for (int a = 1; a < LENGTH - 1; a += 2) {
+            seen++;
+            for (int dy = 2; dy <= 10; dy++) {
+                if (!world.isAir(f.at(a, 3, y + dy))) {
+                    lowest = Math.min(lowest, y + dy);
+                    covered++;
+                    break;
+                }
+            }
+        }
+        return covered * 2 >= seen ? lowest : Integer.MAX_VALUE;
+    }
+
+    /** A fence block joined to the ones before and after it along the platform. */
+    private static BlockState rail(Frame f, boolean back, boolean on) {
+        return Blocks.DARK_OAK_FENCE.getDefaultState().with(net.minecraft.block.ConnectingBlock.FACING_PROPERTIES.get(f.along.getOpposite()), back)
+                .with(net.minecraft.block.ConnectingBlock.FACING_PROPERTIES.get(f.along), on);
+    }
+
+    /**
+     * The canopy, lanterns, benches, name board, lamps and ticket machine. Its own places: nothing's built over them.
+     * Where the map's station already has a roof over the platform, that's its canopy, and whatever holds it up stays.
+     */
     private static void furnish(ServerWorld world, int index) {
         Stop stop = STOPS.get(index);
         Frame f = stop.frame;
         int back = WIDTH - 1, inner = WIDTH - 2, y = TOP + 1;
         Direction toTrack = f.away.getOpposite();
         BlockState air = Blocks.AIR.getDefaultState();
-        // Room to stand: whatever the map had up here goes, apart from the platform itself.
+        int roof = roof(world, f, y);
+        boolean roofed = roof != Integer.MAX_VALUE;
+        // Room to stand: whatever the map had up here goes, apart from the platform itself and what holds a roof up.
+        boolean[][] kept = new boolean[LENGTH][WIDTH];
         for (int a = 0; a < LENGTH; a++) {
             for (int c = 1; c < WIDTH; c++) {
-                for (int dy = 0; dy <= 4; dy++) {
+                kept[a][c] = roofed && !world.isAir(f.at(a, c, roof - 1)) && !world.isAir(f.at(a, c, y + 2));
+                if (kept[a][c]) continue;
+                for (int dy = 0; dy <= 4 && y + dy < roof; dy++) {
                     BlockPos at = f.at(a, c, y + dy);
                     if (!world.isAir(at)) set(world, at, air);
                 }
             }
         }
         // A rail along the back, lamps at either end.
-        BlockState fence = Blocks.DARK_OAK_FENCE.getDefaultState();
-        for (int a = 0; a < LENGTH; a++) set(world, f.at(a, back, y), fence);
+        for (int a = 0; a < LENGTH; a++) {
+            if (kept[a][back]) continue;
+            set(world, f.at(a, back, y), rail(f, a > 0 && !kept[a - 1][back], a < LENGTH - 1 && !kept[a + 1][back]));
+        }
         for (int a : new int[]{0, LENGTH - 1}) {
-            set(world, f.at(a, back, y + 1), fence);
+            if (kept[a][back]) continue;
+            set(world, f.at(a, back, y + 1), Blocks.DARK_OAK_FENCE.getDefaultState());
             set(world, f.at(a, back, y + 2), Blocks.LANTERN.getDefaultState());
         }
-        // The canopy: dark tiles on posts, lanterns hanging under it.
-        for (int a = 2; a <= LENGTH - 3; a++) {
-            for (int c = 1; c < WIDTH; c++) set(world, f.at(a, c, y + 3), Blocks.DEEPSLATE_TILE_SLAB.getDefaultState());
+        BlockState lantern = Blocks.LANTERN.getDefaultState().with(Properties.HANGING, true);
+        if (!roofed) {
+            // The canopy: dark tiles on posts, well overhead, lanterns hanging under it.
+            for (int a = 2; a <= LENGTH - 3; a++) {
+                for (int c = 1; c < WIDTH; c++) set(world, f.at(a, c, y + CANOPY), Blocks.DEEPSLATE_TILE_SLAB.getDefaultState());
+                // Its edges finished with a board along each side.
+                set(world, f.at(a, 1, y + CANOPY - 1), Blocks.DARK_OAK_TRAPDOOR.getDefaultState().with(Properties.HORIZONTAL_FACING, f.away).with(Properties.OPEN, true));
+                set(world, f.at(a, back, y + CANOPY - 1), Blocks.DARK_OAK_TRAPDOOR.getDefaultState().with(Properties.HORIZONTAL_FACING, toTrack).with(Properties.OPEN, true));
+            }
+            for (int a : new int[]{3, 9, 16}) {
+                for (int dy = 0; dy < CANOPY; dy++) set(world, f.at(a, inner, y + dy), Blocks.DARK_OAK_FENCE.getDefaultState());
+            }
+            for (int a : new int[]{4, 8, 13, 16}) set(world, f.at(a, 2, y + CANOPY - 1), lantern);
         }
-        for (int a : new int[]{3, 9, 16}) {
-            for (int dy = 0; dy < 3; dy++) set(world, f.at(a, inner, y + dy), fence);
-        }
-        for (int a : new int[]{4, 8, 13, 16}) set(world, f.at(a, 2, y + 2), Blocks.LANTERN.getDefaultState().with(Properties.HANGING, true));
         // Benches facing the track.
-        for (int a : new int[]{5, 6, 13, 14}) set(world, f.at(a, inner, y), stairs(Blocks.SPRUCE_STAIRS, f.away));
+        for (int a : new int[]{5, 6, 13, 14}) if (!kept[a][inner]) set(world, f.at(a, inner, y), stairs(Blocks.SPRUCE_STAIRS, f.away));
         // The name board: the stop in kana and romaji, the ones either side under it.
         BlockState backing = Blocks.WHITE_CONCRETE.getDefaultState();
         for (int a = 10; a <= 12; a++) {
-            set(world, f.at(a, back, y + 1), backing);
-            set(world, f.at(a, back, y + 2), Blocks.DARK_OAK_SLAB.getDefaultState());
-            set(world, f.at(a, inner, y + 1), Blocks.BIRCH_WALL_SIGN.getDefaultState().with(Properties.HORIZONTAL_FACING, toTrack));
+            if (!kept[a][back]) {
+                set(world, f.at(a, back, y + 1), backing);
+                set(world, f.at(a, back, y + 2), Blocks.DARK_OAK_SLAB.getDefaultState());
+            }
+            if (!kept[a][inner]) set(world, f.at(a, inner, y + 1), Blocks.BIRCH_WALL_SIGN.getDefaultState().with(Properties.HORIZONTAL_FACING, toTrack));
         }
         // Left and right as you face the board from the track.
         boolean forwardIsRight = f.along == f.away.rotateYClockwise();
@@ -262,11 +358,20 @@ public final class Stations {
         sign(world, f.at(11, inner, y + 1), stop.kana, stop.romaji, "Chinetsu Line");
         sign(world, f.at(leftA, inner, y + 1), "", nearby(leftStop).isEmpty() ? "" : "← " + nearby(leftStop), nearbyLatin(leftStop));
         sign(world, f.at(rightA, inner, y + 1), "", nearby(rightStop).isEmpty() ? "" : nearby(rightStop) + " →", nearbyLatin(rightStop));
-        // Its name again, hanging under the canopy where you'd look for it walking along.
-        BlockPos hanging = f.at(7, 3, y + 2);
-        int rotation = Math.floorMod(Math.round(f.along.asRotation() / 22.5f), 16);
-        set(world, hanging, Blocks.DARK_OAK_HANGING_SIGN.getDefaultState().with(Properties.ROTATION, rotation));
-        if (world.getBlockEntity(hanging) instanceof HangingSignBlockEntity) sign(world, hanging, "", stop.kana, stop.romaji);
+        // Its name again, hanging where you'd look for it walking along: under the canopy, or on chains from the roof.
+        int over = y + CANOPY;
+        if (roofed) {
+            over = Integer.MAX_VALUE;
+            for (int h = y + 3; h <= y + 12 && over == Integer.MAX_VALUE; h++) if (!world.isAir(f.at(7, 3, h))) over = h;
+        }
+        if (over != Integer.MAX_VALUE) {
+            int hangAt = Math.min(over - 1, y + 3);
+            for (int h = hangAt + 1; h < over; h++) set(world, f.at(7, 3, h), Blocks.CHAIN.getDefaultState());
+            BlockPos hanging = f.at(7, 3, hangAt);
+            int rotation = Math.floorMod(Math.round(f.along.asRotation() / 22.5f), 16);
+            set(world, hanging, Blocks.DARK_OAK_HANGING_SIGN.getDefaultState().with(Properties.ROTATION, rotation));
+            if (world.getBlockEntity(hanging) instanceof HangingSignBlockEntity) sign(world, hanging, "", stop.kana, stop.romaji);
+        }
         // The ticket machine, by the way down.
         BlockPos machine = f.at(LENGTH - 2, inner, y);
         // Its lit sign says what it is; the screen, slots and outlet face the platform.
