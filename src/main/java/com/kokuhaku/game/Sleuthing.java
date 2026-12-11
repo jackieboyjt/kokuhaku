@@ -82,7 +82,7 @@ final class Sleuthing {
                 her.glasses() == Traits.Glasses.YES
                         ? new Object[]{"park", "in the park", Thing.LENS, 0, "A lens from a pair of glasses, lying in the grass, and beside it the tiny screw that held it in. She was here, and she can't see much without these. She wears glasses."}
                         : new Object[]{"park", "in the park", Thing.LENS_CASE, 0, "A contact lens case, the left cap screwed on crooked, as if she'd put them in here in a hurry. Whoever dropped it wears contacts. She doesn't wear glasses."},
-                {clubRoom, inClub, Thing.PHOTO, 0, "A photograph of you on your first day at the gate, dropped between the desks. The girls around you have had their faces scratched out with the point of a compass, over and over. "
+                {clubRoom, inClub, Thing.PHOTO, 0, "A photograph of you on your first day at the gate, dropped face down on the floor. The girls around you have had their faces scratched out with the point of a compass, over and over. "
                         + "Yours is circled in red. On the back, in pencil, one letter: " + her.firstName().charAt(0) + "."},
         };
         // Which of the first two comes first is the seed's call, as it is for the other girl's.
@@ -97,7 +97,7 @@ final class Sleuthing {
     /** A hair clip with her hair still caught in it, somewhere she spends her afternoons. */
     private static Object[] clip(Student who, String clubRoom, String inClub) {
         String colour = who.hair().label().toLowerCase();
-        return new Object[]{clubRoom, inClub, Thing.CLIP, who.hair().ordinal(), "A hair clip with a pink star on it, kicked under the desks. A few strands are still caught in the spring, "
+        return new Object[]{clubRoom, inClub, Thing.CLIP, who.hair().ordinal(), "A hair clip with a pink star on it, kicked into a corner. A few strands are still caught in the spring, "
                 + colour + ". Whoever lost it has " + colour + " hair."};
     }
 

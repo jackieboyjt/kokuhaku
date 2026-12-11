@@ -79,7 +79,7 @@ final class Sweethearts {
             new Walk("Are you still getting those notes?", "Yes.", "Show me. Whatever it says, you show me. Promise.", "I'd rather not say.", "Fine. But I'll be walking you home."),
             new Walk("If I asked you to skip school, would you?", "Yes.", "Don't. You'd only get in trouble. But thank you.", "No.", "Good. I'd have thought less of you."),
             new Walk("Do I talk too much in the morning?", "Never.", "That's the right answer. Remember it.", "A little.", "I'll stop. ...I won't stop."),
-            new Walk("Coffee or tea?", "Coffee.", "We have nothing in common. Keep walking.", "Tea.", "Good. The machine by the gate does it for a hundred and thirty."),
+            new Walk("Coffee or tea?", "Coffee.", "We have nothing in common. Keep walking.", "Tea.", "Good. The machine in the entrance hall does it for a hundred and thirty."),
             new Walk("What did you dream about?", "You.", "That's so bad. Say it again.", "Nothing.", "Then I'll have to try harder."),
             new Walk("Do you like the rain?", "I do.", "Then you can carry the umbrella.", "I hate it.", "Then we're staying under this one together."),
             new Walk("Are you embarrassed to be seen with me?", "Never.", "Good. You'd be the first.", "A bit.", "Honestly, same. It's the shoes."),
