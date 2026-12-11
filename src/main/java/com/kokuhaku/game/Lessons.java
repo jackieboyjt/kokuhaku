@@ -100,7 +100,7 @@ public final class Lessons {
                     {"Who is your class representative chosen by?", "The class", "The head teacher", "The caretaker", "Their parents"},
                     {"What should you do if you're going to be absent?", "Tell the school", "Nothing", "Send a friend", "Leave a note on the gate"},
                     {"What do you say to a teacher in the morning?", "Good morning", "Goodbye", "Welcome back", "Thank you for the food"},
-                    {"How often do class duties rotate?", "Every week", "Every year", "Every lesson", "Never"},
+                    {"How often does class duty pass to the next pair?", "Every day", "Every year", "Every lesson", "Never"},
                     {"What should you do if you see something strange at school?", "Report it to a teacher", "Keep it to yourself", "Take it home", "Post it in the class chat"},
                     {"What goes in the suggestion box?", "Ideas for the class", "Lost property", "Homework", "Money"}}),
             Map.entry("Japanese", new String[][]{
