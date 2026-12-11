@@ -15,9 +15,9 @@ final class Rumours {
             List.of("Some parents have started keeping their kids at home.", "The teachers keep having meetings. Nobody says what about.",
                     "The PTA sent a letter home. My dad read it twice and put it in the drawer.", "Somebody wrote something on the shoe lockers. The caretaker scrubbed it off before anyone could read it."),
             List.of("My mum picks me up now. She won't tell me why.", "Half the class sits with their backs to the wall these days.",
-                    "There's a police car parked by the konbini every night now.", "Nobody's signed up for cleaning duty in the old wing. Nobody."),
+                    "There's a police car parked by the konbini every night now.", "Nobody's signed up for cleaning duty on the top floor. Nobody."),
             List.of("Nobody walks home alone any more. Nobody talks about it either.", "The caretaker's put new locks on everything. They don't seem to help.",
-                    "The class chat's gone quiet. Everyone's reading, nobody's typing.", "They've stopped doing the attendance out loud."),
+                    "The class chat's gone quiet. Everyone's reading, nobody's typing.", "At registration they just skip the gaps now. Nobody looks up."),
             List.of("I think we all know it isn't over.", "I've stopped counting the empty desks.",
                     "My little brother asked if I'm going to die. I said don't be stupid. I didn't sleep.", "Someone's left a paper crane on every empty desk. Nobody saw who."));
 

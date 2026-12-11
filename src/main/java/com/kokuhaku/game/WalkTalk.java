@@ -124,7 +124,7 @@ final class WalkTalk {
                 new Step(0, "Look, I'm not supposed to say this. Check your shoe locker. Entrance hall, right where we're headed. People leave things.", List.of()),
                 new Step(0, "If it's what I think it is, don't throw it away. Ask around. Find out who it was before she does anything. You've got a month.", List.of()),
                 new Step(0, "And get home before curfew, sleep in your own bed, and lock your front door. Hold your key and right-click it. Every night. I mean it.", List.of()),
-                new Step(0, "Oh, and eat. Drink more than you think you need: machines by the gate, lunch in the hall. And cross at the white lines. Cars don't stop for anybody round here. See you in class.", List.of()));
+                new Step(0, "Oh, and eat. Drink more than you think you need: there's a machine in the entrance hall, and lunch in the hall. And cross at the white lines. Cars don't stop for anybody round here. See you in class.", List.of()));
     }
 
     /** She walks you in herself now. */

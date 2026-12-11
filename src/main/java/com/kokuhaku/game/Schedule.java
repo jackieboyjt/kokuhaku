@@ -104,7 +104,7 @@ public final class Schedule {
         }).get(weekday);
     }
 
-    /** Twelve numbered rooms: 01-06 on the ground floor, 07-12 upstairs. 0 = no room (the gym). */
+    /** Twelve numbered rooms (see School): 01-04 and 09-12 classrooms, 05 the lab, 06 art, 07 music, 08 home economics. 0 = no room (the gym). */
     public static final int ROOMS = 12, HOMEROOM_2A = 9;
 
     /** Where 2-A has a subject. */
@@ -161,7 +161,7 @@ public final class Schedule {
         return day % 2 == 1;
     }
 
-    /** Every other Science is in the lab upstairs, and every other Home Economics in the kitchens. */
+    /** Every other Science and Home Economics is a practical: at the lab's benches, or at the stoves in the home economics room. */
     public static boolean practical(String subject, int day) {
         return day % 2 == 0 && (subject.equals("Science") || subject.equals("Home Economics"));
     }
@@ -171,7 +171,7 @@ public final class Schedule {
     }
 
     public static String room(String subject, int day) {
-        if (practical(subject, day)) return subject.equals("Science") ? "the lab, upstairs" : "the kitchens";
+        if (practical(subject, day)) return subject.equals("Science") ? "the lab, Room 05" : "the kitchen, Room 08";
         int n = roomNumber(subject);
         return n == 0 ? (swimming(day) ? "the pool" : "the court") : "Room " + roomKey(n);
     }

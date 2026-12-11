@@ -3358,7 +3358,7 @@ public final class RunManager {
         Whispers.foundClue();
         boolean first = s.found.stream().filter(id -> s.mystery().clue(id).kind() == Kind.TRAIT).count() == 1 && held.kind() == Kind.TRAIT;
         announce(p, "", "Clue added to your bag", 0);
-        if (first) later(80, () -> announce(p, "That's your first real clue.", "Hold it up against what you know of the girls: nobody's keeping track for you. When only one fits, go and say it to her face.", 0));
+        if (first) later(80, () -> announce(p, "That's your first real clue.", "Hold it up against what you know of the girls, and cross off on the board in your bedroom whoever it can't be. When only one fits, go and say it to her face.", 0));
     }
 
     /** From your bag: the next person you talk to, you'll ask about her. */
@@ -3694,7 +3694,7 @@ public final class RunManager {
         }
         int food = Body.food(s, p), water = Body.water(s, p);
         if (Math.min(food, water) < Body.LOW) {
-            return water <= food ? tier(s, "You need a drink. Vending machines by the gate, the station, the shops, the park and the beach.", "Get a drink.", "You're shaking.", "When did you last drink anything?")
+            return water <= food ? tier(s, "You need a drink. Vending machines in the school's entrance hall, and at the station, the shops, the park and the beach.", "Get a drink.", "You're shaking.", "When did you last drink anything?")
                     : tier(s, "You need to eat. Lunch in the hall, or the places in town.", "Get something to eat.", "You're shaking.", "When did you last eat?");
         }
         if (m >= Schedule.AFTER_SCHOOL && s.yen < 0) return tier(s, "You owe " + Schedule.yen(-s.yen) + ". Work a shift at the shop by the station.", "You owe " + Schedule.yen(-s.yen) + ".", "You're in debt.", "You owe.");

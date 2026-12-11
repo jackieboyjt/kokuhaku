@@ -19,7 +19,7 @@ final class FirstDays {
         int m = s.minute;
         String text = null;
         if (s.day == 1 && m == Schedule.AFTER_SCHOOL + 15) {
-            text = s.found.contains(0) ? "that note in your locker. don't laugh it off. someone in our class wrote it and they meant it"
+            text = s.found.contains(0) ? "that note in your locker. don't laugh it off. someone in our year wrote it and they meant it"
                     : "check your shoe locker before you go home. there's something in it, i saw the corner sticking out";
         } else if (s.day == 1 && m == Schedule.AFTER_SCHOOL + 18) {
             text = "if it was me i'd keep anything weird. who said what, where people go after school. it adds up";

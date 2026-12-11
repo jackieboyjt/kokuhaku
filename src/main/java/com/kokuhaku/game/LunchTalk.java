@@ -32,7 +32,7 @@ final class LunchTalk {
             new Back("My brother says this place had a pool once.", "It still has a pool. That's not what he means, is it?"),
             new Back("The vending machine ate my money again.", "It's the only one in this school getting fed properly."));
     private static final List<Back> UNEASY = List.of(
-            new Back("Did you see the empty desk in Room 04?", "Don't. Not while I'm eating."),
+            new Back("Did you see the flowers on that empty desk?", "Don't. Not while I'm eating."),
             new Back("My mum wants me home before dark now.", "Everybody's mum does."),
             new Back("Someone was standing at the gate last night.", "Someone's always standing at the gate. Eat your lunch."),
             new Back("Do you ever feel like it's too quiet in here?", "It's a room full of people. ...Yeah. I know what you mean."));
