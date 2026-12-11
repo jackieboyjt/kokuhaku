@@ -11,7 +11,7 @@ A horror and mystery game built on Minecraft 1.20.1 (Fabric). Play alone or with
 | ![The phone, as a ghost sees the class chat](docs/screenshots/phone.png) | ![A message arriving while you walk](docs/screenshots/notification.png) |
 | *The phone. The dead can still post, a few words at a time.* | *Messages drop in at the top of the screen.* |
 | ![Your bedroom](docs/screenshots/bedroom.png) | |
-| *Your room. Lock the door at night.* | |
+| *Your room. Lock the front door at night.* | |
 
 ## Playing
 
