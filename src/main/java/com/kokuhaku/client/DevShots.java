@@ -179,7 +179,7 @@ public final class DevShots {
                 case 470 -> {
                     client.setScreen(null);
                     var server = client.getServer();
-                    server.execute(() -> server.getPlayerManager().getPlayerList().get(0).networkHandler.requestTeleport(-591.5, 25, -61.5, 90f, 0f));
+                    server.execute(() -> server.getPlayerManager().getPlayerList().get(0).networkHandler.requestTeleport(-574.5, 25, -100.5, 90f, 0f));
                 }
                 case 500, 530 -> take();
                 case 505 -> client.setScreen(new TimetableScreen());

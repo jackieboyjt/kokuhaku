@@ -31,7 +31,7 @@ public final class Teachers {
     /** Their skins come after the students' and the townsfolks'. */
     private static final int FIRST_SKIN = Roster.TOTAL + 12;
     private static final int MORNING = 7 * 60 + 40, GOES_BACK = 18 * 60 + 30, MAKE_UP_MINUTES = 60, DAYS_BETWEEN_MAKE_UPS = 2, GROUPS = Schedule.GROUPS;
-    private static final String STAFF_ROOM = "center:11";
+    private static final String STAFF_ROOM = "staff_room";
     private static final String HOW = "How am I doing?", MAKE_UP = "Can I make up for it?", ABOUT = "Can you tell me about one of the girls?", HARUKA = "Who was Haruka?";
     private static final String[] HARUKA_LINES = {
             "Where did you hear that name? ...She was a student here. Three years ago. She was a nice girl. That's all I'm going to say.",

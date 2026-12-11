@@ -1635,7 +1635,7 @@ public final class RunManager {
     }
 
     private static boolean isAtSchool(ServerPlayerEntity p) {
-        return p.getX() > -620 && p.getX() < -500 && p.getZ() > -135 && p.getZ() < 0;
+        return p.getX() > -640 && p.getX() < -500 && p.getZ() > -135 && p.getZ() < 0;
     }
 
     /** Your answers are in. Wrong ones cost strikes, and two or more mean detention. */
@@ -1940,7 +1940,7 @@ public final class RunManager {
         p.teleport(p.getServerWorld(), at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 90f, 0f);
         if ("auto".equals(System.getenv("KOKUHAKU_PEEK"))) {
             later(50, () -> {
-                BlockPos out = town.graph.pos(town.graph.nearest(new Vec3d(-622.5, 23, -83.5)));
+                BlockPos out = town.graph.pos(town.graph.nearest(new Vec3d(-626.5, 22, -83.5)));
                 p.teleport(p.getServerWorld(), out.getX() + 0.5, out.getY(), out.getZ() + 0.5, 90f, 0f);
             });
         }
@@ -4566,7 +4566,7 @@ public final class RunManager {
                 lessonSettled.add(p.getUuid());
                 lessonPending.add(p.getUuid());
                 Practical.start(p, s, "Science");
-                later(20, () -> Kokuhaku.LOG.info("Practical use: {}", useBlock(p, new BlockPos(-598, 33, -79))));
+                later(20, () -> Kokuhaku.LOG.info("Practical use: {}", useBlock(p, new BlockPos(-616, 31, -112))));
                 for (int delay : new int[]{50, 140, 240}) later(delay, () -> ServerPlayNetworking.send(p, Net.SHOT, PacketByteBufs.empty()));
             }
             case "kept" -> {
@@ -4724,7 +4724,7 @@ public final class RunManager {
                 later(100, () -> {
                     long sat = students(p.server).stream().filter(StudentEntity::isSittingDown).count();
                     Kokuhaku.LOG.info("LUNCH seated {} of {}", sat, students(p.server).size());
-                    p.teleport(p.getServerWorld(), -590.5, 25, -103.5, 0f, 0f);
+                    p.teleport(p.getServerWorld(), -611.5, 25, -111.5, 0f, 0f);
                 });
             });
             case "lunchtime" -> later(60, () -> {
@@ -5286,8 +5286,8 @@ public final class RunManager {
     private static void devTour(ServerPlayerEntity p, RunState s) {
         BlockPos home = town.graph.pos(homeOf(s, p).inside());
         List<double[]> spots = new ArrayList<>(List.of(
-                new double[]{-604.5, 26, -82.5, 180, 0},
-                new double[]{-601.5, 26, -63.5, 180, 5},
+                new double[]{-608.5, 26, -83.5, 90, 0},
+                new double[]{-568.5, 32, -100.5, 0, 5},
                 new double[]{-640, 40, -84, 90, 15},
                 new double[]{-693, 24, -74, 90, 5},
                 new double[]{-700, 24, -116, 180, 5},

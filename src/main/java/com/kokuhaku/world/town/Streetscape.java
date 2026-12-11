@@ -867,7 +867,7 @@ final class Streetscape {
     }
 
     /** The busy parts of town: the station, the shops, the school gate, the park, the shopping streets. */
-    private static final int[][] BUSY = {{-693, -72}, {-700, -120}, {-604, -82}, {-526, -124}, {-680, -140}, {-735, -95}, {-700, -200}, {-760, -120}};
+    private static final int[][] BUSY = {{-693, -72}, {-700, -120}, {-626, -83}, {-526, -124}, {-680, -140}, {-735, -95}, {-700, -200}, {-760, -120}};
 
     private static boolean busy(int x, int z, int within) {
         for (int[] b : BUSY) if (Math.abs(b[0] - x) + Math.abs(b[1] - z) < within) return true;

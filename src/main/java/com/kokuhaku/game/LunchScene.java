@@ -5,6 +5,7 @@ import com.kokuhaku.entity.StudentEntity;
 import com.kokuhaku.game.WalkScene.Answer;
 import com.kokuhaku.game.WalkScene.Step;
 import com.kokuhaku.net.Net;
+import com.kokuhaku.world.town.School;
 import com.kokuhaku.world.town.Town;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -57,10 +58,10 @@ final class LunchScene {
     /** How much is left on your tray after each mouthful. */
     private static final float[] BITES = {0.25f, 0.2f, 0.13f, 0f};
     private static final Random RANDOM = new Random();
-    private static final float TURN_PER_TICK = 10f, MOST_NECK = 80f, TO_THE_COUNTER = -90f;
-    private static final int WEST = -601, EAST = -585, NORTH = -120, SOUTH = -102, FLOOR = 25, CEILING = 29;
+    private static final float TURN_PER_TICK = 10f, MOST_NECK = 80f, TO_THE_COUNTER = School.TO_THE_COUNTER;
+    private static final int WEST = School.CAFE_X1, EAST = School.CAFE_X2, NORTH = School.HATCH_Z, SOUTH = School.CAFE_Z2, FLOOR = School.F1, CEILING = School.F1 + 4;
     private static final double LAY_FROM = 48;
-    private static final double COUNTER_X = -585.5, COUNTER_Z = -114.5;
+    private static final double COUNTER_X = School.COUNTER_X, COUNTER_Z = School.COUNTER_Z;
 
     private static final class Scene {
         ServerPlayerEntity player;

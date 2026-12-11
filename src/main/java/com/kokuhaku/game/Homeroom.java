@@ -47,7 +47,7 @@ public final class Homeroom {
     private static final float FACE_BOARD = 180f, FACE_CLASS = 0f, MOST_NECK = 75f, TURN_PER_TICK = 9f;
     private static final double BEHIND_CHAIR = 0.85, TOO_CLOSE = 3.5;
     /** Your desk: the window side at the back, and anyone with you beside or in front of you. */
-    private static final Vec3d YOUR_DESK = new Vec3d(-606.5, 32, -41.5);
+    private static final Vec3d YOUR_DESK = com.kokuhaku.world.town.School.YOUR_DESK;
     private static final String[] FLOWERS = {"potted_white_tulip", "potted_oxeye_daisy", "potted_azure_bluet", "potted_lily_of_the_valley"};
     private static final String[] NOTICES = {
             "The library wants its books back. You know who you are.",
@@ -134,8 +134,8 @@ public final class Homeroom {
         List<Town.Seat> seats = town.seats.get(Schedule.roomKey(room));
         if (seats == null) return List.of();
         List<Town.Seat> chairs = new ArrayList<>(seats.stream().filter(seat -> seat.chair() != null).toList());
-        // 2-A's windows are to the west, 2-B's to the east.
-        boolean windowsWest = room == Schedule.HOMEROOM_2A;
+        // Both rooms have their windows to the west.
+        boolean windowsWest = true;
         chairs.sort(Comparator.<Town.Seat>comparingDouble(seat -> windowsWest ? -seat.chair().x : seat.chair().x).thenComparingDouble(seat -> seat.chair().z));
         if (room == Schedule.HOMEROOM_2A) {
             chairs.removeAll(yours(town, party));

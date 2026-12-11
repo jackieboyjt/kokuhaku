@@ -58,7 +58,8 @@ public final class Mannerisms {
     /** Drips off her while she's wet: one in this many ticks, and how near you have to be to hear a knock. */
     private static final int DRIP_ONE_IN = 3;
     private static final double KNOCK_HEARD = 28;
-    private static final int LUNCH_SLOT = 120, HALL_FLOOR = 25, HALL_WEST = -601, HALL_EAST = -585, HALL_NORTH = -120, HALL_SOUTH = -102;
+    private static final int LUNCH_SLOT = 120, HALL_FLOOR = com.kokuhaku.world.town.School.F1, HALL_WEST = com.kokuhaku.world.town.School.CAFE_X1,
+            HALL_EAST = com.kokuhaku.world.town.School.CAFE_X2, HALL_NORTH = com.kokuhaku.world.town.School.HATCH_Z, HALL_SOUTH = com.kokuhaku.world.town.School.CAFE_Z2;
 
     /** Everyone goes from one thing to the next at their own pace, so each of them keeps track of how far they've got. */
     private static final class Easing {

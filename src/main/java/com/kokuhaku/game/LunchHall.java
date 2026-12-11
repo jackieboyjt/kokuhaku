@@ -28,13 +28,13 @@ import java.util.Random;
  */
 final class LunchHall {
     static final int YOUR_TABLE = 1, COOK_SKIN = Roster.TOTAL + 21;
-    private static final int YOUR_CHAIR_X = -598, AT_YOUR_TABLE = 5;
+    private static final int YOUR_CHAIR_X = com.kokuhaku.world.town.School.YOUR_LUNCH_X, AT_YOUR_TABLE = 5;
     private static final String TAG = "kokuhaku_food";
     /** What people have in front of them. */
     private static final String[] MAINS = {"minecraft:mushroom_stew", "minecraft:cooked_porkchop", "minecraft:rabbit_stew", "minecraft:bread", "minecraft:cooked_chicken", "minecraft:beetroot_soup", "minecraft:baked_potato"};
     private static final String[] SIDES = {"minecraft:apple", "minecraft:cookie", "minecraft:sweet_berries", "minecraft:carrot", "minecraft:dried_kelp"};
-    private static final double COOK_X = -582.5, COOK_Y = 25, COOK_Z = -114.5;
-    private static final float COOK_FACES = 90f, NECK = 14f;
+    private static final double COOK_X = com.kokuhaku.world.town.School.COOK_X, COOK_Y = com.kokuhaku.world.town.School.F1, COOK_Z = com.kokuhaku.world.town.School.COOK_Z;
+    private static final float COOK_FACES = com.kokuhaku.world.town.School.COOK_YAW, NECK = 14f;
 
     private static int plannedDay = -1;
     private static final Map<Integer, Town.LunchSeat> seatOf = new HashMap<>();

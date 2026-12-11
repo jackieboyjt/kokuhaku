@@ -2,6 +2,7 @@ package com.kokuhaku.game;
 
 import com.kokuhaku.Kokuhaku;
 import com.kokuhaku.net.Net;
+import com.kokuhaku.world.town.School;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.block.BlockState;
@@ -21,8 +22,8 @@ import java.util.UUID;
  * own menus come into it.
  */
 public final class Practical {
-    private static final int LAB_WEST = -609, LAB_EAST = -593, LAB_NORTH = -92, LAB_SOUTH = -70, UPSTAIRS = 30;
-    private static final int KITCHEN_WEST = -584, KITCHEN_EAST = -568, KITCHEN_NORTH = -120, KITCHEN_SOUTH = -100;
+    /** The science lab and the home economics room (School's rooms 05 and 08), with a block's grace round each. */
+    private static final School.Slot LAB = School.ROOMS[4], KITCHEN = School.ROOMS[7];
     private static final int GIVE_UP_TICKS = 20 * 45, SAFETY_TICKS = 20 * 60, TOP_MARKS_PRIZE = 100;
 
     /** One practical for one player. Compared by identity, so an old lesson's timer can't touch a new one. */
@@ -47,8 +48,8 @@ public final class Practical {
     }
 
     public static boolean there(Vec3d p, String subject) {
-        if (subject.equals("Science")) return p.x >= LAB_WEST && p.x <= LAB_EAST && p.z >= LAB_NORTH && p.z <= LAB_SOUTH && p.y >= UPSTAIRS;
-        return p.x >= KITCHEN_WEST && p.x <= KITCHEN_EAST && p.z >= KITCHEN_NORTH && p.z <= KITCHEN_SOUTH && p.y < UPSTAIRS;
+        School.Slot r = subject.equals("Science") ? LAB : KITCHEN;
+        return p.x >= r.x1() - 1 && p.x <= r.x2() + 2 && p.z >= r.z1() - 1 && p.z <= r.z2() + 2 && p.y >= r.y() - 1 && p.y < r.y() + 4;
     }
 
     static void start(ServerPlayerEntity p, RunState s, String subject) {
