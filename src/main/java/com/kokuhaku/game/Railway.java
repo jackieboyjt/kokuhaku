@@ -193,6 +193,8 @@ public final class Railway {
         platform(world, STOP_WEST, STOP_EAST, FESTIVAL_Z + STOP_FROM_MARKER, FESTIVAL_Z + STOP_FROM_MARKER + STOP_LENGTH, STOP_EAST, FESTIVAL_NAME);
         platform(world, STOP_WEST, STOP_EAST, SNOW_Z + STOP_FROM_MARKER, SNOW_Z + STOP_FROM_MARKER + STOP_LENGTH, STOP_EAST, SNOW_NAME);
         Stations.build(world);
+        // The line's way was cut through the trees: what it left of them comes down too.
+        com.kokuhaku.world.town.Town.pruneTrees(world);
     }
 
     private static void keepAwake(ServerWorld world) {

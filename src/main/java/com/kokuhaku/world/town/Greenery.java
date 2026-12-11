@@ -78,6 +78,8 @@ final class Greenery {
 
     static void grow(ServerWorld world) {
         long started = System.currentTimeMillis();
+        TREES.clear();
+        TREE_BLOCKS.clear();
         Greenery g = new Greenery(world);
         g.survey();
         int faces = g.weather();
@@ -196,6 +198,81 @@ final class Greenery {
         return segs;
     }
 
+    // ---------------------------------------------------------------- the trees, once everything else is built
+
+    /** How far from its trunk a tree's blocks can reach, and how high. */
+    private static final int REACH = 7, HEIGHT = 22;
+    /** Every tree grown this run: its blocks, and what each one is, to see later whether anything's been built through it. */
+    private static final List<long[]> TREES = new ArrayList<>();
+    private static final List<Block[]> TREE_BLOCKS = new ArrayList<>();
+
+    private BlockState[] around(BlockPos base) {
+        BlockState[] was = new BlockState[(2 * REACH + 1) * (2 * REACH + 1) * HEIGHT];
+        int i = 0;
+        for (int dx = -REACH; dx <= REACH; dx++) for (int dz = -REACH; dz <= REACH; dz++) for (int dy = 0; dy < HEIGHT; dy++) was[i++] = world.getBlockState(cursor.set(base.getX() + dx, base.getY() + dy, base.getZ() + dz));
+        return was;
+    }
+
+    private void grown(BlockPos base, BlockState[] before) {
+        List<Long> at = new ArrayList<>();
+        List<Block> blocks = new ArrayList<>();
+        int i = 0;
+        for (int dx = -REACH; dx <= REACH; dx++) for (int dz = -REACH; dz <= REACH; dz++) for (int dy = 0; dy < HEIGHT; dy++) {
+            BlockState now = world.getBlockState(cursor.set(base.getX() + dx, base.getY() + dy, base.getZ() + dz));
+            if (now != before[i++] && !now.isAir()) {
+                at.add(cursor.asLong());
+                blocks.add(now.getBlock());
+            }
+        }
+        TREES.add(at.stream().mapToLong(Long::longValue).toArray());
+        TREE_BLOCKS.add(blocks.toArray(Block[]::new));
+    }
+
+    /**
+     * Once the rest of the town is built, and again once the railway's through: a tree something's since been built
+     * through, or cut back for, comes out altogether rather than stand there sliced; then whatever else was left
+     * hanging is tidied away.
+     */
+    static void prune(ServerWorld world) {
+        long started = System.currentTimeMillis();
+        int felled = 0;
+        BlockPos.Mutable m = new BlockPos.Mutable();
+        boolean[] cut = new boolean[TREES.size()];
+        for (int t = 0; t < TREES.size(); t++) {
+            long[] at = TREES.get(t);
+            Block[] was = TREE_BLOCKS.get(t);
+            if (at.length == 0) continue;
+            // Cut: its trunk built through, or more of its crown gone than a few leaves.
+            int logs = 0, leaves = 0, crown = 0;
+            for (int i = 0; i < at.length; i++) {
+                // Another tree of the grove grown into it isn't a cut.
+                BlockState now = world.getBlockState(m.set(at[i]));
+                boolean gone = !now.isOf(was[i]) && !(now.getBlock() instanceof LeavesBlock) && !now.isIn(net.minecraft.registry.tag.BlockTags.LOGS);
+                boolean leaf = was[i] instanceof LeavesBlock;
+                if (leaf) crown++;
+                if (gone && leaf) leaves++;
+                else if (gone) logs++;
+            }
+            cut[t] = logs > 0 || leaves > Math.max(3, crown / 12);
+        }
+        // What the trees left standing are made of stays, where a felled one's crown ran into theirs.
+        java.util.Set<Long> standing = new java.util.HashSet<>();
+        for (int t = 0; t < TREES.size(); t++) if (!cut[t]) for (long p : TREES.get(t)) standing.add(p);
+        for (int t = 0; t < TREES.size(); t++) {
+            if (!cut[t]) continue;
+            long[] at = TREES.get(t);
+            Block[] was = TREE_BLOCKS.get(t);
+            for (int i = 0; i < at.length; i++) {
+                if (!standing.contains(at[i]) && world.getBlockState(m.set(at[i])).isOf(was[i])) world.setBlockState(m, Blocks.AIR.getDefaultState(), Block.NOTIFY_LISTENERS | Block.FORCE_STATE);
+            }
+            TREES.set(t, new long[0]);
+            felled++;
+        }
+        int[] loose = Tidy.sweep(world);
+        com.kokuhaku.Kokuhaku.LOG.info("Town tidied: {} trees something was built through taken out; {} hanging leaves and logs, {} loose ivy and {} other loose bits cleared, {} leaves kept from falling, in {} ms",
+                felled, loose[0], loose[1], loose[2], loose[3], System.currentTimeMillis() - started);
+    }
+
     /** True if every column within r of here is open lawn at this level, with no paths and nothing overhead. */
     private boolean clearing(int x, int z, int r, boolean solid) {
         int y = lawn[at(x, z)];
@@ -234,9 +311,13 @@ final class Greenery {
                 // Groves where the noise is high; scattered trees elsewhere; the flowers come in drifts of one or two kinds.
                 double grove = groves.sample(x / 48.0, z / 48.0), drift = drifts.sample(x / 22.0, z / 22.0);
                 int roll = random.nextInt(1000);
-                if (!path[i] && roll < (grove > 0.3 ? 40 : grove > 0 ? 8 : 2) && clearing(x, z, 2, true) && open(x, z, 4, y) && !nearDoor(x, y + 1, z, 4)) {
+                if (!path[i] && roll < (grove > 0.3 ? 40 : grove > 0 ? 8 : 2) && clearing(x, z, 2, true) && open(x, z, 4, y) && !nearDoor(x, y + 1, z, 4)
+                        // Not where the railway's cut through, or its stops: they'd only fell it.
+                        && !com.kokuhaku.game.Railway.nearTrack(x, z, 12)) {
                     RegistryKey<ConfiguredFeature<?, ?>> kind = GROVE[Math.floorMod((int) Math.floor(grove * 7 + x / 37 + z / 41), GROVE.length)];
+                    BlockState[] before = around(above);
                     if (features.getOrEmpty(kind).map(f -> f.generate(world, world.getChunkManager().getChunkGenerator(), random, above)).orElse(false)) {
+                        grown(above, before);
                         counts[0]++;
                         continue;
                     }

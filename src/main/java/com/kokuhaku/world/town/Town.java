@@ -159,6 +159,12 @@ public final class Town {
             for (BlockPos at : vendingMachines) if (School.onLot(at.getX(), at.getZ())) placeVending(at);
         }
         if (world != null && System.getenv("KOKUHAKU_SCHOOL_DUMP") != null) SchoolBuilder.dump(world, graph, System.getenv("KOKUHAKU_SCHOOL_DUMP"));
+        if (world != null) Greenery.prune(world);
+    }
+
+    /** Trees something's been built through since they were grown, and leaves left hanging, cleared away. */
+    public static void pruneTrees(ServerWorld world) {
+        Greenery.prune(world);
     }
 
     /**
