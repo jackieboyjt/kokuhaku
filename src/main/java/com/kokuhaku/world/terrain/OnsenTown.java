@@ -316,7 +316,7 @@ final class OnsenTown extends Hamlets.Hamlet {
         // Over the ground floor, a little tiled roof; above, a balcony on each floor with its rail.
         for (int u = -1; u <= fr.len; u++) {
             int[] out = fr.at(u, -1);
-            p.set(out[0], f + 3, out[1], Blocks.DEEPSLATE_TILE_STAIRS.getDefaultState().with(StairsBlock.FACING, front.getOpposite()));
+            p.set(out[0], f + 3, out[1], com.kokuhaku.block.HouseBlocks.kawara(front, 0, 2));
             for (int s = 1; s < storeys; s++) {
                 int floor = f + 4 * s;
                 if (u < 0 || u >= fr.len) continue;

@@ -567,6 +567,15 @@ final class Hamlets {
             };
         }
 
+        /** The kawara this roof is laid in: grey ibushi tiles, or brown or blue glazed ones where it was tin. */
+        int colour() {
+            return switch (this) {
+                case THATCH, TILE -> 0;
+                case RED_TIN -> 2;
+                case BLUE_TIN -> 1;
+            };
+        }
+
         BlockState full() {
             return switch (this) {
                 case THATCH -> Blocks.MUDDY_MANGROVE_ROOTS.getDefaultState();
@@ -756,7 +765,7 @@ final class Hamlets {
             for (int i = -1; i <= (frontAxis == Direction.Axis.Z ? x1 - x0 + 1 : z1 - z0 + 1); i++) {
                 int ex = frontAxis == Direction.Axis.Z ? x0 + i : dx + front.getOffsetX();
                 int ez = frontAxis == Direction.Axis.Z ? dz + front.getOffsetZ() : z0 + i;
-                p.set(ex, f + 4, ez, Blocks.DEEPSLATE_TILE_STAIRS.getDefaultState().with(StairsBlock.FACING, front.getOpposite()));
+                p.set(ex, f + 4, ez, HouseBlocks.kawara(front, roof.colour(), 2));
             }
         }
         // The roof.
@@ -834,31 +843,33 @@ final class Hamlets {
     }
 
     /**
-     * A gabled roof with its ridge along x (or z): the slopes in stairs, the triangle at each end filled in with the
-     * wall's own stuff between the walls' lines.
+     * A gabled roof with its ridge along x (or z), laid the way the town's are: kawara in half-block courses from eaves
+     * that show the tiles' round ends up to a ridge of round tiles, grey ibushi tiles, or blue or brown glazed ones where
+     * it used to be tin. The triangle at each end is filled in with the wall's own stuff between the walls' lines.
      */
     static void gableRoof(Country.Plot p, int x0, int z0, int x1, int z1, int y, boolean alongX, Roof roof, BlockState gable, int wallA, int wallB) {
         int lo = alongX ? z0 : x0, hi = alongX ? z1 : x1, from = alongX ? x0 : z0, to = alongX ? x1 : z1;
-        for (int k = 0; ; k++) {
-            int a = lo + k, b = hi - k;
-            if (a > b) break;
-            int yy = y + k;
+        int colour = roof.colour();
+        Direction toLo = alongX ? Direction.NORTH : Direction.WEST, toHi = toLo.getOpposite();
+        Direction.Axis ridge = alongX ? Direction.Axis.X : Direction.Axis.Z;
+        int top = (hi - lo) / 2;
+        for (int c = lo; c <= hi; c++) {
+            int d = Math.min(c - lo, hi - c), lv = d + 1;
+            int yy = y + (lv - 1) / 2;
+            int shape = lv == 1 ? 2 : (lv - 1) % 2 == 0 ? 0 : 1;
+            Direction down = c - lo < hi - c ? toLo : toHi;
+            if (c - lo == hi - c) down = toLo;
             for (int t = from; t <= to; t++) {
-                if (a == b) {
-                    set(p, alongX, t, yy, a, roof.full());
-                    set(p, alongX, t, yy + 1, a, roof == Roof.TILE ? HouseBlocks.ridge(alongX ? Direction.Axis.X : Direction.Axis.Z, 0, false) : roof.slab());
-                    continue;
-                }
-                set(p, alongX, t, yy, a, roof.stairs().with(StairsBlock.FACING, alongX ? Direction.SOUTH : Direction.EAST));
-                set(p, alongX, t, yy, b, roof.stairs().with(StairsBlock.FACING, alongX ? Direction.NORTH : Direction.WEST));
-                if (b - a == 1) set(p, alongX, t, yy + 1, a, roof.slab());
-                if (b - a == 1) set(p, alongX, t, yy + 1, b, roof.slab());
-                // The gable ends, inside the slopes.
+                // The gable ends, under the slope.
                 if (t == wallA || t == wallB) {
-                    for (int c = a + 1; c < b; c++) set(p, alongX, t, yy, c, gable);
+                    for (int f = y; f < yy; f++) set(p, alongX, t, f, c, gable);
+                } else if (t > Math.min(wallA, wallB) && t < Math.max(wallA, wallB) && c > lo && c < hi) {
+                    for (int f = y; f < yy; f++) set(p, alongX, t, f, c, HouseBlocks.kawara(down, colour, 1));
                 }
+                set(p, alongX, t, yy, c, HouseBlocks.kawara(down, colour, shape));
+                // Round ridge tiles along the top.
+                if (d == top) set(p, alongX, t, yy + 1, c, HouseBlocks.ridge(ridge, colour, shape == 0));
             }
-            if (b - a <= 1) break;
         }
     }
 
