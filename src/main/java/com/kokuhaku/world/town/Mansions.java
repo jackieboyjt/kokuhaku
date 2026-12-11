@@ -133,7 +133,7 @@ final class Mansions {
     private void front(int wall, int z0, int z1) {
         int width = z1 - z0 + 1, mid = width / 2;
         BlockState band = Blocks.WHITE_CONCRETE.getDefaultState(), deck = Blocks.SMOOTH_STONE.getDefaultState(),
-                fin = Blocks.LIGHT_GRAY_CONCRETE.getDefaultState(), plaster = Blocks.WHITE_WOOL.getDefaultState();
+                fin = Blocks.CLAY.getDefaultState(), plaster = Blocks.WHITE_WOOL.getDefaultState();
         int balcony = wall + 1, edge = wall + 2;
         for (int f = 0; f <= FLOORS.length; f++) {
             int floor = f < FLOORS.length ? FLOORS[f] : ROOF + 1;
