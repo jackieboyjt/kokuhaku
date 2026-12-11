@@ -150,9 +150,12 @@ final class Hospital extends Hamlets.Hamlet {
         }
         if (k > 2) return AIR;
         if (outer) {
-            // The front doors, gone.
-            if (k == 0 && z == Z1 && x >= -1064 && x <= -1061 && in <= 3) return AIR;
-            boolean window = (in == 2 || in == 3) && (z == Z0 || z == Z1 ? Math.floorMod(x - X0, 3) != 0 && !partition(x) : Math.floorMod(z - Z0, 3) != 0 && z != CW && z != CE);
+            // The front doors, gone: a pair's width and a person's height, the glass over them cracked or gone.
+            if (k == 0 && z == Z1 && x >= -1063 && x <= -1062 && in <= 2) return AIR;
+            if (k == 0 && z == Z1 && x >= -1063 && x <= -1062 && in == 3) return h < 25 ? AIR : Blocks.GLASS_PANE.getDefaultState();
+            // No windows right beside the doors, so they stand in a wall of their own.
+            boolean byDoor = k == 0 && z == Z1 && x >= -1065 && x <= -1060;
+            boolean window = !byDoor && (in == 2 || in == 3) && (z == Z0 || z == Z1 ? Math.floorMod(x - X0, 3) != 0 && !partition(x) : Math.floorMod(z - Z0, 3) != 0 && z != CW && z != CE);
             if (window) return h < 70 ? AIR : h < 85 ? Blocks.GLASS_PANE.getDefaultState() : concrete(h);
             // Holes where the wall's come away.
             if (h < 2 && in < 4) return AIR;

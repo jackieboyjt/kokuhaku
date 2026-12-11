@@ -109,6 +109,20 @@ final class HospitalBuilder {
         }
     }
 
+    /** A board hung from the ceiling on chains, read from the front doors and from behind the desk alike. */
+    private void hangingSign(int x, int y, int z, String... lines) {
+        BlockPos pos = new BlockPos(x, y, z);
+        world.setBlockState(pos, Blocks.BIRCH_HANGING_SIGN.getDefaultState().with(Properties.ROTATION, 4), FLAGS);
+        if (world.getBlockEntity(pos) instanceof net.minecraft.block.entity.HangingSignBlockEntity board) {
+            SignText text = new SignText();
+            for (int i = 0; i < lines.length && i < 4; i++) text = text.withMessage(i, Text.literal(lines[i]));
+            board.setText(text, true);
+            board.setText(text, false);
+            board.setWaxed(true);
+            board.markDirty();
+        }
+    }
+
     /** A gap in the wall and the hedge opposite the crossing, a cut through the bank, and paving up to the door. */
     private void approach() {
         int north = MIDDLE - 3, south = MIDDLE + 3;
@@ -253,8 +267,11 @@ final class HospitalBuilder {
         // The front: a canopy on two pillars and a wall of glass.
         box(WEST, 23, MIDDLE - 9, WEST, 26, MIDDLE + 9, pane(false));
         box(WEST, 22, MIDDLE - 9, WEST, 22, MIDDLE + 9, PLINTH);
-        box(WEST, 22, MIDDLE - 3, WEST, 25, MIDDLE + 3, AIR);
-        box(WEST, 26, MIDDLE - 3, WEST, 26, MIDDLE + 3, TRIM);
+        // The doors: a person's height and three wide, in a dark frame, the glass carrying on over them.
+        box(WEST, 22, MIDDLE - 2, WEST, 24, MIDDLE - 2, TRIM);
+        box(WEST, 22, MIDDLE + 2, WEST, 24, MIDDLE + 2, TRIM);
+        box(WEST, 24, MIDDLE - 1, WEST, 24, MIDDLE + 1, TRIM);
+        box(WEST, 22, MIDDLE - 1, WEST, 23, MIDDLE + 1, AIR);
         box(WEST - 8, 27, MIDDLE - 5, WEST - 1, 27, MIDDLE + 5, Blocks.SMOOTH_QUARTZ_SLAB.getDefaultState().with(SlabBlock.TYPE, SlabType.BOTTOM));
         box(WEST - 8, 26, MIDDLE - 5, WEST - 1, 26, MIDDLE - 5, TRIM);
         box(WEST - 8, 26, MIDDLE + 5, WEST - 1, 26, MIDDLE + 5, TRIM);
@@ -287,12 +304,15 @@ final class HospitalBuilder {
         // A drinks machine against the west wall, facing the seats.
         set(WEST + 2, y, MIDDLE - 9, com.kokuhaku.block.MachineBlocks.facing(com.kokuhaku.block.MachineBlocks.DRINK_WHITE, Direction.EAST));
         set(WEST + 2, y + 1, MIDDLE - 9, com.kokuhaku.block.MachineBlocks.top(Direction.EAST, true));
-        sign(-607, 25, MIDDLE - 6, Direction.WEST, "Reception");
-        sign(-607, 25, MIDDLE + 6, Direction.WEST, "Wards", "101 - 106", "Stairs at end");
+        // Hung from the ceiling over each desk: there's no wall behind them to fix them to.
+        hangingSign(-606, 26, MIDDLE - 6, "Reception");
+        hangingSign(-606, 26, MIDDLE + 6, "Wards", "101 - 106", "Stairs at end");
         // The way through to the corridor stays open; the rest of that wall has notice boards.
         box(-600, 22, NORTH + 1, -600, 26, MIDDLE - 3, PLASTER);
         box(-600, 22, MIDDLE + 3, -600, 26, SOUTH - 1, PLASTER);
-        box(-600, 22, MIDDLE - 2, -600, 26, MIDDLE + 2, AIR);
+        // The corridor's as wide as the hall: the wall closes in round a doorway a person's size.
+        box(-600, 22, MIDDLE - 2, -600, 26, MIDDLE + 2, PLASTER);
+        box(-600, 22, MIDDLE - 1, -600, 24, MIDDLE + 1, AIR);
     }
 
     /**
