@@ -3,6 +3,40 @@
 Kokuhaku runs on Minecraft 1.20.1 (Fabric), launched through Prism Launcher.
 Versions before 1.3.0 weren't tagged at the time; their entries were written up afterwards.
 
+## 1.7.5 — 11 December 2026
+
+### New
+
+- **A new school.** The old school is gone. In its place is a proper four-storey high school: two blocks around a courtyard, joined by glass bridges on every floor and a covered walkway on the ground.
+  - The front block has the entrance and shoe lockers, the cafeteria, the staff room, the nurse, the library, the lab, home economics, art, music and computer rooms.
+  - The classroom block has twelve classrooms with balconies facing south.
+  - Outside there's a forecourt with a gate, flags, cherry trees and a bike shed, and a fenced roof you can get up to.
+  - The vending machine is in the entrance hall now, and it does tea.
+- **Stairs that work.** Students take the stairs between floors instead of walking into the upstairs windows, and they keep to the left so people going up pass people coming down.
+- **Practicals at the benches.** In a practical, everyone stands at the bench behind their own desk in the lab or the home economics room.
+- **The town and the country look more Japanese.**
+  - Country houses, onsen inns, temple halls, the bell tower and the bathhouse have tiled kawara roofs.
+  - Hamaura's houses have fishing-village fronts, with nets drying between them.
+  - The two tall blocks of flats on the main road have balconies.
+  - The little torii at the Inari shrine stand in rows either side of the hall.
+
+### Changed
+
+- **The reel and Her Month no longer repeat each other.** The reel at the end is short: who it was, and the worst of what she did. Her Month has everything else, and ends on what was true all along.
+- **Steadier heads at assembly.** In line at assembly, everyone keeps their eyes to the front, with the odd small glance aside, instead of jittering.
+- **Continue remembers more.** A night she was stopped, the morning's line, and today's questions and follows are kept when you continue a run.
+- **How to Play.** Food, money and clothes have a page of their own. Settings and the guide match the title screen.
+
+### Fixed
+
+- The walk to school no longer pulls you out of a boat.
+- Trees that the town was built through come down whole, so no more leaves hanging in mid-air.
+- The railway no longer runs through houses in Minamidai, and nothing is left floating where the train was.
+- Station roofs and canopies sit above people's heads.
+- The hospital's doors are a sensible size.
+- The drama club's register stands on the stage.
+- Blocks and items that showed raw names now have proper names.
+
 ## 1.7.4 — 10 December 2026
 
 ### Changed
