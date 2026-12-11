@@ -18,7 +18,7 @@ import java.util.function.Supplier;
 
 /** Under How to Play: Display, Audio and Shader, in the same plain text as the rest of the menu. */
 public class SettingsScreen extends Screen {
-    private enum Tab { DISPLAY("Display"), AUDIO("Audio"), SHADER("Shader");
+    private enum Tab { DISPLAY("Display"), AUDIO("Audio"), SHADER("Shaders");
 
         final String label;
 

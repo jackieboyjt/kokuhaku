@@ -44,7 +44,8 @@ public class EndingsScreen extends Screen {
             runs = (runs + 1) % RUNS.length;
             clearAndInit();
         });
-        int y = 84, step = 19;
+        // Closer together on a short window, so the last one clears the line at the bottom.
+        int y = 84, step = Math.max(16, Math.min(19, (height - 30 - y) / 8));
         row(y, "The bat: tell her you don't love her", b -> open(name, false, false));
         row(y + step, "Begging: try to win her over, then keep pleading", b -> open(name, false, false));
         row(y + step * 2, "Silence: say nothing at all (40 seconds here)", b -> open(name, false, true));
