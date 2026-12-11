@@ -185,6 +185,17 @@ public final class Substation extends Hamlets.Hamlet {
         set(p, HX0 + 1, g + 2, HZ1 - 1, s(Blocks.BARREL));
         set(p, HX0 + 4, g + 4, HZ0 + 3, s(Blocks.SEA_LANTERN));
         set(p, HX0 + 1, g + 3, HZ0 + 1, s(Blocks.REDSTONE_WALL_TORCH).with(WallTorchBlock.FACING, Direction.EAST));
+        // Outside: a concrete hood over the door with a lamp under it, louvres in the west wall to let the switchgear's
+        // heat out, the outdoor unit of the hut's air conditioner under them, and a pipe down from the roof.
+        for (int x = HDOOR - 1; x <= HDOOR + 1; x++) set(p, x, g + 3, HZ1 + 1, s(Blocks.SMOOTH_STONE_SLAB).with(SlabBlock.TYPE, SlabType.TOP));
+        set(p, HDOOR + 1, g + 2, HZ1 + 1, s(Blocks.LANTERN).with(net.minecraft.block.LanternBlock.HANGING, true));
+        BlockState louvre = s(Blocks.DARK_OAK_TRAPDOOR).with(net.minecraft.block.TrapdoorBlock.OPEN, true).with(net.minecraft.block.TrapdoorBlock.FACING, Direction.WEST);
+        for (int z = HZ0 + 2; z <= HZ0 + 4; z++) set(p, HX0 - 1, g + 3, z, louvre);
+        set(p, HX0 - 1, g + 1, HZ0 + 3, com.kokuhaku.block.HouseBlocks.of(com.kokuhaku.block.HouseBlocks.AC_UNIT, Direction.WEST, 0));
+        for (int y = g + 1; y <= g + 5; y++) {
+            int part = y == g + 1 ? 2 : y == g + 5 ? 1 : 0;
+            set(p, HX1 + 1, y, HZ1, com.kokuhaku.block.HouseBlocks.of(com.kokuhaku.block.HouseBlocks.DRAINPIPE, Direction.EAST, 1, part));
+        }
     }
 
     // ------------------------------------------------------------------ the transformers
