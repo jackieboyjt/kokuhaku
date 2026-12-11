@@ -245,6 +245,13 @@ final class Hamlets {
             shed(p, -413, 167, -406, 173, g, Roof.BLUE_TIN);
             shed(p, -390, 167, -384, 173, g, Roof.RED_TIN);
             market(p, -379, 166, -369, 174, g);
+            // Gear between the houses: barrels, fish boxes stacked, nets hung to dry on bamboo.
+            gear(p, -387, g, 143, 0);
+            gear(p, -386, g, 157, 1);
+            gear(p, -414, g, 141, 2);
+            gear(p, -377, g, 139, 3);
+            netRack(p, -414, g, 155, false);
+            netRack(p, -399, g, 139, false);
             kei(p, -380, g + 1, 153, Direction.WEST);
             laundry(p, -394, g + 1, 136, true, 5);
             laundry(p, -411, g + 1, 163, true, 4);
@@ -710,8 +717,11 @@ final class Hamlets {
                     else {
                         boolean window = (up == 2 || storeys == 2 && up == 5) && mix(x, z, seed + up) % 3 != 0;
                         boolean screens = engawa && out == front && up <= 2 + (wall == Wall.TEMPLE ? 1 : 0);
+                        // By the sea: the front's ground floor is all lattice over the screens, and the upstairs is
+                        // plastered, its windows along the front behind a rail.
+                        if (wall == Wall.BOARD && out == front && (up == 2 || up == 3 || up == 5)) window = true;
                         if (screens || window) s = connect(Blocks.WHITE_STAINED_GLASS_PANE.getDefaultState(), runs);
-                        else s = upper;
+                        else s = wall == Wall.BOARD && storeys == 2 && up >= 5 ? Blocks.WHITE_WOOL.getDefaultState() : upper;
                     }
                     if (engawa && out == front && !postHere && up == 1) s = connect(Blocks.WHITE_STAINED_GLASS_PANE.getDefaultState(), runs);
                     p.set(x, y, z, s);
@@ -768,10 +778,65 @@ final class Hamlets {
                 p.set(ex, f + 4, ez, HouseBlocks.kawara(front, roof.colour(), 2));
             }
         }
+        if (wall == Wall.BOARD) lattice(p, x0, z0, x1, z1, f, front, dx, dz, storeys, engawa);
+        if (wall != Wall.TEMPLE) fittings(p, x0, z0, x1, z1, f, height, front, dx, dz, wall, seed);
         // The roof.
         int r = f + height + 1;
         if (roof == Roof.THATCH || wall == Wall.TEMPLE) hipRoof(p, x0 - over, z0 - over, x1 + over, z1 + over, r, roof);
         else gableRoof(p, x0 - over, z0 - over, x1 + over, z1 + over, r, (x1 - x0) >= (z1 - z0), roof, upper, (x1 - x0) >= (z1 - z0) ? x0 : z0, (x1 - x0) >= (z1 - z0) ? x1 : z1);
+    }
+
+    /**
+     * A fisherman's house's front, the way they are at Ine and Tomonoura: dark slatted screens over the ground floor's
+     * windows on a board sill, either side of the door, and grilles over the upstairs windows above the pent roof.
+     */
+    private static void lattice(Country.Plot p, int x0, int z0, int x1, int z1, int f, Direction front, int dx, int dz, int storeys, boolean engawa) {
+        Direction runs = front.rotateYClockwise();
+        boolean alongX = front.getAxis() == Direction.Axis.Z;
+        int a = alongX ? x0 : z0, b = alongX ? x1 : z1, door = alongX ? dx : dz, step = alongX ? runs.getOffsetX() : runs.getOffsetZ();
+        BlockState slats = Blocks.DARK_OAK_TRAPDOOR.getDefaultState().with(net.minecraft.block.TrapdoorBlock.FACING, front).with(net.minecraft.block.TrapdoorBlock.OPEN, true);
+        BlockState sill = Blocks.DARK_OAK_SLAB.getDefaultState().with(SlabBlock.TYPE, SlabType.TOP);
+        for (int t = a + 1; t < b; t++) {
+            int x = alongX ? t : dx + front.getOffsetX(), z = alongX ? dz + front.getOffsetZ() : t;
+            int k = (t - door) * step;
+            boolean post = Math.floorMod(t - a, 3) == 0;
+            // Upstairs, an aluminium grille over each window.
+            if (storeys == 2 && !post) p.set(x, f + 5, z, HouseBlocks.of(HouseBlocks.WINDOW_BITS, front, 0));
+            if (engawa || (k >= -2 && k <= 1) || post) continue;
+            p.set(x, f + 1, z, sill);
+            p.set(x, f + 2, z, slats);
+            p.set(x, f + 3, z, slats);
+        }
+    }
+
+    /**
+     * What's on the outside of a lived-in house: a drainpipe down each front corner from the eaves, the air
+     * conditioner's outdoor unit up on its brackets at the back, and a pot or two of something by the door.
+     */
+    private static void fittings(Country.Plot p, int x0, int z0, int x1, int z1, int f, int height, Direction front, int dx, int dz, Wall wall, int seed) {
+        Direction runs = front.rotateYClockwise(), back = front.getOpposite();
+        boolean alongX = front.getAxis() == Direction.Axis.Z;
+        int fz = front == Direction.SOUTH ? z1 : z0, fx = front == Direction.EAST ? x1 : x0;
+        for (Direction side : new Direction[]{runs, runs.getOpposite()}) {
+            int cx = alongX ? (side.getOffsetX() > 0 ? x1 : x0) : fx, cz = alongX ? fz : (side.getOffsetZ() > 0 ? z1 : z0);
+            int px = cx + side.getOffsetX(), pz = cz + side.getOffsetZ();
+            if (!p.get(px, f, pz).isAir()) continue;
+            for (int y = f; y <= f + height; y++) {
+                int part = y == f ? 2 : y == f + height ? 1 : 0;
+                p.set(px, y, pz, HouseBlocks.of(HouseBlocks.DRAINPIPE, side, wall == Wall.PLASTER ? 0 : 1, part));
+            }
+        }
+        if (wall != Wall.FARM) {
+            int bx = alongX ? (x0 + x1) / 2 + runs.getOffsetX() * 2 : (front == Direction.EAST ? x0 : x1) + back.getOffsetX();
+            int bz = alongX ? (front == Direction.SOUTH ? z0 : z1) + back.getOffsetZ() : (z0 + z1) / 2 + runs.getOffsetZ() * 2;
+            if (p.get(bx, f + 2, bz).isAir()) p.set(bx, f + 2, bz, HouseBlocks.of(HouseBlocks.AC_UNIT, back, 1));
+        }
+        BlockState[] pots = {Blocks.POTTED_AZALEA_BUSH.getDefaultState(), Blocks.POTTED_FERN.getDefaultState(), Blocks.POTTED_RED_TULIP.getDefaultState(), Blocks.POTTED_FLOWERING_AZALEA_BUSH.getDefaultState()};
+        int ox = dx + front.getOffsetX(), oz = dz + front.getOffsetZ();
+        for (int k : new int[]{2, -3}) {
+            int x = ox + runs.getOffsetX() * k, z = oz + runs.getOffsetZ() * k;
+            if (p.get(x, f, z).isAir() && mix(x, z, seed + 61) % 3 != 0) p.set(x, f, z, pots[mix(x, z, seed + 62) % pots.length]);
+        }
     }
 
     static void door(Country.Plot p, int x, int y, int z, Direction facing, net.minecraft.block.Block kind, boolean right) {
@@ -931,13 +996,8 @@ final class Hamlets {
                 }
             }
         }
-        gableRoof(p, x0 - 1, z0 - 1, x1 + 1, z1 + 1, g + 5, true, roof, Blocks.DARK_OAK_PLANKS.getDefaultState(), Integer.MIN_VALUE, Integer.MIN_VALUE);
-        for (int z = z0; z <= z1; z++) {
-            for (int y = g + 5; y <= g + 5 + (z1 - z0) / 2; y++) {
-                if (p.get(x0, y, z).isAir()) p.set(x0, y, z, Blocks.DARK_OAK_PLANKS.getDefaultState());
-                if (p.get(x1, y, z).isAir()) p.set(x1, y, z, Blocks.DARK_OAK_PLANKS.getDefaultState());
-            }
-        }
+        // Boarded up under the roof at each end, as far as the tiles.
+        gableRoof(p, x0 - 1, z0 - 1, x1 + 1, z1 + 1, g + 5, true, roof, Blocks.DARK_OAK_PLANKS.getDefaultState(), x0, x1);
         p.set((x0 + x1) / 2, g + 4, (z0 + z1) / 2, Blocks.LANTERN.getDefaultState().with(LanternBlock.HANGING, true));
     }
 
@@ -1122,9 +1182,10 @@ final class Hamlets {
             p.set(x + dx, g + 3, z + 1, Blocks.DARK_OAK_PLANKS.getDefaultState());
         }
         for (int dx = -1; dx <= 4; dx++) {
-            p.set(x + dx, g + 4, z + 1, Roof.BLUE_TIN.stairs().with(StairsBlock.FACING, Direction.SOUTH));
-            p.set(x + dx, g + 4, z, Roof.BLUE_TIN.slab().with(SlabBlock.TYPE, SlabType.TOP));
-            p.set(x + dx, g + 4, z - 1, Roof.BLUE_TIN.slab());
+            // A lean-to of blue glazed kawara, down to the lane.
+            p.set(x + dx, g + 4, z + 1, HouseBlocks.kawara(Direction.NORTH, 1, 1));
+            p.set(x + dx, g + 4, z, HouseBlocks.kawara(Direction.NORTH, 1, 0));
+            p.set(x + dx, g + 4, z - 1, HouseBlocks.kawara(Direction.NORTH, 1, 2));
         }
         // The stop's pole, out by the lane.
         p.set(x - 2, g + 1, z - 1, Blocks.IRON_BARS.getDefaultState());
@@ -1237,6 +1298,30 @@ final class Hamlets {
             if (pole) for (int yy = g + 1; yy <= g + 2; yy++) p.set(x + dx, yy, z, Blocks.BAMBOO_FENCE.getDefaultState());
             p.set(x + dx, g + 3, z, connect(Blocks.BAMBOO_FENCE.getDefaultState(), Direction.Axis.X));
             if (!pole) p.set(x + dx, g + 2, z, dx % 2 == 0 ? Blocks.COBWEB.getDefaultState() : Blocks.DRIED_KELP_BLOCK.getDefaultState());
+        }
+    }
+
+    /** A fisherman's odds and ends against a wall: a barrel, a stack of fish boxes, a bucket. */
+    static void gear(Country.Plot p, int x, int g, int z, int seed) {
+        p.set(x, g + 1, z, Blocks.BARREL.getDefaultState().with(net.minecraft.block.BarrelBlock.FACING, Direction.UP));
+        int n = 1 + mix(x, z, seed + 71) % 3;
+        for (int y = g + 1; y <= g + n; y++) p.set(x, y, z + 1, Blocks.WHITE_CONCRETE.getDefaultState());
+        p.set(x, g + n + 1, z + 1, Blocks.WHITE_CARPET.getDefaultState());
+        p.set(x, g + 1, z + 2, mix(x, z, seed + 72) % 2 == 0 ? Blocks.CAULDRON.getDefaultState() : Blocks.COMPOSTER.getDefaultState());
+    }
+
+    /** Nets hung over a bamboo pole between two posts, to dry. */
+    static void netRack(Country.Plot p, int x, int g, int z, boolean alongX) {
+        Direction.Axis axis = alongX ? Direction.Axis.X : Direction.Axis.Z;
+        for (int i = 0; i <= 3; i++) {
+            int bx = alongX ? x + i : x, bz = alongX ? z : z + i;
+            boolean pole = i == 0 || i == 3;
+            if (pole) for (int y = g + 1; y <= g + 2; y++) p.set(bx, y, bz, Blocks.BAMBOO_FENCE.getDefaultState());
+            else {
+                p.set(bx, g + 2, bz, Blocks.COBWEB.getDefaultState());
+                if (mix(bx, bz, 73) % 2 == 0) p.set(bx, g + 1, bz, Blocks.COBWEB.getDefaultState());
+            }
+            p.set(bx, g + 3, bz, connect(Blocks.BAMBOO_FENCE.getDefaultState(), axis));
         }
     }
 
