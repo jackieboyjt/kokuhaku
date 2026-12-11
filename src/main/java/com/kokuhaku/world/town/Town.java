@@ -206,6 +206,14 @@ public final class Town {
     private void notice(int node, int dx, String what) {
         BlockPos p = graph.pos(node);
         BlockPos at = new BlockPos(p.getX() + dx, p.getY() + 1, p.getZ());
+        // Its post wants something to stand on: beside the sports hall's stage, the spot it'd go to is over the steps down.
+        for (int[] o : new int[][]{{dx, 0}, {-dx, 0}, {0, dx}, {0, -dx}}) {
+            BlockPos c = new BlockPos(p.getX() + o[0], p.getY() + 1, p.getZ() + o[1]);
+            if (world == null || !world.isAir(c.down(2))) {
+                at = c;
+                break;
+            }
+        }
         registers.put(at, what);
         set(at.getX(), at.getY() - 1, at.getZ(), Blocks.DARK_OAK_FENCE.getDefaultState());
         set(at.getX(), at.getY(), at.getZ(), ModBlocks.JOB_BOARD.getDefaultState().with(ThinPanelBlock.FACING, Direction.SOUTH));
