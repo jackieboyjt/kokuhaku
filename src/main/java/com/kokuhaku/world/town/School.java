@@ -126,6 +126,22 @@ public final class School {
         return F1 + STOREY * i;
     }
 
+    /**
+     * Where someone keeps to on a flight of stairs, heading north or south: the left-hand side, as everyone does, so
+     * the ones coming down pass the ones going up. NaN off the flights.
+     */
+    public static double stairLane(double x, double z, boolean north) {
+        boolean flight = z >= STAIR_N - 3 && z < STAIR_N || z >= STAIR_S + 1 && z < STAIR_S + 4;
+        if (!flight) return Double.NaN;
+        for (int block = 0; block < 2; block++) {
+            int c = corridor(block);
+            if (x < c || x >= c + 4) continue;
+            int side = x < c + 2 ? c : c + 2;
+            return side + (north ? 0.55 : 1.45);
+        }
+        return Double.NaN;
+    }
+
     /** Which floor a standing height is on, or -1. */
     public static int floorOf(double y) {
         for (int i = 0; i < STOREYS; i++) if (y >= floor(i) - 0.5 && y < floor(i) + STOREY - 0.5) return i;

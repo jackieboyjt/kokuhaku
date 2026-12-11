@@ -344,6 +344,22 @@ final class WalkRoute {
     }
 
     /**
+     * Up and down the school's stairs on the left, not all down the middle: with everyone on the one line, the ones
+     * going up met the ones coming down head on, and between lessons the stairs jammed.
+     */
+    private static List<Vec3d> keptLeft(ServerWorld world, List<Vec3d> route) {
+        List<Vec3d> out = new ArrayList<>(route.size());
+        for (int i = 0; i < route.size(); i++) {
+            Vec3d p = route.get(i);
+            double dz = route.get(Math.min(route.size() - 1, i + 2)).z - route.get(Math.max(0, i - 2)).z;
+            double lane = dz == 0 ? Double.NaN : com.kokuhaku.world.town.School.stairLane(p.x, p.z, dz < 0);
+            boolean onStairs = world.getBlockState(BlockPos.ofFloored(p.x, p.y - 0.3, p.z)).getBlock() instanceof net.minecraft.block.StairsBlock;
+            out.add(!Double.isNaN(lane) && onStairs && fits(world, lane, p.y, p.z) ? new Vec3d(lane, p.y, p.z) : p);
+        }
+        return out;
+    }
+
+    /**
      * A leg's points on the end of the walk so far. Every leg starts where the last one finished, and that point twice
      * over made a walk twice as many points each time it was laid out again: someone stuck by the railway, asking for
      * their way over and over, ended up with thousands in the same few blocks.
@@ -402,7 +418,7 @@ final class WalkRoute {
             onTo(route, leg);
             at = route.get(route.size() - 1);
         }
-        route = eased(world, straighten(world, route, who));
+        route = keptLeft(world, eased(world, straighten(world, route, who)));
         // Steps are sudden, but a walk up them isn't.
         List<Vec3d> smooth = new ArrayList<>();
         for (int i = 0; i < route.size(); i++) {
