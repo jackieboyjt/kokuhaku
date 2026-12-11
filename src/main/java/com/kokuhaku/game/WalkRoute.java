@@ -181,7 +181,19 @@ final class WalkRoute {
             y = g;
             if (i % every == 0 || i == steps) out.add(new Vec3d(x, y, z));
         }
+        // Along one floor to the spot right over (or under) the far point isn't getting there: the stairs are the way.
+        if (Math.abs(y - b.y) > OTHER_FLOOR) return null;
         return out;
+    }
+
+    /** A straight line that ends this far above or below where it was going has gone along the wrong floor. */
+    private static final double OTHER_FLOOR = 1.6;
+
+    /** Developer testing only: how a leg goes, the straight way (with a route's clearance) and round about. */
+    static String legReport(ServerWorld world, Vec3d a, Vec3d b, Entity who) {
+        List<Vec3d> line = straight(world, a, b, who);
+        List<Vec3d> round = line == null ? around(world, a, b, who) : null;
+        return (line != null ? "straight" : round != null ? "around " + round.size() : "NONE (" + whyNot(world, a, b, who) + ")");
     }
 
     /** Developer testing only: why a straight line between two points can't be walked, or null if it can. */
@@ -209,6 +221,7 @@ final class WalkRoute {
             }
             y = g;
         }
+        if (Math.abs(y - b.y) > OTHER_FLOOR) return "other floor " + (Math.round((y - b.y) * 10) / 10.0);
         return null;
     }
 
