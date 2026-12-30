@@ -1,6 +1,7 @@
 package com.kokuhaku.game;
 
 import com.kokuhaku.Kokuhaku;
+import com.kokuhaku.ModSounds;
 import com.kokuhaku.entity.StudentEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
@@ -32,8 +33,8 @@ final class Chase {
         StudentEntity figure;
         double left = SECONDS;
         Vec3d lastSecond;
-        int age;
-        boolean slow;
+        int age, breathIn = 80, whisperIn = 200;
+        boolean slow, wasSlow;
     }
 
     private static final Map<UUID, Run> runs = new HashMap<>();
@@ -100,6 +101,11 @@ final class Chase {
             run.figure = figure;
         }
         runs.put(p.getUuid(), run);
+        // Whatever was already out there watching you, it's this now: only the one of her comes for you.
+        Stalker.vanish();
+        // The start gun: a sting, your heart in your throat, the edges going red.
+        Fx.to(p).sound(ModSounds.STING_SHORT, 1f, 0.9f).shake(0.5f, 10).pulse(0.45f, 40)
+                .vignette(0.5f, 80, 0x300000, 1.4f).send();
         Kokuhaku.LOG.info("{} made a run for it after curfew", p.getGameProfile().getName());
         Shadow.saw(s, "You ran for it after curfew. She didn't hurry. She didn't have to.");
         RunManager.tell(p, "Run.", "Get home. Don't slow down.");
@@ -112,7 +118,13 @@ final class Chase {
             run.age++;
             if (p.isRemoved() || RunManager.isHomeNow(p, s)) {
                 end(run);
-                if (!p.isRemoved()) RunManager.tell(p, "", "You get inside and put your back against the door. The footsteps stop.");
+                if (!p.isRemoved()) {
+                    RunManager.tell(p, "", "You get inside and put your back against the door. The footsteps stop.");
+                    // The door slammed behind you, and your heart not slowing down for a long time.
+                    Sfx.near(p, ModSounds.DOOR_SLAM, 0.9f, 1f);
+                    Fx.to(p).shake(0.4f, 8).vignette(0.5f, 120).hold(10).sound(ModSounds.HEARTBEAT_FAST, 0.7f, 0.95f)
+                            .hold(90).sound(ModSounds.HEARTBEAT_SLOW, 0.5f, 1f).send();
+                }
                 continue;
             }
             if (run.age % 20 == 0) {
@@ -128,10 +140,35 @@ final class Chase {
             if (run.age % (run.slow ? HEARTBEAT_EVERY / 2 : HEARTBEAT_EVERY) == 0) {
                 p.playSound(SoundEvents.ENTITY_WARDEN_HEARTBEAT, SoundCategory.MASTER, 1f, run.slow ? 1.2f : 0.9f);
             }
+            dread(run, s);
             if (run.left <= 0) {
                 end(run);
                 RunManager.caughtOutside(p, s);
             }
+        }
+    }
+
+    /**
+     * What closes in with her: the red at the edges whenever you slow down, the snow on the screen as the time
+     * runs out, and, once she's near, her breath and her voice right behind you.
+     */
+    private static void dread(Run run, RunState s) {
+        ServerPlayerEntity p = run.player;
+        if (run.age % 20 == 0) {
+            if (run.slow && !run.wasSlow) Sfx.near(p, ModSounds.STING_SHORT, 0.5f, 0.7f);
+            if (run.slow) Fx.to(p).vignette(0.8f, 22, 0x500008, 2f).send();
+            // The last half minute: the picture going, a little more each second.
+            if (run.left < 30) Fx.to(p).noise((float) (0.08 + (30 - run.left) / 30 * 0.22), 24).send();
+            run.wasSlow = run.slow;
+        }
+        double gap = run.figure == null ? 99 : run.figure.getPos().distanceTo(p.getPos());
+        if (gap < 9 && --run.breathIn <= 0) {
+            Sfx.behind(p, ModSounds.BREATH_CLOSE, Math.max(0.8, gap * 0.4), 0.55f + (float) (9 - gap) / 9 * 0.4f);
+            run.breathIn = 140;
+        }
+        if (Dread.week(s) >= 3 && gap < 12 && --run.whisperIn <= 0) {
+            Sfx.whisper(p);
+            run.whisperIn = 260 + (int) (Math.random() * 120);
         }
     }
 
