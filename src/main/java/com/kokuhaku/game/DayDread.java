@@ -55,6 +55,8 @@ final class DayDread {
     private static final double LIGHTS_REACH = 22;
     private static final int LIGHTS_MOST = 7, LIGHTS_LEAST = 3, LIGHT_GAP = 8, DARK_FOR = 70;
     private static final int PA_SONG = 60;
+    /** After no lights could be found around someone, how long before looking around them again: it's a big look. */
+    private static final int LIGHTS_RETRY = 200;
     private static final Random RANDOM = new Random();
 
     /** Today's plan: the minutes something's due, and what. */
@@ -84,6 +86,8 @@ final class DayDread {
     private static final Map<BlockPos, BlockState[]> dark = new LinkedHashMap<>();
     private static ServerWorld darkWorld;
     private static boolean hooked = false;
+    /** Server tick before which nobody's corridor is looked at again for lights, by player. */
+    private static final Map<java.util.UUID, Integer> lightsNext = new java.util.HashMap<>();
 
     private DayDread() {
     }
@@ -94,6 +98,7 @@ final class DayDread {
         lightsBack();
         plannedOn = -1;
         due.clear();
+        lightsNext.clear();
     }
 
     private static int week(RunState s) {
@@ -169,7 +174,7 @@ final class DayDread {
         return switch (kind) {
             case HEAD -> head(p, late);
             case PA -> pa(p, s);
-            case LIGHTS -> lights(p) || head(p, late);
+            case LIGHTS -> lightsHere(p) || head(p, late);
         };
     }
 
@@ -211,6 +216,8 @@ final class DayDread {
             if (t.e.isRemoved() || t.p.isRemoved() || !t.e.isSittingDown() || t.e.isTalking() || Homeroom.holding(t.e) || LunchScene.holding(t.e)) {
                 release(t);
                 it.remove();
+                // Its edges darkening on you mustn't run on into whatever's taken over.
+                unsettle(t.p);
                 continue;
             }
             t.left--;
@@ -249,6 +256,26 @@ final class DayDread {
         if (t.ours && t.e.isAiDisabled() && !Homeroom.holding(t.e) && !LunchScene.holding(t.e)) t.e.setAiDisabled(false);
     }
 
+    /** Something else has you now: a scene, a lesson, homeroom, lunch, somebody talking to you. */
+    private static boolean taken(ServerPlayerEntity p) {
+        return RunManager.inScene(p) || RunManager.inLesson(p) || Talk.waiting(p) || Homeroom.active(p) || LunchScene.active(p) || WalkScene.active(p);
+    }
+
+    /**
+     * Takes what this put on your screen off it. Not inside a cutscene: that's started its own effects by now, and
+     * would have them wiped too. It covers the screen itself anyway.
+     */
+    private static void unsettle(ServerPlayerEntity p) {
+        if (p.isRemoved() || p.isDisconnected() || RunManager.inScene(p) || WalkScene.active(p)) return;
+        Fx.clear(p);
+    }
+
+    /** Whether it's been cut short, marking it so if it has just now. */
+    private static boolean cut(ServerPlayerEntity p, boolean[] cut) {
+        if (!cut[0] && taken(p)) cut[0] = true;
+        return cut[0];
+    }
+
     // ------------------------------------------------------------------ the PA
 
     /** The speaker in the ceiling clicks on. Static, then a few bars of her song, then it clicks off. Only you hear it. */
@@ -256,26 +283,50 @@ final class DayDread {
         Vec3d speaker = p.getEyePos().add(0, 2.2, 0);
         Sfx.at(p, SoundEvents.BLOCK_LEVER_CLICK, speaker, 0.5f, 0.6f);
         Sfx.at(p, ModSounds.STATIC_BURST, speaker, 0.7f, 0.9f);
-        Fx.to(p).noise(0.15f, 16).hold(14).desaturate(0.35f, PA_SONG + 10, 15).vignette(0.25f, PA_SONG + 10)
-                .hold(PA_SONG).glitch(0.3f, 5).send();
+        Fx.to(p).noise(0.15f, 16).send();
+        // If a lesson, a scene or somebody talking to you takes over part way, it stops there: song, colour and all.
+        boolean[] cut = {false};
         RunManager.later(14, () -> {
-            if (!p.isRemoved()) Sfx.at(p, ModSounds.HER_LULLABY, speaker, 0.6f, 1f);
+            if (p.isRemoved() || cut(p, cut)) return;
+            Sfx.at(p, ModSounds.HER_LULLABY, speaker, 0.6f, 1f);
+            Fx.to(p).desaturate(0.35f, PA_SONG + 10, 15).vignette(0.25f, PA_SONG + 10).send();
+        });
+        for (int at = 14 + 10; at < 14 + PA_SONG; at += 10) RunManager.later(at, () -> {
+            if (!p.isRemoved() && !cut[0] && cut(p, cut)) {
+                Sfx.stop(p, ModSounds.HER_LULLABY);
+                unsettle(p);
+            }
         });
         RunManager.later(14 + PA_SONG, () -> {
             if (p.isRemoved()) return;
             Sfx.stop(p, ModSounds.HER_LULLABY);
+            if (cut[0] || cut(p, cut)) return;
             Sfx.at(p, ModSounds.STATIC_BURST, speaker, 0.5f, 1.2f);
             Sfx.at(p, SoundEvents.BLOCK_LEVER_CLICK, speaker, 0.5f, 0.5f);
+            Fx.to(p).glitch(0.3f, 5).send();
         });
         RunManager.later(14 + PA_SONG + 40, () -> {
-            if (!p.isRemoved()) Zones.murmur(p, "Nobody else looks up.");
+            if (!p.isRemoved() && !cut[0] && !taken(p)) Zones.murmur(p, "Nobody else looks up.");
         });
-        Shadow.saw(s, "She got into the office at lunch and played you her song over the speakers. Only in the room you were in.");
+        Shadow.saw(s, "She got into the office and played you her song over the speakers. Only in the room you were in.");
         Kokuhaku.LOG.info("DayDread: the PA plays her song to {}", p.getGameProfile().getName());
         return true;
     }
 
     // ------------------------------------------------------------------ the lights
+
+    /** The lights, unless there were none to put out around you a moment ago. */
+    private static boolean lightsHere(ServerPlayerEntity p) {
+        int now = p.server.getTicks();
+        Integer next = lightsNext.get(p.getUuid());
+        if (next != null && now < next) return false;
+        if (lights(p)) {
+            lightsNext.remove(p.getUuid());
+            return true;
+        }
+        lightsNext.put(p.getUuid(), now + LIGHTS_RETRY);
+        return false;
+    }
 
     /** Down the corridor behind you the lights go out, one at a time, each nearer than the last. Then they're on again. */
     static boolean lights(ServerPlayerEntity p) {
@@ -315,7 +366,7 @@ final class DayDread {
                 dark.put(q, new BlockState[]{was, off});
                 world.setBlockState(q, off, Block.NOTIFY_LISTENERS | Block.FORCE_STATE);
                 if (!p.isRemoved()) Sfx.at(p, SoundEvents.BLOCK_LEVER_CLICK, Vec3d.ofCenter(q), 0.7f, 0.5f);
-                if (last && !p.isRemoved()) {
+                if (last && !p.isRemoved() && !taken(p)) {
                     Sfx.heartbeat(p, false);
                     Fx.to(p).vignette(0.4f, DARK_FOR + 20).desaturate(0.3f, DARK_FOR + 10, 10).send();
                 }
@@ -326,7 +377,7 @@ final class DayDread {
             lightsBack();
             if (any && !p.isRemoved()) {
                 Sfx.at(p, SoundEvents.BLOCK_LEVER_CLICK, p.getEyePos().add(0, 2, 0), 0.6f, 1.1f);
-                Zones.murmur(p, "The lights come back on, all at once. There's nobody in the corridor.");
+                if (!taken(p)) Zones.murmur(p, "The lights come back on, all at once. There's nobody in the corridor.");
             }
         });
         Kokuhaku.LOG.info("DayDread: {} lights go out behind {}", order.size(), p.getGameProfile().getName());
