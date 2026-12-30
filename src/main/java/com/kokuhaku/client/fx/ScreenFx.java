@@ -157,6 +157,11 @@ public final class ScreenFx {
         return !steps.isEmpty() || (fadeHeld >>> 24) != 0 || barsHeld > 0f;
     }
 
+    /** Plays something the client built itself (Fx.local()), the same as if the server had sent it. */
+    public static void playHere(Fx fx) {
+        play(0, fx.steps());
+    }
+
     private static void play(int flags, List<Fx.Step> got) {
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.world == null) return;

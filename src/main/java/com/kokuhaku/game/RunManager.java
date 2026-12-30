@@ -186,6 +186,7 @@ public final class RunManager {
         // A run before this one in the same game: none of it carries over.
         devStaged = false;
         devRoomSeen = false;
+        LastLook.clear();
         friendCameToday = false;
         peekedOn = 0;
         peekTries = 0;
@@ -885,6 +886,7 @@ public final class RunManager {
         if (s.party.size() == 1) transitioning = false;
         busy.remove(p.getUuid());
         found(p);
+        Deaths.snatched(p, s, stillOutThere(s, p), Deaths.Cause.CARRIED);
         taken(p, s);
     }
 
@@ -900,6 +902,7 @@ public final class RunManager {
     static void caughtOutside(ServerPlayerEntity p, RunState s) {
         found(p);
         batScene(p, s);
+        Deaths.bat(p, s, stillOutThere(s, p), Deaths.Cause.CAUGHT);
         later(BAT_TICKS - 4, () -> taken(p, s));
     }
 
@@ -907,6 +910,7 @@ public final class RunManager {
     static void takenInTheNight(ServerPlayerEntity p, RunState s) {
         Kokuhaku.LOG.info("Taken from bed in a nightmare");
         found(p);
+        Deaths.snatched(p, s, stillOutThere(s, p), Deaths.Cause.ANSWERED);
         taken(p, s);
     }
 
@@ -2727,9 +2731,11 @@ public final class RunManager {
             found(p);
             if (p.getServerWorld().isSkyVisible(p.getBlockPos().up())) {
                 sendCutscene(p, 4, homeOf(s, p), p.getPos(), p.getPos(), NIGHT_TICKS, "");
+                Deaths.night(p, s, stillOutThere(s, p), Deaths.Cause.NIGHT);
                 later(NIGHT_TICKS - 4, () -> taken(p, s));
             } else {
                 batScene(p, s);
+                Deaths.bat(p, s, stillOutThere(s, p), Deaths.Cause.CURFEW);
                 later(BAT_TICKS - 4, () -> taken(p, s));
             }
         }
@@ -2759,6 +2765,7 @@ public final class RunManager {
         if (s.difficulty.ordinal() >= 2) {
             gone.add(id);
             nightNews.add(p.getGameProfile().getName() + " was hit by a " + what + ".");
+            Deaths.road(p);
             later(CAR_TICKS - 2, () -> killedOnTheRoad(p, s, what));
         } else {
             Whispers.hurt(what);
@@ -2968,6 +2975,8 @@ public final class RunManager {
             if (Accomplice.is(p)) continue;
             found(p);
             batScene(p, s);
+            // Everyone at once: there's nobody left out there to keep her face from.
+            Deaths.bat(p, s, false, Deaths.Cause.DAY_31);
             later(BAT_TICKS - 4, () -> taken(p, s));
         }
     }
@@ -3068,6 +3077,7 @@ public final class RunManager {
         if (transitioning) return;
         found(p);
         batScene(p, s);
+        Deaths.bat(p, s, stillOutThere(s, p), Deaths.Cause.THIRD_STRIKE);
         later(BAT_TICKS - 4, () -> toTheRoom(p, s, 2, "FINAL:" + manner(s)));
     }
 
@@ -3589,7 +3599,7 @@ public final class RunManager {
 
     public static void accuse(ServerPlayerEntity player, int girl) {
         RunState s = state(player.server);
-        if (s.status != RunState.Status.PLAYING || girl < 0 || girl >= Roster.girlsFor(s.party.size()) || s.accused.contains(girl)) return;
+        if (s.status != RunState.Status.PLAYING || LastLook.busy() || girl < 0 || girl >= Roster.girlsFor(s.party.size()) || s.accused.contains(girl)) return;
         if (isGhost(player)) {
             announce(player, "", "Nobody can hear you. Tell one of the others.", 0);
             return;
@@ -3625,7 +3635,7 @@ public final class RunManager {
                     toTheRoom(player, s, 5, manner + "\n" + ending);
                     return;
                 }
-                end(player.server, s, 1, ending);
+                LastLook.party(player.server, s, girl, ending);
                 return;
             }
             for (StudentEntity e : students(player.server)) if (e.getSkin() == girl) e.discard();
@@ -4144,6 +4154,11 @@ public final class RunManager {
                 Jealousy.devAfterNight(p, s, Jealousy.FIRST_BODY_BY + 1);
             }
             case "sounds" -> later(60, () -> Sfx.dev(p));
+            case "v2deaths" -> later(60, () -> Deaths.dev(p, s));
+            case "v2caught" -> whenFree(p, s, () -> caughtOutside(p, s));
+            case "v2taken" -> whenFree(p, s, () -> takenInTheNight(p, s));
+            case "v2win" -> whenFree(p, s, () -> s.mystery().yanderes.forEach(y -> accuse(p, y)));
+            case "v2ending" -> later(60, () -> Endings.dev(p.server, s, System.getenv("KOKUHAKU_ENDING")));
             case "years" -> later(60, () -> Homeroom.dev(p, s));
             case "kouhai" -> whenFree(p, s, () -> YearsStory.dev(p, s));
             case "tunnel" -> whenFree(p, s, () -> TunnelWalk.dev(p, s));

@@ -132,4 +132,34 @@ public final class Endings {
                 "The hospital sends you a letter a week later. Your account is in credit.",
                 "Nobody will tell you who's paying.");
     }
+
+    /**
+     * Developer testing only (KOKUHAKU_STAGE=v2ending, KOKUHAKU_ENDING=1 to 7 for a secret ending, or won, expelled,
+     * kept, accomplice, betrayed, stay): ends the run there and then on that card.
+     */
+    static void dev(net.minecraft.server.MinecraftServer server, RunState s, String which) {
+        String names = String.join(" and ", s.mystery().yanderes.stream().map(y -> Roster.get(y).name()).toList());
+        String her = Roster.get(s.freeYandere()).firstName();
+        if (s.livingWith < 0) s.livingWith = s.freeYandere();
+        which = which == null ? "3" : which;
+        com.kokuhaku.Kokuhaku.LOG.info("Dev: the ending card for {}", which);
+        switch (which) {
+            case "1", "2" -> {
+                s.devoted = false;
+                s.jealous = which.equals("1") ? 0 : 1;
+                RunManager.endGame(server, s, stayed(s));
+            }
+            case "3" -> RunManager.endGame(server, s, lastPage(names));
+            case "4" -> RunManager.endGame(server, s, paidInFull(names));
+            case "5" -> RunManager.endGame(server, s, confessed(her));
+            case "6" -> RunManager.endGame(server, s, stayedTogether(names, Roster.get(s.mystery().yanderes.contains(0) ? 1 : 0).firstName()));
+            case "7" -> RunManager.endGame(server, s, escaped(s));
+            case "won" -> RunManager.endGame(server, s, "It was " + names + ".\n\nShe's still smiling.");
+            case "accomplice" -> RunManager.endGame(server, s, accompliceKept(names));
+            case "betrayed" -> RunManager.endLost(server, s, accompliceFailed(names));
+            case "kept" -> RunManager.endLost(server, s, neverLeft(s));
+            case "stay" -> RunManager.endLost(server, s, tooLate(s));
+            default -> RunManager.endLost(server, s, "You were expelled.\n\nYou never found out who she was.\nShe knows where you live.");
+        }
+    }
 }
