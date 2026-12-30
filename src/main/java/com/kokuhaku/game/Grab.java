@@ -2,6 +2,7 @@ package com.kokuhaku.game;
 
 import com.kokuhaku.Difficulty;
 import com.kokuhaku.Kokuhaku;
+import com.kokuhaku.ModSounds;
 import com.kokuhaku.entity.StudentEntity;
 import com.kokuhaku.game.Roster.Student;
 import net.minecraft.entity.Entity;
@@ -99,7 +100,7 @@ public final class Grab {
         if (!playing || ticks % CHECK_EVERY != 0 || s.day < FIRST_DAY || s.day - lastDay < DAYS_BETWEEN && lastDay > 0 || Living.active(s) || System.getenv("KOKUHAKU_STAGE") != null) return;
         if (Schedule.isSchoolDay(s.day) && s.minute < Schedule.AFTER_SCHOOL) return;
         for (ServerPlayerEntity p : living) {
-            if (Accomplice.is(p) || RunManager.isHomeNow(p, s) || RunManager.inScene(p) || Chase.active(p) || NightTrail.active(p) || Outage.hunting(p) || WalkScene.active(p) || p.isTouchingWater() || !alone(p, everyone) || !covered(p) && !emptyStreet(p)
+            if (Accomplice.is(p) || RunManager.isHomeNow(p, s) || RunManager.inScene(p) || Talk.waiting(p) || Chase.active(p) || NightTrail.active(p) || Outage.hunting(p) || WalkScene.active(p) || p.isTouchingWater() || !alone(p, everyone) || !covered(p) && !emptyStreet(p)
                     || RANDOM.nextFloat() > (Townsfolk.night(s.minute) ? NIGHT_CHANCE * (PowerGrid.out() ? 2 : 1) : CHANCE)) continue;
             start(p, s);
             return;
@@ -114,12 +115,16 @@ public final class Grab {
     static void start(ServerPlayerEntity p, RunState s) {
         lastDay = s.day;
         Stalker.vanish();
+        // Whatever you were in the middle of saying, you aren't any more: take it down here too, so it isn't left waiting.
+        if (Talk.waiting(p)) Talk.close(p);
         Shadow.saw(s, "She waited until nobody could see you, then took hold of you from behind.");
         if (s.sprays > 0) {
             s.sprays--;
             keepWhatFell(s);
             Kokuhaku.LOG.info("{} sprayed her and got away", p.getGameProfile().getName());
             RunManager.tell(p, "Arms close round you.", "You spray behind you without looking. A gasp, and they're gone.");
+            Sfx.behind(p, ModSounds.BREATH_CLOSE, 0.7, 0.9f);
+            Fx.to(p).sound(ModSounds.STING_SHORT, 1f, 1f).shake(0.8f, 12).pulse(0.4f, 30).send();
             RunManager.later(90, () -> RunManager.tell(p, "", "Something fell when they ran. It's in your bag now."));
             return;
         }
@@ -129,11 +134,18 @@ public final class Grab {
         RunManager.holdClock(s.party.size() == 1);
         ServerWorld world = p.getServerWorld();
         world.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BLOCK_WOOL_FALL, SoundCategory.HOSTILE, 1f, 0.6f);
+        seized(p);
         int level = s.difficulty.ordinal();
         Kokuhaku.LOG.info("{} was grabbed from behind at {}", p.getGameProfile().getName(), p.getBlockPos().toShortString());
         RunManager.sendGrab(p, KEYS[level], AIR[level]);
         // If the answer never comes, neither does help.
         RunManager.later((int) (AIR[level] * 20 * 3) + CAUGHT_AT, () -> done(p, false));
+    }
+
+    /** The moment the arms close: her breath at your ear, the jolt, the red. The struggle screen does the rest. */
+    private static void seized(ServerPlayerEntity p) {
+        Sfx.behind(p, ModSounds.BREATH_CLOSE, 0.5, 1f);
+        Fx.to(p).sound(ModSounds.STING_SHORT, 1f, 0.85f).shake(1f, 12).pulse(0.6f, 40).glitch(0.3f, 4).send();
     }
 
     /** You've run out of guesses, and out of people. There's no getting free of this one. */
@@ -142,6 +154,7 @@ public final class Grab {
         held.add(p.getUuid());
         StudentEntity.setKeepOut(p.getPos());
         p.getServerWorld().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BLOCK_WOOL_FALL, SoundCategory.HOSTILE, 1f, 0.6f);
+        seized(p);
         int level = s.difficulty.ordinal();
         RunManager.sendGrab(p, -1, AIR[level]);
         RunManager.later(HOPELESS_LONGEST, () -> done(p, false));
@@ -177,9 +190,13 @@ public final class Grab {
         RunState s = RunManager.state(p.server);
         Kokuhaku.LOG.info("{} {}", p.getGameProfile().getName(), free ? "broke free" : "didn't break free");
         if (!free) {
+            // The last of the air, and the ringing as everything goes.
+            Fx.to(p).sound(ModSounds.TINNITUS, 0.7f, 0.9f).fadeOut(2).hold(30).fadeIn(20).send();
             RunManager.carriedOff(p, s);
             return;
         }
+        // Torn loose, gasping, your heart going like you'd run a mile.
+        Fx.to(p).shake(0.7f, 10).vignette(0.6f, 100).sound(ModSounds.HEARTBEAT_FAST, 0.8f, 1f).hold(16).sound(ModSounds.STING_REVERSE, 0.35f, 1.2f).send();
         keepWhatFell(s);
         RunManager.freed(p, s);
         RunManager.later(14, () -> {
