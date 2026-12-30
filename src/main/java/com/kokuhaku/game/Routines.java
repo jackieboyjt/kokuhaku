@@ -47,6 +47,9 @@ public final class Routines {
         Random friends = new Random(s.seed ^ (s.day * 6151L) ^ (group(st) * 49157L));
         // Somebody's always running late.
         if (daily.nextInt(LATE_ONE_IN) == 0) leaveHome += RUNNING_LATE;
+        // Assembly mornings: it's a long walk out to the lines, so the whole year sets off early. Its own roll, so the day's other draws don't shift.
+        if (Schedule.isSchoolDay(s.day) && Years.assemblyDay(s) && !Festival.on(s))
+            leaveHome = Math.min(leaveHome, Years.ASSEMBLY_FROM - 35 + new Random(s.seed ^ s.day * 3301L ^ id * 7477L).nextInt(15));
         // Off first thing, then in after all: through the gate around the first break, the rest of the day as normal.
         if (Schedule.isSchoolDay(s.day) && People.late(s, id)) leaveHome = Math.max(leaveHome, Schedule.PERIOD_START[1] - 20);
 
@@ -69,7 +72,8 @@ public final class Routines {
         }
         if (m < leaveHome || m >= goHome || People.stayingHome(s, id)) return home(id, s, town);
         // Monday assembly, out on the sports ground in your class's lines.
-        if (Years.assembly(s)) return com.kokuhaku.game.Homeroom.lineUp(st, s, town);
+        // Set off early for it, they walk straight out to the lines rather than into school and back out again.
+        if (Years.assembly(s) || Years.assemblyDay(s) && m < Years.ASSEMBLY_FROM) return com.kokuhaku.game.Homeroom.lineUp(st, s, town);
         // The vigil by the front doors: the whole year stays behind for it.
         if (m >= Schedule.AFTER_SCHOOL && Turning.vigil(s)) return scattered("vigil", "foyer", town, daily, 2);
         // Not at club today: off home at the bell.

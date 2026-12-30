@@ -166,7 +166,7 @@ public class RouteGoal extends Goal {
         while (mob.hasRoute() && pos.squaredDistanceTo(mob.waypoint().x, pos.y, mob.waypoint().z) < reach * reach) {
             mob.advanceRoute();
             reach = mob.waypointsLeft() <= 1 ? (mob.goingToLunch() || !mob.headedForChair() ? LAST_POINT : CHAIR_REACH) : PASSED;
-            if (mob.hasRoute() && mob.getRandom().nextInt(STOPS_ONE_IN) == 0) {
+            if (mob.hasRoute() && mob.getRandom().nextInt(STOPS_ONE_IN) == 0 && somewhereToStop(pos)) {
                 pause = 20 + mob.getRandom().nextInt(60);
                 return;
             }
@@ -225,6 +225,26 @@ public class RouteGoal extends Goal {
     }
 
     private boolean straightOn;
+
+    /**
+     * Somewhere anyone would stop to look at their phone: not out on the road, on a crossing's stripes or on the
+     * railway. A pause there held the lights on red and left them standing in the traffic.
+     */
+    private boolean somewhereToStop(Vec3d pos) {
+        int x = net.minecraft.util.math.MathHelper.floor(pos.x), z = net.minecraft.util.math.MathHelper.floor(pos.z);
+        var world = mob.getWorld();
+        if (com.kokuhaku.world.town.Town.isRoad(world, x, z)) return false;
+        for (int[] c : com.kokuhaku.world.town.Town.crossings()) {
+            if (x >= Math.min(c[0], c[2]) - 1 && x <= Math.max(c[0], c[2]) + 1 && z >= Math.min(c[1], c[3]) - 1 && z <= Math.max(c[1], c[3]) + 1) return false;
+        }
+        // Cobbles under them that isRoad lets off (the stripes' margins): still the carriageway.
+        BlockState under = world.getBlockState(new BlockPos(x, ON_THE_ROAD, z));
+        if (pos.y < ON_THE_ROAD + 1.5 && (under.isOf(net.minecraft.block.Blocks.COBBLESTONE) || under.isOf(net.minecraft.block.Blocks.COBBLESTONE_STAIRS))) return false;
+        return !com.kokuhaku.game.Railway.nearLine(pos.x);
+    }
+
+    /** The height of the road surface. */
+    private static final int ON_THE_ROAD = 21;
 
     private void closeDoors(Vec3d pos) {
         opened.removeIf(at -> {
@@ -293,7 +313,7 @@ public class RouteGoal extends Goal {
             if (pos.squaredDistanceTo(w.x, pos.y, w.z) < reach * reach && Math.abs(w.y - pos.y) < 1.5) {
                 for (int i = 0; i <= ahead && mob.hasRoute(); i++) mob.advanceRoute();
                 // Stop to check a phone or look around, now and then.
-                if (mob.hasRoute() && mob.getRandom().nextInt(60) == 0) {
+                if (mob.hasRoute() && mob.getRandom().nextInt(60) == 0 && somewhereToStop(pos)) {
                     pause = 20 + mob.getRandom().nextInt(60);
                     mob.getNavigation().stop();
                 }

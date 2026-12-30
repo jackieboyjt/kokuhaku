@@ -957,7 +957,7 @@ public class StudentEntity extends PathAwareEntity {
                     if (Math.max(Math.abs(dx), Math.abs(dz)) != ring) continue;
                     for (int dy = -1; dy <= 3; dy++) {
                         BlockPos spot = at.add(dx, dy, dz);
-                        if (!RunManager.standable(world, spot) || com.kokuhaku.world.town.Town.isRoad(world, spot.getX(), spot.getZ())) continue;
+                        if (!RunManager.standable(world, spot) || com.kokuhaku.world.town.Town.isRoad(world, spot.getX(), spot.getZ()) || !asideTo(world, at, spot)) continue;
                         double gap = spot.getSquaredDistance(towards);
                         if (gap < closest) {
                             closest = gap;
@@ -971,6 +971,24 @@ public class StudentEntity extends PathAwareEntity {
         getNavigation().stop();
         refreshPositionAndAngles(best.getX() + 0.5, best.getY(), best.getZ() + 0.5, getYaw(), 0f);
         replan();
+    }
+
+    /** The street, and the railway's bed sunk below it between these. */
+    private static final int STREET_Y = 22, BED_WEST = -723, BED_EAST = -705;
+
+    /**
+     * Somewhere a person would really step to: not down off the street into the railway's bed or a drain, and not up
+     * onto a fence, a wall, a railing or a hedge. Those passed for clear ground, and a student stuck by a crossing post
+     * was put in the bed and walked along it, or up on top of a fence.
+     */
+    private static boolean asideTo(net.minecraft.server.world.ServerWorld world, BlockPos from, BlockPos spot) {
+        if (spot.getY() < from.getY() && spot.getY() < STREET_Y) return false;
+        boolean inTheBed = from.getY() < STREET_Y && from.getX() >= BED_WEST && from.getX() <= BED_EAST;
+        if (!inTheBed && spot.getY() < STREET_Y && spot.getX() >= BED_WEST && spot.getX() <= BED_EAST) return false;
+        net.minecraft.block.Block under = world.getBlockState(spot.down()).getBlock();
+        return !(under instanceof net.minecraft.block.FenceBlock || under instanceof net.minecraft.block.WallBlock
+                || under instanceof net.minecraft.block.PaneBlock || under instanceof net.minecraft.block.LeavesBlock
+                || under instanceof net.minecraft.block.FenceGateBlock);
     }
 
     @Override

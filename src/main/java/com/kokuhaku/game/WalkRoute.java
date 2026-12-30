@@ -331,8 +331,12 @@ final class WalkRoute {
         return out;
     }
 
-    /** Takes the corners the way feet do, unless that would put you in something. */
-    private static List<Vec3d> eased(ServerWorld world, List<Vec3d> route) {
+    /**
+     * Takes the corners the way feet do, unless that would put you in something, or over nothing: a corner pulled in
+     * by the kerb or the railway bed's edge left a point over the drop or out on the road, and with no pathfinder
+     * between laid points, whoever followed it walked off the edge.
+     */
+    private static List<Vec3d> eased(ServerWorld world, List<Vec3d> route, Entity who) {
         List<Vec3d> out = new ArrayList<>();
         for (int i = 0; i < route.size(); i++) {
             int from = Math.max(0, i - ROUNDING), to = Math.min(route.size() - 1, i + ROUNDING);
@@ -343,10 +347,22 @@ final class WalkRoute {
             }
             Vec3d p = route.get(i);
             double ax = x / (to - from + 1), az = z / (to - from + 1);
-            out.add(fits(world, ax, p.y, az) ? new Vec3d(ax, p.y, az) : p);
+            out.add(easedOnto(world, p, ax, az, who));
         }
         return out;
     }
+
+    /** The rounded point, standing on real ground near the height of the one it replaces; or the original if not. */
+    private static Vec3d easedOnto(ServerWorld world, Vec3d p, double ax, double az, Entity who) {
+        Double g = ground(world, ax, az, p.y, who);
+        if (g == null || Math.abs(g - p.y) > EASED_STEP || !fits(world, ax, g, az) || ditch(g, p, p)) return p;
+        // A point that was already out on a crossing leg may stay on the road; nothing else is pulled onto it.
+        if (isRoad(world, ax, az) && !isRoad(world, p.x, p.z)) return p;
+        return new Vec3d(ax, g, az);
+    }
+
+    /** Rounding a corner never takes you up or down more than a slab or a stair. */
+    private static final double EASED_STEP = 0.6;
 
     /**
      * Up and down the school's stairs on the left, not all down the middle: with everyone on the one line, the ones
@@ -425,7 +441,7 @@ final class WalkRoute {
             onTo(route, leg);
             at = route.get(route.size() - 1);
         }
-        route = keptLeft(world, eased(world, straighten(world, route, who)));
+        route = keptLeft(world, eased(world, straighten(world, route, who), who));
         // Steps are sudden, but a walk up them isn't.
         List<Vec3d> smooth = new ArrayList<>();
         for (int i = 0; i < route.size(); i++) {
