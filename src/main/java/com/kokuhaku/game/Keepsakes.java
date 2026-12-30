@@ -102,7 +102,9 @@ final class Keepsakes {
     }
 
     private static boolean free(ServerPlayerEntity p) {
-        return !RunManager.inScene(p) && !Talk.waiting(p) && !LunchScene.active(p) && !Overnight.active(p) && !Knock.atTheDoor(p) && !WalkScene.active(p) && !RunManager.isGhost(p);
+        return !RunManager.inScene(p) && !Talk.waiting(p) && !LunchScene.active(p) && !Overnight.active(p) && !Knock.atTheDoor(p) && !WalkScene.active(p) && !RunManager.isGhost(p)
+                // Nor in the middle of her other scares, the ones you're left free to move about in.
+                && !InTheHouse.active(p) && !WindowFace.watching(p) && !Outage.hunting(p) && !Chase.active(p) && !NightTrail.active(p);
     }
 
     private static boolean atSchool(ServerPlayerEntity p) {
