@@ -523,6 +523,14 @@ final class Investigation {
             vanishGate();
             return;
         }
+        // Whoever was following her has gone (left, or out of it): she walks on, rather than standing held for good.
+        if (!tails.isEmpty()) {
+            tails.entrySet().removeIf(en -> {
+                boolean stale = players.stream().noneMatch(p -> p.getUuid().equals(en.getKey()));
+                if (stale) en.getValue().her.setHeld(false);
+                return stale;
+            });
+        }
         for (ServerPlayerEntity p : players) {
             Tail t = tails.get(p.getUuid());
             if (t != null) tickTail(p, s, t);
