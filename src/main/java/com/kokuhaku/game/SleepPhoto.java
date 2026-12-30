@@ -13,7 +13,9 @@ import java.util.Set;
  * with the flash on. Taken last night.
  *
  * The server only decides it'll be tonight and tells your game where your bed and that corner are. Your own game takes
- * the picture while the screen's black at bedtime, and shows it the next time you open the bag (client.insane.SleepPhoto).
+ * the picture while the screen's black at bedtime, and shows it the next time you open the bag after waking
+ * (client.insane.PhotoOfYou). It only counts once the client says it's been found: until then, every evening at home
+ * it's set up again, so one lost to a disconnect or a night away is taken another night.
  * Once a run, from the second week (the first, on Insane), on an evening at home.
  */
 final class SleepPhoto {
@@ -22,12 +24,15 @@ final class SleepPhoto {
 
     /** Player and day: tonight's already been decided one way or the other. */
     private static final Set<String> decided = new HashSet<>();
+    /** Players it's been set up for that haven't found it yet. */
+    private static final Set<java.util.UUID> armed = new HashSet<>();
 
     private SleepPhoto() {
     }
 
     static void clear() {
         decided.clear();
+        armed.clear();
     }
 
     static void check(ServerPlayerEntity p, RunState s) {
@@ -35,7 +40,8 @@ final class SleepPhoto {
         if (s.day < (ScareDirector.insane(p) ? FROM_DAY_INSANE : FROM_DAY) || SetPieces.done(p, s, "photo")) return;
         // One roll a night, the first time you're home in the evening.
         if (!decided.add(p.getUuid() + ":" + s.day)) return;
-        if (!SetPieces.roll(p, s, CHANCE)) return;
+        // Already meant to be, and not taken yet: tonight again, no roll.
+        if (!armed.contains(p.getUuid()) && !SetPieces.roll(p, s, CHANCE)) return;
         arm(p, s);
     }
 
@@ -45,7 +51,7 @@ final class SleepPhoto {
         if (home == null) home = RunManager.homeFor(s, p);
         Town.Home bed = home;
         Vec3d corner = bed.cameraSpot();
-        SetPieces.markDone(p, s, "photo");
+        armed.add(p.getUuid());
         SetPieces.send(p, SetPieces.PHOTO_ARM, buf -> {
             buf.writeBlockPos(bed.bedHead());
             buf.writeBlockPos(bed.bedFoot());
@@ -54,5 +60,12 @@ final class SleepPhoto {
             buf.writeDouble(corner.z);
         });
         Kokuhaku.LOG.info("The photo: tonight, for {}", p.getGameProfile().getName());
+    }
+
+    /** The client's found it in the bag: that's the run's photo. */
+    static void found(ServerPlayerEntity p, RunState s) {
+        armed.remove(p.getUuid());
+        SetPieces.markDone(p, s, "photo");
+        Kokuhaku.LOG.info("The photo: found by {}", p.getGameProfile().getName());
     }
 }

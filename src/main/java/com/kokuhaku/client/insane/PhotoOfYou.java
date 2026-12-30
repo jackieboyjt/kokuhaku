@@ -6,6 +6,7 @@ import com.kokuhaku.client.ui.Ease;
 import com.kokuhaku.client.ui.Theme;
 import com.kokuhaku.client.ui.Typewriter;
 import com.kokuhaku.client.ui.UiSounds;
+import com.kokuhaku.game.SetPieces;
 import com.kokuhaku.screen.BagScreen;
 import com.kokuhaku.screen.CutsceneScreen;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -35,7 +36,8 @@ import java.util.Random;
  * Her photo of you asleep (game/SleepPhoto). At bedtime, while the screen's black, your own game turns the camera to
  * the corner of your room, lays you on your bed, takes one frame with the light pushed up, and puts everything back
  * before the frame's shown, so nothing's ever seen. The frame's made into a flash photo: blown out in the middle,
- * dark at the edges, grainy. The next time you open your bag, it's lying on top.
+ * dark at the edges, grainy. Once you've woken, the next time you open your bag, it's lying on top, and only then does
+ * the server count it as taken (so one lost to a disconnect or a night away is taken again another night).
  */
 public final class PhotoOfYou {
     private static final Identifier PHOTO = new Identifier("kokuhaku", "insane/photo_of_you");
@@ -45,7 +47,8 @@ public final class PhotoOfYou {
     private static final String[] CAPTIONS = {"you sleep so quietly", "you didn't wake up", "3:12. you were smiling", "i stayed until it got light"};
     private static final Random RANDOM = new Random();
 
-    private enum Stage { IDLE, ARMED, POSING, READY, SHOWN }
+    /** TAKEN: in the camera, waiting for the morning. READY: waiting in the bag. */
+    private enum Stage { IDLE, ARMED, POSING, TAKEN, READY, SHOWN }
 
     private static Stage stage = Stage.IDLE;
     private static BlockPos head, foot;
@@ -88,7 +91,7 @@ public final class PhotoOfYou {
     }
 
     static void arm(BlockPos bedHead, BlockPos bedFoot, Vec3d cornerSpot) {
-        if (stage == Stage.READY || stage == Stage.SHOWN) return;
+        if (stage == Stage.POSING || stage == Stage.TAKEN || stage == Stage.READY || stage == Stage.SHOWN) return;
         head = bedHead;
         foot = bedFoot;
         corner = cornerSpot;
@@ -106,9 +109,12 @@ public final class PhotoOfYou {
     // ------------------------------------------------------------------------------------------ taking it
 
     private static void tick(MinecraftClient client) {
-        if (stage != Stage.ARMED || client.player == null || client.world == null || !Cutscene.active()) return;
+        if (client.player == null || client.world == null || !Cutscene.active()) return;
         Cutscene.Type type = Cutscene.type();
-        if (type != Cutscene.Type.SLEEP && type != Cutscene.Type.BLACK || Cutscene.blackness() < 0.999f) return;
+        // Taken last night: it's in the bag once you've woken up.
+        if (stage == Stage.TAKEN && type == Cutscene.Type.WAKE) stage = Stage.READY;
+        // Only going to sleep: any other black (getting free at home, a cut indoors) is you awake.
+        if (stage != Stage.ARMED || type != Cutscene.Type.SLEEP || Cutscene.blackness() < 0.999f) return;
         // The black has to be drawn over it, and you have to be home: a sleepover's bed is somewhere else.
         if (!(client.currentScreen instanceof CutsceneScreen) || client.player.getPos().distanceTo(Vec3d.ofCenter(head)) > 12) return;
         wasPerspective = client.options.getPerspective();
@@ -226,7 +232,7 @@ public final class PhotoOfYou {
         }
         posed = false;
         // Not taken: try again on the next black frame.
-        stage = took ? Stage.READY : Stage.ARMED;
+        stage = took ? Stage.TAKEN : Stage.ARMED;
         if (took) com.kokuhaku.Kokuhaku.LOG.info("She took your photo");
     }
 
@@ -280,6 +286,8 @@ public final class PhotoOfYou {
 
     private static void startReveal() {
         stage = Stage.SHOWN;
+        // Found: now it counts, and she won't take another this run.
+        InsaneClient.tell(SetPieces.PHOTO_ARM);
         revealAt = Util.getMeasuringTimeMs();
         dismissAt = 0;
         landed = developed = false;
