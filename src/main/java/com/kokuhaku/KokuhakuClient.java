@@ -366,6 +366,7 @@ public class KokuhakuClient implements ClientModInitializer {
                     if (client.currentScreen instanceof DialogueScreen) client.setScreen(null);
                     return;
                 }
+                if (Cutscene.closing()) Cutscene.stop();
                 if (client.currentScreen instanceof WalkScreen walk) walk.show(nbt);
                 else client.setScreen(new DialogueScreen(nbt));
             });

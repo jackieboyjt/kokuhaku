@@ -78,6 +78,7 @@ public final class ClientRun {
     }
 
     public static long duration(Announcement a) {
+        if (a.style() >= DayCard.DAY) return DayCard.duration(a.style());
         return a.style() == 1 ? 5500 : 4000;
     }
 

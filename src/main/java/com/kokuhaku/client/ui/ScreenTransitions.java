@@ -22,6 +22,8 @@ public final class ScreenTransitions {
     private static Phase phase = Phase.NONE;
     private static Screen from, to;
     private static long phaseStart, outMs, inMs;
+    /** When the phase began waiting for its first frame (phaseStart still -1), so one that never gets drawn is let go too. */
+    private static long waitingSince;
     private static int rgb;
     private static boolean switching = false, registered = false;
     /** Which screens already draw the overlay, so none draws it twice. Each init gives a screen fresh events. */
@@ -43,7 +45,8 @@ public final class ScreenTransitions {
         });
         // A transition left hanging (its screen replaced by something else before it finished) is let go.
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (phase != Phase.NONE && phaseStart >= 0 && Anim.now() - phaseStart > outMs + inMs + 2000) phase = Phase.NONE;
+            long since = phaseStart >= 0 ? phaseStart : waitingSince;
+            if (phase != Phase.NONE && Anim.now() - since > outMs + inMs + 2000) phase = Phase.NONE;
         });
     }
 
@@ -75,6 +78,7 @@ public final class ScreenTransitions {
             from = null;
             phase = inMs > 0 ? Phase.IN : Phase.NONE;
             phaseStart = -1;
+            waitingSince = Anim.now();
             client.setScreen(next);
             return true;
         }
@@ -103,6 +107,7 @@ public final class ScreenTransitions {
                     }
                     phase = Phase.IN;
                     phaseStart = -1;
+                    waitingSince = Anim.now();
                     client.setScreen(to);
                 });
             }

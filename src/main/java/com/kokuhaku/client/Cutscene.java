@@ -1,7 +1,12 @@
 package com.kokuhaku.client;
 
+import com.kokuhaku.ModSounds;
+import com.kokuhaku.client.fx.ScreenFx;
+import com.kokuhaku.client.ui.Ease;
+import com.kokuhaku.client.ui.ScreenTransitions;
 import com.kokuhaku.game.PathWalker;
 import com.kokuhaku.game.Peeker;
+import com.kokuhaku.game.Schedule;
 import com.kokuhaku.screen.CutsceneScreen;
 import com.kokuhaku.screen.GrabScreen;
 import com.kokuhaku.screen.WalkScreen;
@@ -115,6 +120,8 @@ public final class Cutscene {
     /** Sent as the text of a walk that isn't one: down the mountain on skis, or up it on the chairlift. Nobody skips these either. */
     public static final String SKI = "ski", LIFT = "lift";
     private static String glide = "";
+    /** Sent at the front of a night's text for the run's opening instead: game/Scenes. */
+    public static final String INTRO = "intro|";
     /** How much the way ahead bends, in degrees over a few blocks: the skis carve, and throw snow off the outside. */
     private static float bend = 0f;
     private static long lastWind = 0;
@@ -139,6 +146,15 @@ public final class Cutscene {
 
     public static String text() {
         return text;
+    }
+
+    /** The run's opening, on the black before the first morning. */
+    public static boolean intro() {
+        return type == Type.BLACK && text.startsWith(INTRO);
+    }
+
+    public static String introText() {
+        return intro() ? text.substring(INTRO.length()) : "";
     }
 
     /** Dragged down the hall while the others are still alive: you don't get to see who it is. */
@@ -182,6 +198,10 @@ public final class Cutscene {
         startMs = System.currentTimeMillis();
         durationMs = ticks * 50L;
         veilLifted = 0;
+        closingAt = 0;
+        lastBreath = lastTick = 0;
+        tickTock = 0;
+        nextCue = 0;
         alarmPlayed = false;
         heavesHeard = 0;
         nextShot = 0;
@@ -324,7 +344,8 @@ public final class Cutscene {
         if (age < 0) {
             if (type == Type.WALK) {
                 heldSince = 0;
-                stop();
+                // Not a cut: the picture goes down quickly, and comes up again where you've got to.
+                if (closingAt == 0) closingAt = System.currentTimeMillis();
             }
             return;
         }
@@ -348,10 +369,22 @@ public final class Cutscene {
     private static long lastStopped = 0;
 
     public static void stop() {
+        stop(false);
+    }
+
+    /** True while a walk that was cut short is going down: it's already over on the server, so nothing more is shown in it. */
+    public static boolean closing() {
+        return type != null && closingAt != 0;
+    }
+
+    /** fadeBack: the scene ran to its end, so if it finished in the dark, the game comes up out of it and not with a cut. */
+    private static void stop(boolean fadeBack) {
         if (type == null) return;
+        float dark = fadeBack ? blackness() : 0f;
         lastStopped = System.currentTimeMillis();
         Type ended = type;
         type = null;
+        closingAt = 0;
         if (ended == Type.JOURNEY) Journey.stop();
         if (ended == Type.WALK) SkiParty.stop();
         roll = 0f;
@@ -362,7 +395,11 @@ public final class Cutscene {
             client.player.setPitch(lookPitch);
         }
         client.options.hudHidden = hudWasHidden;
-        if (client.currentScreen instanceof CutsceneScreen) client.setScreen(null);
+        if (client.currentScreen instanceof CutsceneScreen) {
+            // The fade back is drawn with the HUD, so with the HUD hidden it would never be seen: a cut instead.
+            if (dark > 0.6f && !client.options.hudHidden) ScreenTransitions.start(null, 0x000000, 0, FADE_BACK_MS);
+            else client.setScreen(null);
+        }
     }
 
     /** 0..1 through the scene. */
@@ -392,17 +429,16 @@ public final class Cutscene {
             case WARD -> Math.max(Math.max(lightsOut ? DARK_ROOM : 0f, 1f - MathHelper.clamp(p / WARD_FADE, 0f, 1f)), Math.max(blink(p, 0.4f), blink(p, 0.48f)));
             case JEALOUS, GRAB -> 0f;
             case RIDE -> 1f - MathHelper.clamp((System.currentTimeMillis() - startMs) / 700f, 0f, 1f);
-            case WALK -> Math.max(fromDoor ? 0f : 1f - MathHelper.clamp(p / 0.05f, 0f, 1f), MathHelper.clamp((p - 0.96f) / 0.04f, 0f, 1f));
+            case WALK -> walkDark();
             case NIGHT -> p >= NIGHT_HIT ? 1f : 0f;
-            case SLEEP -> MathHelper.clamp((p - 0.62f) / 0.3f, 0f, 1f);
+            case SLEEP -> sleepClosed(p);
             case DRAG -> 0f;
             case TIED -> 0f;
             case JOURNEY -> Journey.blackness();
-            case WAVE -> p < WAVE_HIT ? 0f : Math.max(MathHelper.clamp((p - WAVE_HIT - 0.12f) / 0.22f, 0f, 1f),
-                    0.25f * (float) Math.abs(Math.sin((p - WAVE_HIT) * 40f)) * (p < WAVE_HIT + 0.1f ? 1f : 0f));
+            case WAVE -> p < WAVE_HIT ? 0f : Math.max(ease((p - WAVE_HIT - 0.12f) / 0.22f), waveDip(p));
             case ASHORE -> Math.max(wakeVeil(), Math.max(1f - MathHelper.clamp((p - 0.04f) / 0.24f, 0f, 1f),
                     Math.max(Math.max(blink(p, 0.31f), blink(p, 0.37f)), 0.8f * blink(p, 0.6f))));
-            case WAKE -> Math.max(wakeVeil(), Math.max(1f - MathHelper.clamp(p / 0.14f, 0f, 1f), Math.max(blink(p, 0.27f), blink(p, 0.33f))));
+            case WAKE -> Math.max(wakeVeil(), wakeClosed(p));
             case BAT -> {
                 if (p >= BAT_FINISH) yield 1f;
                 if (p < BAT_HIT) yield 0f;
@@ -412,6 +448,88 @@ public final class Cutscene {
             }
         };
     }
+
+    /**
+     * One way of going dark and coming back for every scene in the game, the same curve the menus fade with: slow
+     * off the mark, slow to settle.
+     */
+    private static float ease(float t) {
+        return Ease.inOutSine(t);
+    }
+
+    /** How long the game takes to come up out of the dark after a scene that ended in it, and how fast a walk cut short goes down. */
+    private static final long FADE_BACK_MS = 650, CLOSE_MS = 320;
+    /** A walk's fade in and out: about a second, whatever the length of the walk. */
+    private static final long WALK_IN_LEAST = 700, WALK_IN_MOST = 1500, WALK_OUT_LEAST = 600, WALK_OUT_MOST = 1200;
+    /** When a walk was cut short, so its picture goes down before it ends; 0 if it wasn't. */
+    private static long closingAt = 0;
+
+    private static float walkDark() {
+        long in = Math.max(WALK_IN_LEAST, Math.min(WALK_IN_MOST, durationMs / 20)), out = Math.max(WALK_OUT_LEAST, Math.min(WALK_OUT_MOST, durationMs / 25));
+        long t = elapsedMs();
+        float dark = Math.max(fromDoor ? 0f : 1f - ease(t / (float) in), ease((t - (durationMs - out)) / (float) out));
+        if (closingAt != 0) dark = Math.max(dark, ease((System.currentTimeMillis() - closingAt) / (float) CLOSE_MS));
+        return dark;
+    }
+
+    /**
+     * Going under: the light goes dim for a moment as the water closes over. Photosensitive mode: one soft swell,
+     * never the quick flicker.
+     */
+    private static float waveDip(float p) {
+        float since = p - WAVE_HIT;
+        if (since > 0.1f) return 0f;
+        if (GameSettings.photosafe) return 0.25f * Ease.bump(since / 0.1f);
+        return 0.25f * (float) Math.abs(Math.sin(since * 40f));
+    }
+
+    /** Going to sleep: your eyes get heavy, open again, get heavier, and close. 1 is shut. */
+    private static float sleepClosed(float p) {
+        float settle = ease((p - 0.66f) / 0.2f);
+        float droop = 0.5f * Ease.bump((p - 0.44f) / 0.1f), deeper = 0.78f * Ease.bump((p - 0.56f) / 0.09f);
+        return Math.max(settle, Math.max(droop, deeper));
+    }
+
+    /** Waking: your eyes open slowly, and blink twice as you sit up. 1 is shut. */
+    private static float wakeClosed(float p) {
+        return Math.max(1f - ease(p / 0.16f), Math.max(blink(p, 0.27f), blink(p, 0.33f)));
+    }
+
+    /** How shut your eyes are, for the scenes seen through eyelids (falling asleep, waking up), or -1 for the rest. */
+    public static float lids() {
+        if (type == Type.SLEEP) return sleepClosed(progress());
+        if (type == Type.WAKE) return wakeClosed(progress());
+        return -1f;
+    }
+
+    /** The dark in front of everything else, eyelids or not: waking somewhere the room isn't drawn yet. */
+    public static float veil() {
+        return type == Type.WAKE ? wakeVeil() : 0f;
+    }
+
+    /**
+     * How far in the letterbox is, 0..1: every scene is framed like one. In for the whole of going to sleep and
+     * the night, out as you get up; in at the start of a scene and, where you get your hands back after it, out
+     * again at the end. Lighter on a walk, where people talk to you along the bottom.
+     */
+    public static float bars() {
+        if (type == null) return 0f;
+        long t = elapsedMs();
+        float p = progress();
+        float in = ease(t / 700f);
+        return switch (type) {
+            case SLEEP -> ease(t / 1400f);
+            case BLACK -> 1f;
+            case WAKE -> 1f - ease((p - 0.7f) / 0.22f);
+            case BAT, NIGHT, CAR, WARD, WAVE -> in;
+            case PEEK, JEALOUS, ASHORE -> Math.min(in, 1f - ease((p - 0.9f) / 0.1f));
+            case WALK -> WALK_BARS * Math.min(ease(t / 1000f), 1f - ease((p - 0.97f) / 0.03f));
+            case RIDE -> WALK_BARS * Math.min(ease(t / 1000f), 1f - ease((p - 0.95f) / 0.05f));
+            default -> 0f;
+        };
+    }
+
+    private static final float WALK_BARS = 0.55f;
 
     private static final long VEIL_LIFT_MS = 600, VEIL_LONGEST_MS = 8_000;
     private static long veilLifted = 0;
@@ -492,7 +610,14 @@ public final class Cutscene {
             if (Journey.done()) stop();
             return;
         }
+        if (closingAt != 0 && System.currentTimeMillis() - closingAt >= CLOSE_MS) {
+            stop(true);
+            return;
+        }
         float p = progress();
+        if (type == Type.SLEEP) sleepSounds(p);
+        if (type == Type.WAKE) wakeSounds(p);
+        cues(p);
         if (type == Type.WAKE && !alarmPlayed && p > 0.16f) {
             alarmPlayed = true;
             MinecraftClient.getInstance().getSoundManager()
@@ -601,8 +726,137 @@ public final class Cutscene {
             DevShots.take();
         }
         // Under the wave it stays black until you come round on the beach, however long the server takes over it.
-        if (type == Type.WAVE && p >= 1f && System.currentTimeMillis() - startMs > durationMs + 20_000) stop();
-        if (p >= 1f && type != Type.WARD && type != Type.WAVE) stop();
+        if (type == Type.WAVE && p >= 1f && System.currentTimeMillis() - startMs > durationMs + 20_000) stop(true);
+        if (p >= 1f && type != Type.WARD && type != Type.WAVE) stop(true);
+    }
+
+    private static long lastBreath, lastTick;
+    private static int tickTock, nextCue;
+
+    /** A sound from the v2 pack, if it's there. */
+    private static void v2(String name, float volume, float pitch) {
+        net.minecraft.sound.SoundEvent e = ModSounds.v2(name);
+        if (e != null) sound(e, pitch, Math.min(1f, volume));
+    }
+
+    /** A scare's sound, as loud as the Scares setting wants it. */
+    private static void scare(String name, float volume, float pitch) {
+        v2(name, volume * (0.55f + 0.45f * ScreenFx.intensity()), pitch);
+    }
+
+    /** Dropping off: your own breathing slowing, the clock by the bed further and further away, your heart. */
+    private static void sleepSounds(float p) {
+        long now = System.currentTimeMillis();
+        float closed = sleepClosed(p);
+        if (p > 0.15f && now - lastBreath > (long) (2400 + 1800 * p)) {
+            lastBreath = now;
+            sound(SoundEvents.ENTITY_PLAYER_BREATH, 0.78f - 0.12f * p, 0.14f * (1f - 0.5f * closed));
+        }
+        if (p > 0.28f && now - lastTick > (long) (900 + 800 * closed)) {
+            lastTick = now;
+            sound(SoundEvents.BLOCK_COMPARATOR_CLICK, tickTock++ % 2 == 0 ? 1.9f : 1.65f, 0.1f * (1f - 0.7f * closed));
+        }
+        if (nextSound == 0 && p > 0.5f) {
+            nextSound++;
+            v2("heartbeat_slow", 0.3f, 0.92f);
+        }
+        // Later in the month you aren't always alone as you go.
+        if (nextSound == 1 && p > 0.8f) {
+            nextSound++;
+            if (notAlone()) scare("whisper", 0.3f, 0.92f);
+        }
+    }
+
+    /** Whether something says your name as you drop off: never in the first fortnight, now and then in the third week, most nights in the fourth. */
+    private static boolean notAlone() {
+        if (ScreenFx.scares() == GameSettings.Scares.CALM || ClientRun.day < 15) return false;
+        if (ClientRun.day >= 22) return ScreenFx.scares() == GameSettings.Scares.INSANE || ClientRun.day % 3 != 0;
+        return ClientRun.day % 3 == 0;
+    }
+
+    /** The morning outside: birds, or the rain. By the last week the birds have stopped, and it's only your heart. */
+    private static void wakeSounds(float p) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.world == null) return;
+        float[] at = {0.04f, 0.11f, 0.2f, 0.38f};
+        // Waking is also coming round later on (back in the evening, let out, sent home from the ward): birds only at dawn.
+        boolean morning = ClientRun.minute >= Schedule.WAKE - 60 && ClientRun.minute < 10 * 60;
+        var random = java.util.concurrent.ThreadLocalRandom.current();
+        while (nextSound < at.length && p > at[nextSound]) {
+            if (client.world.isRaining()) {
+                if (nextSound % 2 == 0) sound(SoundEvents.WEATHER_RAIN, 0.8f + nextSound * 0.04f, 0.16f);
+            } else if (ClientRun.day < 22 && morning) {
+                sound(SoundEvents.ENTITY_PARROT_AMBIENT, 1.45f + random.nextFloat() * 0.4f, 0.07f + random.nextFloat() * 0.04f);
+            } else if (nextSound == 0 && ScreenFx.scares() != GameSettings.Scares.CALM) {
+                v2("heartbeat_fast", 0.3f, 0.95f);
+            }
+            nextSound++;
+        }
+    }
+
+    /** The v2 pack's stings and the rest, on the moments each scene turns. */
+    private static void cues(float p) {
+        switch (type) {
+            case BAT -> {
+                if (nextCue == 0 && p > BAT_HIT) {
+                    nextCue++;
+                    scare("sting_slam", 0.85f, 0.9f);
+                }
+                if (nextCue == 1 && p > BAT_HIT + 0.04f) {
+                    nextCue++;
+                    scare("tinnitus", 0.45f, 1f);
+                }
+                if (nextCue == 2 && p > 0.62f) {
+                    nextCue++;
+                    v2("heartbeat_slow", 0.5f, 0.85f);
+                }
+            }
+            case CAR -> {
+                if (nextCue == 0 && p > CAR_HIT) {
+                    nextCue++;
+                    scare("sting_short", 0.8f, 0.9f);
+                }
+                if (nextCue == 1 && p > CAR_HIT + 0.05f) {
+                    nextCue++;
+                    scare("tinnitus", 0.5f, 1f);
+                }
+            }
+            case NIGHT -> {
+                if (nextCue == 0 && p > 0.24f) {
+                    nextCue++;
+                    v2("heartbeat_fast", 0.35f, 1f);
+                }
+                if (nextCue == 1 && p > NIGHT_HIT) {
+                    nextCue++;
+                    scare("sting_slam", 0.9f, 0.85f);
+                }
+            }
+            case PEEK -> {
+                if (nextCue == 0 && p > 0.08f) {
+                    nextCue++;
+                    v2("heartbeat_fast", 0.4f, 1f);
+                }
+            }
+            case WAVE -> {
+                // The roar, building behind you before you've turned round to it.
+                if (nextCue == 0 && p > 0.2f) {
+                    nextCue++;
+                    scare("rumble_sub", 0.9f, 0.8f);
+                }
+                if (nextCue == 1 && p > WAVE_HIT - 0.06f) {
+                    nextCue++;
+                    scare("rumble_sub", 1f, 0.6f);
+                }
+            }
+            case JEALOUS -> {
+                if (nextCue == 0 && p > JEALOUS_ARM) {
+                    nextCue++;
+                    if (strikes >= 2 && ScreenFx.scares() != GameSettings.Scares.CALM) scare("whisper", 0.4f, 0.9f);
+                }
+            }
+            default -> {
+            }
+        }
     }
 
     private static float yawOf(Vec3d d) {
@@ -1032,6 +1286,64 @@ public final class Cutscene {
         return MinecraftClient.getInstance().options.getBobView().getValue() ? 1 : 0;
     }
 
+    /** The scenes whose camera moves as one, through its poses: the slow ones. The hits keep their jolts. */
+    private static boolean flows() {
+        return type == Type.SLEEP || type == Type.WAKE || type == Type.WARD || type == Type.NIGHT || type == Type.JEALOUS || type == Type.ASHORE;
+    }
+
+    /**
+     * The camera at p along a smooth curve through the keys: x, y, z, yaw, pitch, roll. Each is a monotone cubic
+     * (Fritsch and Carlson), so it never overshoots a pose, comes to rest where it changes direction or holds still,
+     * and eases out of the first pose and into the last.
+     */
+    /** flow's working space, kept between frames rather than made new for every one (it's only ever used on the render thread). */
+    private static double[] flowTimes = new double[0];
+    private static double[][] flowValues = new double[6][0];
+    private static final double[] FLOW_OUT = new double[6];
+
+    /** The pose at p, in FLOW_OUT: read it straight away, as the next call writes over it. */
+    private static double[] flow(Key[] k, float p) {
+        int n = k.length;
+        if (flowTimes.length != n) {
+            flowTimes = new double[n];
+            flowValues = new double[6][n];
+        }
+        double[] times = flowTimes;
+        double[][] v = flowValues;
+        for (int i = 0; i < n; i++) {
+            times[i] = k[i].time();
+            v[0][i] = k[i].pos().x;
+            v[1][i] = k[i].pos().y;
+            v[2][i] = k[i].pos().z;
+            // Yaw the short way round from each pose to the next.
+            v[3][i] = i == 0 ? k[0].yaw() : v[3][i - 1] + MathHelper.wrapDegrees(k[i].yaw() - k[i - 1].yaw());
+            v[4][i] = k[i].pitch();
+            v[5][i] = k[i].roll();
+        }
+        int i = 0;
+        while (i < n - 2 && p > times[i + 1]) i++;
+        double h = times[i + 1] - times[i];
+        double s = h <= 1e-6 ? 1 : MathHelper.clamp((p - times[i]) / h, 0, 1);
+        double s2 = s * s, s3 = s2 * s;
+        double h00 = 2 * s3 - 3 * s2 + 1, h10 = s3 - 2 * s2 + s, h01 = -2 * s3 + 3 * s2, h11 = s3 - s2;
+        double[] out = FLOW_OUT;
+        for (int c = 0; c < 6; c++) {
+            out[c] = h00 * v[c][i] + h10 * h * slope(times, v[c], i) + h01 * v[c][i + 1] + h11 * h * slope(times, v[c], i + 1);
+        }
+        return out;
+    }
+
+    /** The curve's slope through key i: none at the ends, where it turns, or where it holds; otherwise a weighted mean of the two sides. */
+    private static double slope(double[] t, double[] y, int i) {
+        if (i <= 0 || i >= t.length - 1) return 0;
+        double h0 = t[i] - t[i - 1], h1 = t[i + 1] - t[i];
+        if (h0 <= 1e-6 || h1 <= 1e-6) return 0;
+        double d0 = (y[i] - y[i - 1]) / h0, d1 = (y[i + 1] - y[i]) / h1;
+        if (d0 * d1 <= 0) return 0;
+        double w1 = 2 * h1 + h0, w2 = h1 + 2 * h0;
+        return (w1 + w2) / (w1 / d0 + w2 / d1);
+    }
+
     /** Where the camera is this frame: {x, y, z, yaw, pitch}. */
     public static double[] camera(Entity player, float tickDelta) {
         if (type == Type.BLACK) return new double[]{bedHead.x, bedHead.y + LYING_EYE, bedHead.z, 0, -82};
@@ -1072,6 +1384,14 @@ public final class Cutscene {
         float yaw = a.yaw() + MathHelper.wrapDegrees(b.yaw() - a.yaw()) * t;
         float pitch = MathHelper.lerp(t, a.pitch(), b.pitch());
         roll = MathHelper.lerp(t, a.roll(), b.roll());
+        if (flows()) {
+            // Through the poses in one movement, not stopping at each: it only comes to rest where it turns back or holds.
+            double[] f = flow(k, p);
+            pos = new Vec3d(f[0], f[1], f[2]);
+            yaw = (float) f[3];
+            pitch = (float) f[4];
+            roll = (float) f[5];
+        }
         if (type == Type.PEEK && p > walkStart() && p < walkEnd()) {
             // A sprinting stride.
             pos = pos.add(0, (Math.abs(Math.sin((System.currentTimeMillis() - startMs) / 100.0)) * 0.1 - 0.05) * bobbing(), 0);

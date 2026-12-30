@@ -516,6 +516,8 @@ public final class RunHud {
             return;
         }
         float p = ClientRun.progress(frame);
+        // Day and chapter cards are drawn by DayCard; anything else falls through to the title below.
+        if (DayCard.render(context, tr, w, h, ann, p)) return;
         long total = ClientRun.duration(ann);
         long ms = (long) (p * total);
 
