@@ -6,6 +6,13 @@ import com.kokuhaku.client.KeyBindings;
 import com.kokuhaku.client.MenuScene;
 import com.kokuhaku.client.Party;
 import com.kokuhaku.client.Voice;
+import com.kokuhaku.client.ui.Anim;
+import com.kokuhaku.client.ui.AnimatedButton;
+import com.kokuhaku.client.ui.Ease;
+import com.kokuhaku.client.ui.Parallax;
+import com.kokuhaku.client.ui.Theme;
+import com.kokuhaku.client.ui.Typewriter;
+import com.kokuhaku.client.ui.UiFx;
 import com.kokuhaku.entity.StudentEntity;
 import com.kokuhaku.game.Roster;
 import com.kokuhaku.net.Net;
@@ -18,6 +25,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.PlayerSkinDrawer;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.TitleScreen;
+import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.network.PlayerListEntry;
 import net.minecraft.client.render.Camera;
 import net.minecraft.client.util.DefaultSkinHelper;
@@ -32,9 +40,15 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * Main menu, drawn over the bedroom world. Only "Play Game" and "How to Play"
- * exist. Her head follows the mouse; stop moving and she stares at you, and
- * if you stay still long enough, she ends it.
+ * Main menu, drawn over the bedroom world. Her head follows the mouse; stop
+ * moving and she stares at you, and if you stay still long enough, she ends it.
+ *
+ * The first time it comes up it's a little film: black, then the room comes
+ * up out of it, the name drifts in and settles, a line draws itself under it,
+ * the note's words type out, and the buttons come in one after another. A
+ * click or a key gets you there at once. After that the room keeps moving:
+ * the view leans after the mouse, the dust and petals drift at their own
+ * depths, and now and then the candle gutters.
  */
 public class KokuhakuTitleScreen extends Screen {
     private static final long IDLE_STARE_MS = 2_000;
@@ -52,7 +66,7 @@ public class KokuhakuTitleScreen extends Screen {
     private final Random random = new Random();
     private final MenuAmbience ambience = new MenuAmbience();
     private double lastMouseX = Double.NaN, lastMouseY = Double.NaN;
-    private long lastMoveTime = System.currentTimeMillis();
+    private long lastMoveTime = Anim.now();
     private boolean quitting = false;
     /** Read once in init(), not every frame: it only changes when a run ends. */
     private String endings = "";
@@ -61,12 +75,20 @@ public class KokuhakuTitleScreen extends Screen {
     /** Only the first time: coming back from Settings shouldn't go dark again. */
     private static boolean cameUp = false;
 
-    private final long opened = cameUp ? 0L : System.currentTimeMillis();
-    private static final long FADE_IN_MS = 1800;
+    /** When the intro began, on {@link Anim#now()}'s clock; 0 when there's no intro (coming back to it). */
+    private long opened = cameUp ? 0L : Anim.now();
+    /** The intro's timings, from when it opens: the dark lifting, the name, the line under it, the note, the buttons. */
+    private static final long FADE_IN_MS = 2200, LOGO_AT_MS = 450, LOGO_MS = 3200, LINE_AT_MS = 1300, LINE_MS = 1200,
+            TAG_AT_MS = 1750, BUTTONS_AFTER_MS = 2000, BUTTON_GAP_MS = 110, INTRO_MS = 3400;
     /** When the petals and dust started, so they carry on from where they were when you come back from Settings. */
-    private static final long SCENE_START = System.currentTimeMillis();
-    /** How long after the menu comes up the first button arrives, and the gap before each one after it. */
-    private static final long BUTTONS_AFTER_MS = 1500, BUTTON_GAP_MS = 120;
+    private static final long SCENE_START = Anim.now();
+    /** The note's words under the name. */
+    private final Typewriter tag = new Typewriter("someone left a note in your locker");
+    /** The candle guttering: when it next does, and when it last started. */
+    private long gutterAt = Anim.now() + 7000 + random.nextInt(6000), gutterStart = Long.MIN_VALUE / 2;
+    private static final long GUTTER_MS = 1400;
+    /** Set while the screen's rebuilding itself (a box's menu opening), so the buttons don't come in all over again. */
+    private boolean quietInit = false;
 
     public KokuhakuTitleScreen() {
         super(Text.literal("Kokuhaku"));
@@ -75,12 +97,38 @@ public class KokuhakuTitleScreen extends Screen {
 
     /** It comes up out of the dark, rather than just being there. */
     private void renderFadeIn(DrawContext context, long now) {
-        float left = 1f - (now - opened) / (float) FADE_IN_MS;
+        if (opened == 0L) return;
+        float left = 1f - Ease.inOutSine((now - opened) / (float) FADE_IN_MS);
         if (left <= 0f) return;
         context.getMatrices().push();
         context.getMatrices().translate(0, 0, 600);
-        context.fill(0, 0, width, height, (int) (left * left * 255) << 24);
+        context.fill(0, 0, width, height, (int) (left * 255) << 24);
         context.getMatrices().pop();
+    }
+
+    private boolean inIntro() {
+        return opened != 0L && Anim.now() - opened < INTRO_MS;
+    }
+
+    /** Straight to the end of the intro: a click or a key in the middle of it. */
+    private void skipIntro() {
+        long now = Anim.now();
+        // Whatever's left of each part plays out quickly rather than snapping.
+        opened = now - INTRO_MS;
+        tag.finished();
+        int i = 0;
+        for (var child : children()) if (child instanceof AnimatedButton b && b.entered() < 1f) b.enterAt(now + 40L * i++, 260);
+    }
+
+    /** Builds the screen again without the buttons coming in all over again. */
+    private void rebuild() {
+        quietInit = true;
+        clearAndInit();
+        quietInit = false;
+    }
+
+    private AnimatedButton button(int x, int y, String label, ButtonWidget.PressAction press) {
+        return new AnimatedButton(x, y, 150, 20, KokuhakuClient.menuText(label), press);
     }
 
     @Override
@@ -92,42 +140,50 @@ public class KokuhakuTitleScreen extends Screen {
         int x = Math.max(24, width / 12);
         int y = height / 2;
         if (Party.isGuest(client)) {
-            addDrawableChild(new MenuButton(x, y + 24, 150, 20, KokuhakuClient.menuText("Leave Party"), b -> {
+            addDrawableChild(button(x, y + 24, "Leave Party", b -> {
                 MenuScene.leave(client);
                 client.setScreen(new TitleScreen());
             }));
         } else if (com.kokuhaku.game.SaveSlot.exists()) {
             // One run at a time: it has to be finished before there's another.
             com.kokuhaku.game.SaveSlot.Summary saved = com.kokuhaku.game.SaveSlot.summary();
-            addDrawableChild(new MenuButton(x, y, 150, 20, KokuhakuClient.menuText("Continue  \u00b7  Day " + saved.day()), b -> MenuScene.continueRun()));
-            MenuButton play = new MenuButton(x, y + 24, 150, 20, KokuhakuClient.menuText("Play Game"), b -> {
+            addDrawableChild(button(x, y, "Continue  \u00b7  Day " + saved.day(), b -> MenuScene.continueRun()));
+            AnimatedButton play = button(x, y + 24, "Play Game", b -> {
             });
             play.active = false;
             play.setTooltip(net.minecraft.client.gui.tooltip.Tooltip.of(Text.literal("Finish your saved run first. It's Day " + saved.day() + (saved.players().isEmpty() ? "" : ", with " + saved.players()) + ".")));
             addDrawableChild(play);
         } else {
-            addDrawableChild(new MenuButton(x, y, 150, 20, KokuhakuClient.menuText("Play Game"),
-                    b -> client.setScreen(new DifficultyScreen(this))));
+            // Through the dark to the posters: the head's already turning by the time it lifts.
+            addDrawableChild(button(x, y, "Play Game", b -> UiFx.open(new DifficultyScreen(this), 0x000000, 180, 320)));
         }
         int below = !Party.isGuest(client) && com.kokuhaku.game.SaveSlot.exists() ? 24 : 0;
-        addDrawableChild(new MenuButton(x, y + below + (Party.isGuest(client) ? 48 : 24), 150, 20, KokuhakuClient.menuText("How to Play"),
-                b -> client.setScreen(new HowToPlayScreen(this))));
-        addDrawableChild(new MenuButton(x, y + below + (Party.isGuest(client) ? 72 : 48), 150, 20, KokuhakuClient.menuText("Settings"),
-                b -> client.setScreen(new SettingsScreen(this))));
+        addDrawableChild(button(x, y + below + (Party.isGuest(client) ? 48 : 24), "How to Play",
+                b -> UiFx.open(new HowToPlayScreen(this))));
+        addDrawableChild(button(x, y + below + (Party.isGuest(client) ? 72 : 48), "Settings",
+                b -> UiFx.open(new SettingsScreen(this))));
         // Shaders: click to go round Complementary, Photon and none. Switched there and then.
         if (com.kokuhaku.client.Shaders.available()) {
-            addDrawableChild(new MenuButton(x, y + below + (Party.isGuest(client) ? 96 : 72), 150, 20,
-                    KokuhakuClient.menuText("Shaders  \u00b7  " + com.kokuhaku.client.Shaders.current().label()), b -> {
+            addDrawableChild(button(x, y + below + (Party.isGuest(client) ? 96 : 72),
+                    "Shaders  \u00b7  " + com.kokuhaku.client.Shaders.current().label(), b -> {
                 com.kokuhaku.client.Shaders.next();
                 b.setMessage(KokuhakuClient.menuText("Shaders  \u00b7  " + com.kokuhaku.client.Shaders.current().label()));
             }));
         }
         menuBottom = 0;
         for (var child : children()) if (child instanceof MenuButton b) menuBottom = Math.max(menuBottom, b.getY() + b.getHeight());
-        // The first time, the buttons come in one after another once the room's come up out of the dark.
-        if (opened != 0L && System.currentTimeMillis() - opened < BUTTONS_AFTER_MS) {
+        // The first time, the buttons come in one after another once the name's settled. Coming back, they still
+        // come in, but quickly, so the menu never just blinks into place.
+        if (!quietInit) {
             int i = 0;
-            for (var child : children()) if (child instanceof MenuButton b) b.appearAt(opened + BUTTONS_AFTER_MS + BUTTON_GAP_MS * i++);
+            long now = Anim.now();
+            for (var child : children()) {
+                if (!(child instanceof AnimatedButton b)) continue;
+                if (inIntro()) b.enterAt(Math.max(now, opened + BUTTONS_AFTER_MS) + BUTTON_GAP_MS * i++, 520);
+                else b.enterAt(now + 60 + 45L * i++, 300);
+            }
+            if (inIntro()) tag.start(Math.max(0, opened + TAG_AT_MS - now));
+            else tag.finished();
         }
         memberMenu();
     }
@@ -139,7 +195,7 @@ public class KokuhakuTitleScreen extends Screen {
         if (menuFor >= 0 && (menuFor >= Party.members.size() || !Party.members.get(menuFor).id().equals(menuMember))) {
             menuFor = -1;
             menuMember = null;
-            clearAndInit();
+            rebuild();
         }
     }
 
@@ -153,18 +209,18 @@ public class KokuhakuTitleScreen extends Screen {
         Party.Member m = Party.members.get(menuFor);
         menuMember = m.id();
         int x = menuX(), y = menuY();
-        addDrawableChild(new MenuButton(x + 6, y + 4, MENU_W - 8, 14, KokuhakuClient.menuText("View profile"), b -> {
+        addDrawableChild(new AnimatedButton(x + 6, y + 4, MENU_W - 8, 14, KokuhakuClient.menuText("View profile"), b -> {
             menuFor = -1;
-            client.setScreen(new ProfileScreen(this, m));
-        }));
+            UiFx.open(new ProfileScreen(this, m));
+        }).entrance(0, 0, 50));
         if (!mine(m)) return;
-        addDrawableChild(new MenuButton(x + 6, y + 20, MENU_W - 8, 14, KokuhakuClient.menuText(m.spectator() ? "Stop spectating" : "Spectator"), b -> {
+        addDrawableChild(new AnimatedButton(x + 6, y + 20, MENU_W - 8, 14, KokuhakuClient.menuText(m.spectator() ? "Stop spectating" : "Spectator"), b -> {
             PacketByteBuf buf = PacketByteBufs.create();
             buf.writeBoolean(!m.spectator());
             ClientPlayNetworking.send(Net.SPECTATE, buf);
             menuFor = -1;
-            clearAndInit();
-        }));
+            rebuild();
+        }).entrance(1, 0, 50));
     }
 
     private int menuX() {
@@ -191,7 +247,12 @@ public class KokuhakuTitleScreen extends Screen {
             int x = boxX(i), y = boxY();
             boolean hover = mouseX >= x && mouseX < x + BOX && mouseY >= y && mouseY < y + BOX;
             boolean lit = hover && (!guest || i < members.size());
-            Ui.shadow(context, x, y, x + BOX, y + BOX, 1f);
+            // The boxes come in with the buttons, the last thing in the intro.
+            float in = opened == 0L ? 1f : Ease.outCubic((Anim.now() - opened - BUTTONS_AFTER_MS - 300 - i * 70L) / 500f);
+            if (in <= 0.01f) continue;
+            context.getMatrices().push();
+            context.getMatrices().translate(0, (1f - in) * 10f, 0);
+            Ui.shadow(context, x, y, x + BOX, y + BOX, in);
             context.fillGradient(x, y, x + BOX, y + BOX, lit ? 0x90301018 : 0x80141016, lit ? 0xA0180810 : 0x90060406);
             context.drawBorder(x, y, BOX, BOX, lit ? 0xFFE0283C : 0x30FFFFFF);
             if (!lit) Ui.fadeLine(context, x, x + BOX, y, 0x80E0283C);
@@ -211,9 +272,10 @@ public class KokuhakuTitleScreen extends Screen {
                 context.getMatrices().push();
                 context.getMatrices().translate(x + BOX / 2f, y + BOX / 2f - 7, 0);
                 context.getMatrices().scale(2f, 2f, 1f);
-                context.drawCenteredTextWithShadow(textRenderer, Text.literal("+"), 0, 0, hover ? 0xFFE0283C : 0xFFB0A8AC);
+                context.drawCenteredTextWithShadow(textRenderer, Text.literal("+"), 0, 0, Ui.fade(hover ? 0xFFE0283C : 0xFFB0A8AC, in));
                 context.getMatrices().pop();
             }
+            context.getMatrices().pop();
         }
         if (members.size() > 1) {
             String mic = Voice.muted ? "Muted. Press V to talk." : "Mic on. Press V to mute.";
@@ -229,17 +291,23 @@ public class KokuhakuTitleScreen extends Screen {
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         // Turned to the wall with the host, the buttons aren't there to be pressed.
         if (Party.isGuest(client) && com.kokuhaku.client.PosterWall.look() > 0.05f) return false;
+        if (inIntro()) {
+            // A click in the middle of the intro: straight to the end of it. Before the buttons are even there, that's all it does.
+            boolean early = Anim.now() - opened < BUTTONS_AFTER_MS;
+            skipIntro();
+            if (early) return true;
+        }
         if (menuFor >= 0) {
             boolean inside = mouseX >= menuX() && mouseX < menuX() + MENU_W && mouseY >= menuY() && mouseY < menuY() + MENU_H;
             if (inside) return super.mouseClicked(mouseX, mouseY, button);
             menuFor = -1;
-            clearAndInit();
+            rebuild();
         }
         for (int i = 0; i < Party.members.size() && i < BOXES; i++) {
             int x = boxX(i), y = boxY();
             if (mouseX >= x && mouseX < x + BOX && mouseY >= y && mouseY < y + BOX) {
                 menuFor = i;
-                clearAndInit();
+                rebuild();
                 return true;
             }
         }
@@ -267,6 +335,10 @@ public class KokuhakuTitleScreen extends Screen {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (inIntro()) {
+            skipIntro();
+            if (keyCode == GLFW.GLFW_KEY_ESCAPE || keyCode == GLFW.GLFW_KEY_SPACE || keyCode == GLFW.GLFW_KEY_ENTER) return true;
+        }
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
             client.setScreen(new QuitScreen(this));
             return true;
@@ -280,7 +352,8 @@ public class KokuhakuTitleScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        long now = System.currentTimeMillis();
+        long now = Anim.now();
+        Parallax.feed(mouseX, mouseY, width, height);
         if (mouseX != lastMouseX || mouseY != lastMouseY) {
             lastMouseX = mouseX;
             lastMouseY = mouseY;
@@ -320,9 +393,13 @@ public class KokuhakuTitleScreen extends Screen {
         }
         double t = (now - SCENE_START) / 1000.0;
         float in = opened == 0L ? 1f : Ui.easeOut((now - opened) / (float) (FADE_IN_MS + 600));
-        TitleAtmosphere.light(context, width, height, t);
-        TitleAtmosphere.dust(context, width, height, t, in);
-        TitleAtmosphere.petals(context, width, height, t, in, Math.max(1f, height / 240f));
+        // Each layer leans after the mouse by its own amount, the nearest the most, so the room has depth.
+        float px = Parallax.x(), py = Parallax.y();
+        layer(context, px, py, 3f, () -> TitleAtmosphere.light(context, width, height, t));
+        layer(context, px, py, 7f, () -> TitleAtmosphere.dust(context, width, height, t, in));
+        layer(context, px, py, 14f, () -> TitleAtmosphere.petals(context, width, height, t, in, Math.max(1f, height / 240f)));
+        float gutter = gutter(now);
+        if (gutter > 0.01f) context.fill(0, 0, width, height, (int) (gutter * 0x70) << 24);
         // Shade the left side so the menu text stays readable, softly, with no edge to it.
         Ui.hGradient(context, 0, 0, width * 0.5f, height, 0xB0050306, 0x00050306);
         Ui.vignette(context, width, height, 0.7f);
@@ -347,6 +424,30 @@ public class KokuhakuTitleScreen extends Screen {
         renderFadeIn(context, now);
     }
 
+    /** Draws something shifted against the mouse by up to {@code depth} pixels. */
+    private void layer(DrawContext context, float px, float py, float depth, Runnable draw) {
+        context.getMatrices().push();
+        context.getMatrices().translate(-px * depth, -py * depth * 0.6f, 0);
+        draw.run();
+        context.getMatrices().pop();
+    }
+
+    /**
+     * Now and then the candle gutters: the room dips dark, catches, dips
+     * again and comes back. Slow, never a flash. 0 is normal, 1 the darkest.
+     */
+    private float gutter(long now) {
+        if (opened != 0L && now - opened < INTRO_MS) return 0f;
+        if (now >= gutterAt) {
+            gutterStart = now;
+            gutterAt = now + 11_000 + random.nextInt(12_000);
+        }
+        float p = (now - gutterStart) / (float) GUTTER_MS;
+        if (p < 0f || p >= 1f) return 0f;
+        // Two dips, the second shallower.
+        return p < 0.55f ? Ease.bump(p / 0.55f) * 0.8f : Ease.bump((p - 0.55f) / 0.45f) * 0.45f;
+    }
+
     /**
      * Turns her head towards the point in the room that sits under the mouse,
      * or straight at the camera when you've gone still.
@@ -360,40 +461,50 @@ public class KokuhakuTitleScreen extends Screen {
     private void renderTitle(DrawContext context, int x, long now, float in) {
         int y = height / 2 - 50;
         Text name = Text.literal("xxxxxxxx").formatted(Formatting.OBFUSCATED);
+        // The name drifts up into place and settles from a little larger, slowly, as the room comes up.
+        float logo = opened == 0L ? 1f : Ease.outCubic((now - opened - LOGO_AT_MS) / (float) LOGO_MS);
+        if (logo <= 0.01f) return;
+        float settle = opened == 0L ? 1f : Ease.outQuart((now - opened - LOGO_AT_MS) / (float) (LOGO_MS + 800));
+        double idle = (now - SCENE_START) / 1000.0;
+        float breathe = 1f + 0.008f * (float) Math.sin(idle * 0.7);
+        float scale = Theme.LOGO * (1.16f - 0.16f * settle) * breathe;
+        float drift = (1f - settle) * 16f;
+        // It leans a touch the other way from the dust: it's nearest of all.
+        float lx = x - Parallax.x() * 4f, ly = y + drift - Parallax.y() * 2f;
+        // The candle gutters on the name too.
+        float lit = logo * (1f - gutter(now) * 0.5f);
+        int nameW = textRenderer.getWidth(name);
+        // A faint red bloom behind it, breathing.
+        float bloom = 0.75f + 0.25f * (float) Math.sin(idle * 1.3);
+        Ui.glow(context, lx + nameW * scale / 2f, ly + 4.5f * scale, nameW * scale * 0.75f, 16f * scale, Ui.fade(0x22E0283C, lit * bloom));
         // Every few seconds the red copy jumps out of register for a moment.
         long beat = now / 90;
         boolean slip = (beat % 47) < 3 || MenuScene.cycle().glitching();
         float dx = slip ? (beat % 2 == 0 ? 2.5f : -1.5f) : 0.6f;
         var m = context.getMatrices();
         m.push();
-        m.translate(x + dx, y + (slip ? 0.5f : 0f), 0);
-        m.scale(3f, 3f, 1f);
-        context.drawText(textRenderer, name, 0, 0, Ui.fade(0xFFE0283C, (slip ? 0.75f : 0.4f) * in), false);
+        // Scaled from its left middle, so the settle doesn't pull it sideways off the column.
+        m.translate(lx + dx, ly + (slip ? 0.5f : 0f) + 4.5f * Theme.LOGO, 0);
+        m.scale(scale, scale, 1f);
+        m.translate(0, -4.5f, 0);
+        context.drawText(textRenderer, name, 0, 0, Ui.fade(0xFFE0283C, (slip ? 0.75f : 0.4f) * lit), false);
         m.pop();
         m.push();
-        m.translate(x, y, 0);
-        m.scale(3f, 3f, 1f);
+        m.translate(lx, ly + 4.5f * Theme.LOGO, 0);
+        m.scale(scale, scale, 1f);
+        m.translate(0, -4.5f, 0);
         // Minecraft's own &k: the letters never hold still, and there's nothing underneath to read.
-        context.drawTextWithShadow(textRenderer, name, 0, 0, Ui.fade(0xFFF0EAEC, in));
+        context.drawTextWithShadow(textRenderer, name, 0, 0, Ui.fade(0xFFF0EAEC, lit));
         m.pop();
-        int full = textRenderer.getWidth(name) * 3 + 30;
-        float drawn = Ui.easeOut(opened == 0L ? 1f : (now - opened - 900) / 1100f);
+        int full = nameW * 3 + 30;
+        float drawn = opened == 0L ? 1f : Ease.inOutCubic((now - opened - LINE_AT_MS) / (float) LINE_MS);
         if (drawn > 0f) {
             Ui.trailLine(context, x, x + full * drawn, y + 30, 0xD0E0283C);
             Ui.diamond(context, x + (int) (full * drawn), y + 30, Ui.fade(0xFFE0283C, drawn));
         }
         // The note's words, a letter at a time.
-        String tag = "someone left a note in your locker";
-        long typing = opened == 0L ? Long.MAX_VALUE : now - opened - 1400;
-        int letters = typing < 0 ? 0 : (int) Math.min(tag.length(), typing / 45);
-        if (letters > 0) {
-            String part = tag.substring(0, letters);
-            context.drawTextWithShadow(textRenderer, KokuhakuClient.menuText(part), x, y + 36, 0xFFA89498);
-            if (letters < tag.length() || (now / 500) % 2 == 0) {
-                int cx = x + textRenderer.getWidth(KokuhakuClient.menuText(part)) + 1;
-                context.fill(cx, y + 36, cx + 1, y + 45, 0xA0E0283C);
-            }
-        }
+        tag.style(KokuhakuClient.menuText("").getStyle());
+        tag.draw(context, textRenderer, x, y + 36, 0xFFA89498);
     }
 
     private void aimGirlHead(int mouseX, int mouseY, boolean stare) {
