@@ -30,8 +30,15 @@ public class HeadphonesScreen extends Screen {
         return new HeadphonesScreen();
     }
 
+    private boolean leaving = false;
+
+    /** On to the title through black: straight from the dark if it's already faded, or a quick fade if you skipped. */
     private void done() {
-        client.setScreen(new KokuhakuTitleScreen());
+        if (leaving) return;
+        leaving = true;
+        long since = System.currentTimeMillis() - opened;
+        boolean dark = since >= ALL_MS - 80;
+        com.kokuhaku.client.ui.UiFx.open(new KokuhakuTitleScreen(), 0x000000, dark ? 0 : 220, 420);
     }
 
     @Override

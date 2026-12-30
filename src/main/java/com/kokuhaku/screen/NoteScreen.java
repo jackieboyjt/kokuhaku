@@ -4,6 +4,7 @@ import com.kokuhaku.KokuhakuClient;
 import com.kokuhaku.net.Net;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import com.kokuhaku.client.ui.AnimatedButton;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.TextFieldWidget;
@@ -13,7 +14,7 @@ import net.minecraft.text.Text;
 import java.util.List;
 
 /** Writing something for the others to find in the bag. */
-public class NoteScreen extends Screen {
+public class NoteScreen extends Screen implements Motion.Rises {
     private static final int WIDE = 300, LONGEST = 80;
 
     private final Screen parent;
@@ -45,14 +46,15 @@ public class NoteScreen extends Screen {
         setInitialFocus(field);
         int low = y + 22;
         if (names.size() > 1) {
-            addDrawableChild(new MenuButton(x, low, WIDE, 14, signLabel(), b -> {
+            addDrawableChild(new AnimatedButton(x, low, WIDE, 14, signLabel(), b -> {
                 signed = (signed + 1) % names.size();
                 clearAndInit();
             }));
             low += 16;
         }
-        addDrawableChild(new MenuButton(x, low + 6, 90, 14, KokuhakuClient.menuText("Leave it"), b -> send()));
-        addDrawableChild(new MenuButton(x + 100, low + 6, 90, 14, KokuhakuClient.menuText("Back"), b -> client.setScreen(parent)));
+        addDrawableChild(new AnimatedButton(x, low + 6, 90, 14, KokuhakuClient.menuText("Leave it"), b -> send()));
+        addDrawableChild(new AnimatedButton(x + 100, low + 6, 90, 14, KokuhakuClient.menuText("Back"), b -> Motion.back(parent)));
+        Motion.stagger(this, children(), 160);
     }
 
     @Override
@@ -86,8 +88,9 @@ public class NoteScreen extends Screen {
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         Ui.backdrop(context, this);
         int x = (width - WIDE) / 2, t = top(), bottom = t + (names.size() > 1 ? 118 : 102);
-        Ui.panel(context, x - 14, t, x + WIDE + 14, bottom, 1f);
-        Ui.heading(context, textRenderer, title, width / 2, t + 8, 1.2f, 1f);
+        float in = Motion.in(this);
+        Ui.panel(context, x - 14, t, x + WIDE + 14, bottom, in);
+        Ui.heading(context, textRenderer, title, width / 2, t + 8, 1.2f, in);
         Ui.small(context, textRenderer, "Left in the bag for the others to find.", width / 2, t + 30, Ui.MUTED, true);
         int y = t + 46;
         context.fill(x, y, x + WIDE, y + 17, 0x50000000);

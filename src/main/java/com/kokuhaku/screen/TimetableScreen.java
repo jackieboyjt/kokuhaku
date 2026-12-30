@@ -14,7 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Your diary: the week's lessons, with today's column and the current period highlighted. */
-public class TimetableScreen extends Screen {
+public class TimetableScreen extends Screen implements Motion.Rises {
     /** The back page: the town's hours instead of the school day. Stays where you left it. */
     private static boolean townPage = false;
 
@@ -26,10 +26,14 @@ public class TimetableScreen extends Screen {
     protected void init() {
         int colW = Math.min(100, (width - 90) / 5);
         int left = (width - (60 + colW * 5)) / 2;
-        addDrawableChild(new MenuButton(left + 60 + colW * 5 - 70, 12, 70, 14, KokuhakuClient.menuText(townPage ? "Lessons" : "In town"), b -> {
+        addDrawableChild(new com.kokuhaku.client.ui.AnimatedButton(left + 60 + colW * 5 - 70, 12, 70, 14, KokuhakuClient.menuText(townPage ? "Lessons" : "In town"), b -> {
             townPage = !townPage;
+            // The page turns over: it settles in again, with a turn of paper.
+            Motion.again(this);
+            com.kokuhaku.client.ui.UiSounds.play("kokuhaku:v2.ui_page", 0.4f, 1f);
             clearAndInit();
         }));
+        Motion.stagger(this, children(), 160);
     }
 
     @Override

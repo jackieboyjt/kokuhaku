@@ -55,7 +55,7 @@ public class RecapScreen extends Screen {
     @Override
     protected void init() {
         GLFW.glfwSetInputMode(client.getWindow().getHandle(), GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_NORMAL);
-        addDrawableChild(new MenuButton(width / 2 - 30, height - 20, 60, 14, KokuhakuClient.menuText("Go on"), b -> goOn()));
+        addDrawableChild(new com.kokuhaku.client.ui.AnimatedButton(width / 2 - 30, height - 20, 60, 14, KokuhakuClient.menuText("Go on"), b -> goOn()));
     }
 
     private void goOn() {

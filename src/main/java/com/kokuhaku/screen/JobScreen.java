@@ -50,7 +50,7 @@ public class JobScreen extends Screen {
         long now = System.currentTimeMillis();
         addDrawableChild(new MenuButton(x, y, PANEL_W - 32, 16,
                 KokuhakuClient.menuText("Work a " + job.hours + " hour shift   +" + Schedule.yen(job.pay())), b -> {
-            client.setScreen(new TillScreen(job));
+            Motion.go(new TillScreen(job));
         }).appearAt(now + 120));
         addDrawableChild(new MenuButton(x, y + 18, PANEL_W - 32, 16, KokuhakuClient.menuText("Not today"), b -> close()).appearAt(now + 180));
     }

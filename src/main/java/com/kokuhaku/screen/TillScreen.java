@@ -29,7 +29,7 @@ import java.util.Random;
  * key or a timeout is a mistake: each one comes off your pay, and four gets you sent
  * home. At the end the till prints your slip and you clock out.
  */
-public class TillScreen extends Screen {
+public class TillScreen extends Screen implements Motion.Rises {
     private static final int ROUNDS = 12, SENT_HOME_AT = 4, DOCKED = 400;
     private static final int PANEL_W = 300, PANEL_H = 192, KEY_W = 84, KEY_H = 24, KEY_GAP = 8;
     private static final long FEEDBACK_MS = 520, ARRIVE_MS = 340, PRINT_MS = 1100, CLOCK_OUT_MS = 7000;

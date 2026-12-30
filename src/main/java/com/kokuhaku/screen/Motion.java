@@ -67,6 +67,11 @@ public final class Motion {
         });
     }
 
+    /** Settles in again, as if just opened: for a page turned over in place. */
+    public static void again(Screen screen) {
+        if (OPENED.containsKey(screen)) OPENED.put(screen, Anim.now());
+    }
+
     /** How far it has settled in, 0 to 1. Screens that don't rise are always in. */
     public static float in(Screen screen) {
         Long at = OPENED.get(screen);
