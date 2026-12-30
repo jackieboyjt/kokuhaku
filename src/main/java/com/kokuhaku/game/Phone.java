@@ -331,18 +331,26 @@ public final class Phone {
     /** The last week: her message comes in under a ring that's gone wrong, and the screen tears for a moment. */
     private static void wrongRing(ServerPlayerEntity p) {
         if (p.isDisconnected() || RunManager.isGhost(p)) return;
+        // Not over a scene, a dialogue, the ward or someone asleep: then it's only the ping, like any other message.
+        if (RunManager.inScene(p) || RunManager.isOut(p) || RunManager.isAsleep(p) || Ward.isAdmitted(p)
+                || Homeroom.active(p) || LunchScene.active(p) || Talk.waiting(p)) return;
+        // And never over her call: that ring is already wrong, and stopping this one would cut it off.
+        if (ringing) return;
         Sfx.near(p, com.kokuhaku.ModSounds.PHONE_RING_WRONG, 0.45f, 1f);
         Fx.to(p).hold(4).glitch(0.35f, 5).noise(0.12f, 8).send();
-        // One ring of it, then it stops as if it was never there.
+        // One ring of it, then it stops as if it was never there, unless her call has started ringing since.
         RunManager.later(46, () -> {
-            if (!p.isDisconnected()) Sfx.stop(p, com.kokuhaku.ModSounds.PHONE_RING_WRONG);
+            if (!p.isDisconnected() && !ringing) Sfx.stop(p, com.kokuhaku.ModSounds.PHONE_RING_WRONG);
         });
     }
 
     /** Something she knows about you, by the week, with your name in it where it fits. */
     private static String personal(RunState s, ServerPlayerEntity p) {
         int week = Math.max(0, Math.min(3, (s.day - 1) / 7));
-        String line = pick(PERSONAL.get(week));
+        List<String> lines = PERSONAL.get(week);
+        // Everyone's phone gets it: in a party, nobody else's name, so nobody reads a line that was meant for someone else.
+        if (s.party.size() > 1) lines = lines.stream().filter(l -> !l.contains("%s")).toList();
+        String line = pick(lines);
         return line.replace("%s", p.getGameProfile().getName());
     }
 

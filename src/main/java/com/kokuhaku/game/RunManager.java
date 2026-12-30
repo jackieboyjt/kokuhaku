@@ -1705,6 +1705,11 @@ public final class RunManager {
         return ghosts.contains(p.getUuid());
     }
 
+    /** In bed, waiting for the rest of the party to turn in. */
+    static boolean isAsleep(ServerPlayerEntity p) {
+        return asleep.contains(p.getUuid());
+    }
+
     /** Not playing any more, or never was: the taken, the dead, ghosts and anyone only watching. */
     static boolean isOut(ServerPlayerEntity p) {
         return gone.contains(p.getUuid()) || watchers.contains(p.getUuid());
