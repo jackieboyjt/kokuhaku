@@ -48,6 +48,16 @@ public final class GameSettings {
         }
     }
 
+    /** How hard the scares hit. Calm turns her face into a shadow and halves the shaking; insane breaks the picture up more. */
+    public enum Scares { CALM("Calm"), NORMAL("Normal"), INSANE("Insane");
+
+        public final String label;
+
+        Scares(String label) {
+            this.label = label;
+        }
+    }
+
     private static final int WINDOW_W = 1280, WINDOW_H = 720;
 
     public static WindowMode windowMode = WindowMode.FULLSCREEN;
@@ -56,6 +66,9 @@ public final class GameSettings {
     public static Quality quality = Quality.MEDIUM;
     public static boolean noBlood = false;
     public static Visuals visuals = Visuals.FULL;
+    public static Scares scares = Scares.NORMAL;
+    /** No bright flashes, nothing flickering, no strobing: everything sudden becomes a slow fade. */
+    public static boolean photosafe = false;
     /** The name of the microphone, or empty for whatever Windows says. */
     public static String microphone = "";
     /** You've watched her take the posters down once: from then on a click skips it. */
@@ -92,6 +105,8 @@ public final class GameSettings {
         }
         quality = parse(Quality.class, p.getProperty("quality"), quality);
         visuals = parse(Visuals.class, p.getProperty("visuals"), visuals);
+        scares = parse(Scares.class, p.getProperty("scares"), scares);
+        photosafe = Boolean.parseBoolean(p.getProperty("photosafe", "false"));
         RadioPlayer.level = radioLevel;
         noBlood = Boolean.parseBoolean(p.getProperty("noBlood", "false"));
         microphone = p.getProperty("microphone", "");
@@ -114,6 +129,8 @@ public final class GameSettings {
         p.setProperty("radioLevel", Float.toString(radioLevel));
         p.setProperty("quality", quality.name());
         p.setProperty("visuals", visuals.name());
+        p.setProperty("scares", scares.name());
+        p.setProperty("photosafe", Boolean.toString(photosafe));
         p.setProperty("noBlood", Boolean.toString(noBlood));
         p.setProperty("microphone", microphone);
         p.setProperty("sawPostersComeDown", Boolean.toString(sawPostersComeDown));

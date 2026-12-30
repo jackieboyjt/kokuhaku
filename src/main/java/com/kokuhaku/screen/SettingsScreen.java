@@ -137,6 +137,15 @@ public class SettingsScreen extends Screen {
             client.options.getBobView().setValue(!client.options.getBobView().getValue());
             client.options.write();
         });
+        row(4, "Scares: " + GameSettings.scares.label, () -> {
+            GameSettings.Scares[] all = GameSettings.Scares.values();
+            GameSettings.scares = all[(GameSettings.scares.ordinal() + 1) % all.length];
+            GameSettings.save();
+        });
+        row(5, "Photosensitive mode: " + (GameSettings.photosafe ? "On" : "Off"), () -> {
+            GameSettings.photosafe = !GameSettings.photosafe;
+            GameSettings.save();
+        });
     }
 
     private static String shortName(String device) {
