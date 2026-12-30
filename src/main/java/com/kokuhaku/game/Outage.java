@@ -1,6 +1,7 @@
 package com.kokuhaku.game;
 
 import com.kokuhaku.Kokuhaku;
+import com.kokuhaku.ModSounds;
 import com.kokuhaku.block.LightBlocks;
 import com.kokuhaku.block.PowerBlocks;
 import com.kokuhaku.entity.StudentEntity;
@@ -161,6 +162,9 @@ final class Outage {
         if (blackout) return; // Blackout says its own piece.
         for (ServerPlayerEntity p : living) {
             p.playSound(SoundEvents.BLOCK_BEACON_DEACTIVATE, SoundCategory.MASTER, 0.8f, 0.5f);
+            // The lights going: a stutter of black, the hum dying under everything.
+            Fx.to(p).sound(ModSounds.STATIC_BURST, 0.5f, 0.6f).fadeTo(2, 0xC0000000, Fx.Ease.LINEAR).hold(4).fadeIn(3)
+                    .fadeTo(2, 0xE0000000, Fx.Ease.LINEAR).hold(10).fadeIn(30).send();
             if (RunManager.isHomeNow(p, s)) RunManager.tell(p, "The power's gone.", "The light over your bed stutters and dies. Then the street outside.");
             else RunManager.tell(p, "The power's gone.", "Every light in town, from the east end in. The street's black.");
         }
@@ -470,6 +474,7 @@ final class Outage {
                 h.lost = 0;
                 Kokuhaku.LOG.info("Outage: she's seen {}", seen.getGameProfile().getName());
                 seen.playSound(SoundEvents.ENTITY_WARDEN_HEARTBEAT, SoundCategory.MASTER, 1f, 1.2f);
+                Fx.to(seen).sound(ModSounds.STING_SHORT, 0.9f, 0.9f).shake(0.5f, 8).vignette(0.6f, 80, 0x300000, 1.5f).send();
                 Zones.murmur(seen, "She's turned your way. She's walking faster.");
                 seen.addStatusEffect(new StatusEffectInstance(StatusEffects.SPEED, 60, 0, false, false));
             }
@@ -514,6 +519,8 @@ final class Outage {
                 h.step++;
                 int every = gap.horizontalLength() < 7 ? 7 : 14;
                 if (h.step % every == 0) p.playSound(SoundEvents.ENTITY_WARDEN_HEARTBEAT, SoundCategory.MASTER, 1f, gap.horizontalLength() < 7 ? 1.15f : 0.95f);
+                // Close enough to hear her breathing over your own.
+                if (h.step % 120 == 0 && gap.horizontalLength() < 6) Sfx.behind(p, ModSounds.BREATH_CLOSE, 1.2, 0.8f);
             }
             case LISTEN, SEARCH -> {
                 target = h.to;

@@ -1,12 +1,14 @@
 package com.kokuhaku.game;
 
 import com.kokuhaku.Kokuhaku;
+import com.kokuhaku.ModSounds;
 import com.kokuhaku.world.town.Town;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.util.math.Vec3d;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -40,6 +42,10 @@ final class Blackout {
         for (ServerPlayerEntity p : living) {
             p.addStatusEffect(new StatusEffectInstance(StatusEffects.DARKNESS, DARK_TICKS, 0, false, false));
             p.playSound(SoundEvents.BLOCK_BEACON_DEACTIVATE, SoundCategory.MASTER, 1f, 0.6f);
+            // Everything dying at once: a crack of static, a dip to black, and a long low sound under it all.
+            Fx.to(p).sound(ModSounds.STATIC_BURST, 0.8f, 0.7f).sound(ModSounds.RUMBLE_SUB, 0.7f, 0.8f)
+                    .fadeTo(3, 0xE0000000, Fx.Ease.LINEAR).hold(16).fadeIn(40)
+                    .at(0).shake(0.3f, 10).vignette(0.7f, 20 * 20).send();
             Radio.silence(p);
             if (RunManager.isHomeNow(p, s)) hide(p, s);
             else if (Ward.isAdmitted(p)) RunManager.tell(p, "The power's gone.", "The ward lights die. Somewhere down the hall, a generator coughs and catches.");
@@ -63,12 +69,24 @@ final class Blackout {
         for (int i = 0; i < PLACES.length; i++) {
             boolean found = i == wrong;
             options[i] = Talk.option(PLACES[i], q -> {
+                // Holding your breath in there, and the stairs.
+                Fx.to(q).vignette(0.85f, 140).sound(ModSounds.HEARTBEAT_FAST, 0.8f, 1f).send();
+                Vec3d near = q.getPos();
+                for (int step = 0; step < 4; step++) {
+                    float loud = 0.45f + step * 0.15f;
+                    Dread.later(q, 10 + step * 12, () -> Sfx.at(q, SoundEvents.BLOCK_WOOD_STEP, near.add(0, 1, 0), loud, 0.75f));
+                }
                 if (found) {
+                    // The steps stop right beside you. A breath. A face in the dark, not quite a face.
+                    Dread.later(q, 62, () -> Sfx.near(q, ModSounds.BREATH_CLOSE, 1f, 0.9f));
+                    Fx.to(q).at(84).sound(ModSounds.STING_SHORT, 0.9f, 0.8f).face(s.freeYandere(), 14, Fx.Face.SILHOUETTE)
+                            .shake(0.6f, 10).hold(14).fadeOut(2).hold(16).fadeIn(30).send();
                     s.longed(1);
                     s.notes.add("The night the power went, someone found you in the dark. They didn't do anything. They said goodnight.");
                     s.markDirty();
                     Talk.say(q, "In the dark", "The steps stop right beside you. Someone crouches down. You can hear them smiling. \"Goodnight.\" Then they're gone, and the lights don't come back until morning.", Talk.leave("..."));
                 } else {
+                    Dread.later(q, 80, () -> Sfx.near(q, ModSounds.DOOR_SLAM, 0.45f, 0.8f));
                     Talk.say(q, "In the dark", "The steps go past. The door of your room opens, stays open a long time, and closes. You don't move until it's light.", Talk.leave("..."));
                 }
             });
