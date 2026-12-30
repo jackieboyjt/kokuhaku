@@ -4129,6 +4129,7 @@ public final class RunManager {
                 goToSleep(p.server, s);
                 Jealousy.devAfterNight(p, s, Jealousy.FIRST_BODY_BY + 1);
             }
+            case "sounds" -> later(60, () -> Sfx.dev(p));
             case "years" -> later(60, () -> Homeroom.dev(p, s));
             case "kouhai" -> whenFree(p, s, () -> YearsStory.dev(p, s));
             case "tunnel" -> whenFree(p, s, () -> TunnelWalk.dev(p, s));
