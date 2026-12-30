@@ -56,9 +56,9 @@ public final class Presence {
     /** When each girl last turned to someone, by skin. */
     private static final java.util.Map<Integer, Integer> rested = new java.util.HashMap<>();
 
-    /** Developer testing only: these girls get it all, whatever the day, until this tick. */
+    /** Developer testing only: these girls get it all, whatever the day, for this many more ticks of the run. */
     private static final Set<Integer> devGirls = new HashSet<>();
-    private static int devUntil = 0, devWeek = 4;
+    private static int devLeft = 0, devWeek = 4;
 
     private Presence() {
     }
@@ -68,7 +68,7 @@ public final class Presence {
         facing.clear();
         rested.clear();
         devGirls.clear();
-        devUntil = 0;
+        devLeft = 0;
     }
 
     /** Which week of the month it is, 1 to 4 (the last two days count as the fourth). */
@@ -112,9 +112,11 @@ public final class Presence {
 
     static void tick(MinecraftServer server, RunState s, List<ServerPlayerEntity> living, boolean playing, int ticks) {
         tickFacing(s);
+        // Counted down on the run's own clock, the same one RunManager.later() keeps, so the two end together.
+        if (devLeft > 0) devLeft--;
         if (ticks % CHECK_EVERY != 0) return;
         boolean on = playing && allowed(s);
-        boolean dev = ticks < devUntil;
+        boolean dev = devLeft > 0;
         int flags = on ? flags(week(s), dark(s)) : 0;
         Set<Integer> who = on && flags != 0 ? who(s) : Set.of();
         List<StudentEntity> flagged = new ArrayList<>();
@@ -125,7 +127,8 @@ public final class Presence {
             e.setPresence(mine);
             if (mine != 0) flagged.add(e);
         }
-        if (on && week(s) >= 4 || dev && devWeek >= 4) lookForCrowds(s, living, flagged, ticks, dev);
+        // Turning round to you is the last week's, after dark, with the eyes.
+        if (on && week(s) >= 4 && dark(s) || dev && devWeek >= 4) lookForCrowds(s, living, flagged, ticks, dev);
     }
 
     /** Free to turn round to you: standing about, doing nothing in particular, and nothing else has her. */
@@ -147,7 +150,7 @@ public final class Presence {
             if (last != null && ticks - last < (dev ? 20 * 12 : FACE_REST)) continue;
             if (!dev && RANDOM.nextInt(oneIn) != 0) continue;
             ServerPlayerEntity p = nearest(e, living);
-            if (p == null || RunManager.inScene(p) || RunManager.hushed(p) || !behind(p, e)) continue;
+            if (p == null || RunManager.inScene(p) || RunManager.hushed(p) || Talk.waiting(p) || !behind(p, e)) continue;
             int crowd = e.getWorld().getEntitiesByClass(StudentEntity.class, e.getBoundingBox().expand(CROWD_REACH), o -> o != e && o.getPeek() == 0).size();
             if (crowd < CROWD && !dev) continue;
             e.faceWhenUnseen(p, FACE_FOR);
@@ -179,9 +182,14 @@ public final class Presence {
                 it.remove();
                 continue;
             }
+            // A scene or a conversation takes you away from her: she lets it go, and you never knew.
+            if (RunManager.inScene(f.on) || RunManager.hushed(f.on) || Talk.waiting(f.on)) {
+                f.girl.stopFacing();
+                it.remove();
+                continue;
+            }
             if (f.seen || !f.girl.seenBy(f.on)) continue;
             f.seen = true;
-            if (RunManager.inScene(f.on)) continue;
             Fx.to(f.on).sound("kokuhaku:v2.heartbeat_slow", 0.55f, 0.94f).vignette(0.32f, 70).send();
         }
     }
@@ -212,7 +220,7 @@ public final class Presence {
         Vec3d facingWay = Vec3d.fromPolar(0f, p.getYaw()).multiply(1, 0, 1).normalize();
         Vec3d side = new Vec3d(-facingWay.z, 0, facingWay.x);
         List<StudentEntity> crowd = new ArrayList<>(others);
-        crowd.addAll(1, girls);
+        crowd.addAll(Math.min(1, crowd.size()), girls);
         for (int i = 0; i < crowd.size(); i++) {
             StudentEntity e = crowd.get(i);
             Vec3d at = p.getPos().add(facingWay.multiply(5 + (i % 3) * 1.3)).add(side.multiply((i / 3 - 1) * 1.7 + (i % 2) * 0.4));
@@ -222,7 +230,7 @@ public final class Presence {
         devGirls.clear();
         devWeek = week;
         for (StudentEntity g : girls) devGirls.add(g.getSkin());
-        devUntil = p.server.getTicks() + 20 * 180;
+        devLeft = 20 * 180;
         for (StudentEntity g : girls) {
             g.setPresence(flags(week, true));
             Kokuhaku.LOG.info("Presence: {} has week {}'s (flags {})", Roster.get(g.getSkin()).firstName(), week, flags(week, true));
@@ -233,6 +241,7 @@ public final class Presence {
                 e.stopFacing();
             }
             devGirls.clear();
+            devLeft = 0;
             Kokuhaku.LOG.info("Presence: dev over");
         });
     }
