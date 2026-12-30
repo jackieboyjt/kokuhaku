@@ -52,6 +52,7 @@ public class Kokuhaku implements ModInitializer {
         com.kokuhaku.game.Countryside.init();
         com.kokuhaku.game.PowerGrid.init();
         com.kokuhaku.game.SceneCleanup.init();
+        com.kokuhaku.game.ScareDirector.init();
         net.minecraft.registry.Registry.register(net.minecraft.registry.Registries.CHUNK_GENERATOR, new net.minecraft.util.Identifier(MOD_ID, "chinetsu"), com.kokuhaku.world.terrain.ChinetsuTerrain.CODEC);
         FabricDefaultAttributeRegistry.register(STUDENT, StudentEntity.createStudentAttributes());
 

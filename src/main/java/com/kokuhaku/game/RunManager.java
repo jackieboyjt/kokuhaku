@@ -289,6 +289,7 @@ public final class RunManager {
         Devotion.clear();
         StudentEntity.setShunning(s.devoted, s.livingWith);
         Grab.clear();
+        SetPieces.clear();
         trail.clear();
         Traffic.clear();
         Railway.reset();
@@ -926,6 +927,7 @@ public final class RunManager {
         if (s.party.size() == 1) transitioning = false;
         busy.remove(p.getUuid());
         sendBlack(p, homeOf(s, p), 10, "");
+        ScareDirector.fired(p, ScareDirector.Kind.JUMPSCARE);
     }
 
     /** It all goes dark, and she carries you off. */
@@ -1356,6 +1358,7 @@ public final class RunManager {
         // Only the living keep you company: a watcher or a ghost at your shoulder doesn't count.
         Grab.tick(s, living(server), living(server), !transitioning, ticks);
         Storm.tick(s, living(server), !transitioning, ticks);
+        SetPieces.tick(s, living(server), !transitioning, ticks);
         devAutoTalk(server);
         if (ticks % 10 == 0) {
             watchExits(server, s);
@@ -4272,6 +4275,7 @@ public final class RunManager {
             case "v2presence" -> later(100, () -> Presence.dev(p, s));
             case "v2figure" -> later(100, () -> Presence.devFigure(p, s));
             case "v2assembly" -> later(60, () -> Routines.devAssembly(p, s));
+            case "v2director", "v2crash", "v2window", "v2safety", "v2fakejoin", "v2photo", "v2title" -> later(60, () -> SetPieces.dev(p, s, System.getenv("KOKUHAKU_STAGE")));
             case "rides" -> later(60, () -> Stations.devRides(p, s));
             case "weekend" -> later(60, () -> Weekends.dev(p, s));
             case "clues" -> later(60, () -> Clues.dev(p, s));

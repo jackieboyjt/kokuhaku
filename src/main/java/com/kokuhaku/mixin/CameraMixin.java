@@ -64,7 +64,9 @@ public abstract class CameraMixin {
             return;
         }
         if (!Cutscene.active()) return;
-        double[] c = Cutscene.camera(focused, tickDelta);
+        // Her photo of you asleep takes this one frame (client.insane.PhotoOfYou).
+        double[] c = com.kokuhaku.client.insane.PhotoOfYou.camera();
+        if (c == null) c = Cutscene.camera(focused, tickDelta);
         setRotation((float) c[3], (float) c[4]);
         setPos(c[0], c[1], c[2]);
     }

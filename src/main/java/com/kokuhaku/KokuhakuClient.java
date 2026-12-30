@@ -197,6 +197,9 @@ public class KokuhakuClient implements ClientModInitializer {
             com.kokuhaku.client.Journey.sounds();
             DevShots.uiTest(client);
         });
+        // The v2 set pieces: the fake crash, the chat that isn't there, the photo, the title remembering.
+        // After WindowTitle's tick, so the crash can freeze the window's title.
+        com.kokuhaku.client.insane.InsaneClient.init();
         ClientPlayNetworking.registerGlobalReceiver(Net.PARTY, (client, handler, buf, sender) -> {
             List<Party.Member> members = new ArrayList<>();
             int count = buf.readVarInt();

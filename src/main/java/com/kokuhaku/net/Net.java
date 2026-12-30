@@ -76,6 +76,8 @@ public final class Net {
     public static final Identifier FX = id("fx");
     /** The soundscape: drone id ("" for none), target volume, fade ticks (see client.Soundscape). */
     public static final Identifier SOUNDSCAPE = id("soundscape");
+    /** One of the v2 set pieces (game/SetPieces): kind, then whatever that kind carries (see client.insane.InsaneClient). */
+    public static final Identifier SET_PIECE = id("set_piece");
 
     // Client -> server
     /** A ghost's words for the class chat: count, then each word's place in Phone.GHOST_WORDS. */
@@ -132,6 +134,10 @@ public final class Net {
     public static final Identifier SKIP_WALK = id("skip_walk");
     /** girl: the next person you talk to, you'll ask about her. */
     public static final Identifier ASK_ABOUT = id("ask_about");
+    /** Your Scares setting (GameSettings.Scares ordinal), on joining and whenever it changes (see game/ScareDirector). */
+    public static final Identifier SCARES = id("scares");
+    /** A set piece's answer (game/SetPieces.back): kind. CRASH, it couldn't be shown; PHOTO_ARM, the photo's been found. */
+    public static final Identifier SET_PIECE_BACK = id("set_piece_back");
 
     private Net() {
     }

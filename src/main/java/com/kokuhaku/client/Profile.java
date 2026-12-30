@@ -116,6 +116,7 @@ public final class Profile {
     public static void finished(boolean won) {
         load();
         if (counted || ClientRun.ghost) return;
+        if (!won) com.kokuhaku.client.insane.TitleMemory.died();
         counted = true;
         lastDay = ClientRun.day;
         if (won) {
