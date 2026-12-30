@@ -1262,6 +1262,8 @@ public final class RunManager {
                 WalkScene.start(p, s, town);
             } else if (s.minute >= GIVE_UP_WAITING) {
                 calledDown.remove(p.getUuid());
+                // Their "Are you coming or not?" goes with them, if it's still up unanswered.
+                if (Talk.waiting(p) && !inScene(p)) Talk.close(p);
                 announce(p, "", "Nobody's at the door any more. You'll have to walk in on your own.", 0);
             }
         }
