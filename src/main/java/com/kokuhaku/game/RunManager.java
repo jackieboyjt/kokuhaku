@@ -4112,6 +4112,8 @@ public final class RunManager {
             case "fx" -> later(60, () -> Fx.dev(p, s));
             case "rides" -> later(60, () -> Stations.devRides(p, s));
             case "weekend" -> later(60, () -> Weekends.dev(p, s));
+            case "daylife" -> later(60, () -> DayLife.dev(p, s));
+            case "evening" -> later(60, () -> DayLife.devEvening(p, s));
             case "clues" -> later(60, () -> Clues.dev(p, s));
             case "dig" -> later(60, () -> Investigation.dev(p, s));
             case "walkhome" -> {

@@ -394,6 +394,7 @@ final class Weekends {
             if (near != null && near.squaredDistanceTo(p.her) < LOOK_NEAR * LOOK_NEAR) Visitors.lookAt(p.her, near);
             if (!p.greeted && near != null && near.squaredDistanceTo(p.her) < GREET_NEAR * GREET_NEAR) {
                 p.greeted = true;
+                DayLife.arrive(near, s, p.venue.place);
                 Zones.murmur(near, p.name() + "'s here, at " + p.venue.spot + ". She's seen you.");
                 if (p.kind != Kind.SECRET && !s.mystery().isYandere(p.girl) && s.day >= 3 && RANDOM.nextFloat() < 0.45f) watch(near, s, p);
             }
@@ -635,8 +636,7 @@ final class Weekends {
     /** Her time out with you, the way the clock takes it: alone it runs on, in a party it's a moment's dark. */
     private static void spend(ServerPlayerEntity p, RunState s, int minutes, Runnable then) {
         if (s.party.size() == 1) {
-            RunManager.skipMinutes(p.server, s, minutes, p);
-            then.run();
+            DayLife.passTime(p, s, minutes, then);
             return;
         }
         RunManager.setBusy(p, true);
@@ -895,6 +895,7 @@ final class Weekends {
             s.yen -= yen;
             s.markDirty();
             RunManager.sendState(p, s);
+            DayLife.paid(p);
             return true;
         }
         Talk.say(p, who, "You count what's in your pocket. It's not enough: it's " + Schedule.yen(yen) + ".", Talk.leave("Sorry."));

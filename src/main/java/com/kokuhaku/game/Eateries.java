@@ -115,12 +115,14 @@ public final class Eateries {
         int index = PLACES.indexOf(place), k = slot(s, p) * 3 + index;
         s.eatVisits[k]++;
         s.lastDish[k] = place.menu().indexOf(d) + 1;
-        // A glass of water's quick. A meal isn't.
-        if (minutes > 0) RunManager.skipMinutes(p.server, s, minutes, p);
+        if (d.price() > 0) DayLife.paid(p);
         Whispers.bought(d.name());
         s.markDirty();
         Kokuhaku.LOG.info("Ate at {}: {}", place.name(), d.name());
-        Talk.say(p, place.name(), d.served() + (d.food() > 0 ? overheard(s, index) : ""), Talk.leave("Thanks."));
+        String served = d.served() + (d.food() > 0 ? overheard(s, index) : "");
+        // A glass of water's quick. A meal isn't: it goes by while the screen's down.
+        if (minutes > 0) DayLife.passTime(p, s, minutes, () -> Talk.say(p, place.name(), served, Talk.leave("Thanks.")));
+        else Talk.say(p, place.name(), served, Talk.leave("Thanks."));
     }
 
     private static final String[] OVERHEARD = {

@@ -61,6 +61,8 @@ final class LunchScene {
     private static final float TURN_PER_TICK = 10f, MOST_NECK = 80f, TO_THE_COUNTER = School.TO_THE_COUNTER;
     private static final int WEST = School.CAFE_X1, EAST = School.CAFE_X2, NORTH = School.HATCH_Z, SOUTH = School.CAFE_Z2, FLOOR = School.F1, CEILING = School.F1 + 4;
     private static final double LAY_FROM = 48;
+    /** How long the bars take to come in and go out round a walk, in ticks. */
+    private static final int BARS = 14;
     private static final double COUNTER_X = School.COUNTER_X, COUNTER_Z = School.COUNTER_Z;
 
     private static final class Scene {
@@ -188,6 +190,7 @@ final class LunchScene {
                         return;
                     }
                     now.yen -= meal.price();
+                    DayLife.paid(q);
                     Body.eat(q, now, 150 + meal.price(), 150);
                     now.markDirty();
                     Talk.say(q, COOK, meal.reply(), cook.getId());
@@ -228,6 +231,12 @@ final class LunchScene {
         Kokuhaku.LOG.info("Lunch with {}", c.girls.stream().map(e -> Roster.get(e.getSkin()).firstName()).toList());
         c.stage = Stage.TO_COUNTER;
         c.left = walk(p, town, town.place("lunch_counter"));
+        frame(p, c.left);
+    }
+
+    /** A walk the camera takes you on is framed like one: bars in as it starts, out as you get there. */
+    private static void frame(ServerPlayerEntity p, int walk) {
+        if (walk >= BARS * 2) Fx.to(p).letterbox(BARS, walk - BARS * 2, BARS).send();
     }
 
     /** The camera walks you there along the floor, and it's as long as the walk is. */
@@ -272,6 +281,7 @@ final class LunchScene {
                 tray(p, c.meal == null ? WATER_ITEM : c.meal.item());
                 c.stage = Stage.TO_TABLE;
                 c.left = walk(p, town, c.seat.node());
+                frame(p, c.left);
             }
             case TO_TABLE -> {
                 if (--c.left > 0) return;
@@ -316,6 +326,7 @@ final class LunchScene {
         ServerPlayerEntity p = c.player;
         if (meal != null) {
             s.yen -= meal.price();
+            DayLife.paid(p);
             Body.eat(p, s, 150 + meal.price(), 150);
             s.lunchOrdered[MEALS.indexOf(meal)]++;
             s.markDirty();
@@ -498,7 +509,8 @@ final class LunchScene {
         }
         p.stopRiding();
         BlockPos aisle = town.graph.pos(c.seat.node());
-        if (c.stage == Stage.AT_TABLE) p.teleport(p.getServerWorld(), aisle.getX() + 0.5, aisle.getY(), aisle.getZ() + 0.5, p.getYaw(), 0f);
+        // Up from the table and out into the aisle, under a blink rather than a jump.
+        if (c.stage == Stage.AT_TABLE && !p.isRemoved()) DayLife.cut(p, () -> p.teleport(p.getServerWorld(), aisle.getX() + 0.5, aisle.getY(), aisle.getZ() + 0.5, p.getYaw(), 0f));
         RunManager.setBusy(p, false);
         Kokuhaku.LOG.info("Lunch over after {} ticks", c.age);
     }
