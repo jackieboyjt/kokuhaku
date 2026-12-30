@@ -6,6 +6,7 @@ import com.kokuhaku.client.ui.Ease;
 import com.kokuhaku.client.ui.ScreenTransitions;
 import com.kokuhaku.game.PathWalker;
 import com.kokuhaku.game.Peeker;
+import com.kokuhaku.game.Schedule;
 import com.kokuhaku.screen.CutsceneScreen;
 import com.kokuhaku.screen.GrabScreen;
 import com.kokuhaku.screen.WalkScreen;
@@ -778,11 +779,13 @@ public final class Cutscene {
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.world == null) return;
         float[] at = {0.04f, 0.11f, 0.2f, 0.38f};
+        // Waking is also coming round later on (back in the evening, let out, sent home from the ward): birds only at dawn.
+        boolean morning = ClientRun.minute >= Schedule.WAKE - 60 && ClientRun.minute < 10 * 60;
         var random = java.util.concurrent.ThreadLocalRandom.current();
         while (nextSound < at.length && p > at[nextSound]) {
             if (client.world.isRaining()) {
                 if (nextSound % 2 == 0) sound(SoundEvents.WEATHER_RAIN, 0.8f + nextSound * 0.04f, 0.16f);
-            } else if (ClientRun.day < 22) {
+            } else if (ClientRun.day < 22 && morning) {
                 sound(SoundEvents.ENTITY_PARROT_AMBIENT, 1.45f + random.nextFloat() * 0.4f, 0.07f + random.nextFloat() * 0.04f);
             } else if (nextSound == 0 && ScreenFx.scares() != GameSettings.Scares.CALM) {
                 v2("heartbeat_fast", 0.3f, 0.95f);
@@ -848,7 +851,7 @@ public final class Cutscene {
             case JEALOUS -> {
                 if (nextCue == 0 && p > JEALOUS_ARM) {
                     nextCue++;
-                    if (strikes >= 2) scare("whisper", 0.4f, 0.9f);
+                    if (strikes >= 2 && ScreenFx.scares() != GameSettings.Scares.CALM) scare("whisper", 0.4f, 0.9f);
                 }
             }
             default -> {
@@ -1293,10 +1296,20 @@ public final class Cutscene {
      * (Fritsch and Carlson), so it never overshoots a pose, comes to rest where it changes direction or holds still,
      * and eases out of the first pose and into the last.
      */
+    /** flow's working space, kept between frames rather than made new for every one (it's only ever used on the render thread). */
+    private static double[] flowTimes = new double[0];
+    private static double[][] flowValues = new double[6][0];
+    private static final double[] FLOW_OUT = new double[6];
+
+    /** The pose at p, in FLOW_OUT: read it straight away, as the next call writes over it. */
     private static double[] flow(Key[] k, float p) {
         int n = k.length;
-        double[] times = new double[n];
-        double[][] v = new double[6][n];
+        if (flowTimes.length != n) {
+            flowTimes = new double[n];
+            flowValues = new double[6][n];
+        }
+        double[] times = flowTimes;
+        double[][] v = flowValues;
         for (int i = 0; i < n; i++) {
             times[i] = k[i].time();
             v[0][i] = k[i].pos().x;
@@ -1313,7 +1326,7 @@ public final class Cutscene {
         double s = h <= 1e-6 ? 1 : MathHelper.clamp((p - times[i]) / h, 0, 1);
         double s2 = s * s, s3 = s2 * s;
         double h00 = 2 * s3 - 3 * s2 + 1, h10 = s3 - 2 * s2 + s, h01 = -2 * s3 + 3 * s2, h11 = s3 - s2;
-        double[] out = new double[6];
+        double[] out = FLOW_OUT;
         for (int c = 0; c < 6; c++) {
             out[c] = h00 * v[c][i] + h10 * h * slope(times, v[c], i) + h01 * v[c][i + 1] + h11 * h * slope(times, v[c], i + 1);
         }
