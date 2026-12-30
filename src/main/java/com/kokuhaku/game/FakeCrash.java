@@ -38,7 +38,8 @@ final class FakeCrash {
     }
 
     private static final Map<UUID, Pending> pending = new HashMap<>();
-    private static final Map<UUID, Boolean> playing = new HashMap<>();
+    /** Who's in one now, each with its own token, so a crash that was called off can't fire another one's face. */
+    private static final Map<UUID, Object> playing = new HashMap<>();
 
     private FakeCrash() {
     }
@@ -84,12 +85,15 @@ final class FakeCrash {
     static void fire(ServerPlayerEntity p, RunState s) {
         if (SetPieces.gone(p) || playing.containsKey(p.getUuid())) return;
         SetPieces.markDone(p, s, "crash");
-        playing.put(p.getUuid(), true);
+        Object token = new Object();
+        playing.put(p.getUuid(), token);
         RunManager.setBusy(p, true);
         Kokuhaku.LOG.info("Fake crash on {}", p.getGameProfile().getName());
         SetPieces.send(p, SetPieces.CRASH, buf -> buf.writeVarInt(FACE_AT));
         ScareDirector.fired(p, ScareDirector.Kind.SET_PIECE);
         RunManager.later(FACE_AT, () -> {
+            // Called off: the client had a menu open and never showed it.
+            if (playing.get(p.getUuid()) != token) return;
             if (SetPieces.gone(p)) {
                 end(p);
                 return;
@@ -98,7 +102,17 @@ final class FakeCrash {
                     .shake(1f, 18).glitch(0.8f, 8).flash(0xFFB00010, 5).pulse(0.8f, 60)
                     .hold(22).fadeOut(1).hold(8).fadeIn(24).send();
         });
-        RunManager.later(FACE_AT + 60, () -> end(p));
+        RunManager.later(FACE_AT + 60, () -> {
+            if (playing.get(p.getUuid()) == token) end(p);
+        });
+    }
+
+    /** The client had a menu open, so there was no crash: no face either, and it may happen another time. */
+    static void couldNot(ServerPlayerEntity p, RunState s) {
+        if (!playing.containsKey(p.getUuid())) return;
+        end(p);
+        SetPieces.unmark(p, s, "crash");
+        Kokuhaku.LOG.info("Fake crash on {}: a menu was open, so not this time", p.getGameProfile().getName());
     }
 
     private static void end(ServerPlayerEntity p) {

@@ -136,6 +136,8 @@ public final class Net {
     public static final Identifier ASK_ABOUT = id("ask_about");
     /** Your Scares setting (GameSettings.Scares ordinal), on joining and whenever it changes (see game/ScareDirector). */
     public static final Identifier SCARES = id("scares");
+    /** A set piece's answer (game/SetPieces.back): kind. CRASH, it couldn't be shown; PHOTO_ARM, the photo's been found. */
+    public static final Identifier SET_PIECE_BACK = id("set_piece_back");
 
     private Net() {
     }

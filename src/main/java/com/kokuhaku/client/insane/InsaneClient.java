@@ -62,6 +62,14 @@ public final class InsaneClient {
         TitleMemory.init();
     }
 
+    /** Answers the server about a set piece (game/SetPieces.back). */
+    static void tell(int kind) {
+        if (MinecraftClient.getInstance().getNetworkHandler() == null || !ClientPlayNetworking.canSend(Net.SET_PIECE_BACK)) return;
+        PacketByteBuf buf = PacketByteBufs.create();
+        buf.writeVarInt(kind);
+        ClientPlayNetworking.send(Net.SET_PIECE_BACK, buf);
+    }
+
     private static void tick(MinecraftClient client) {
         CrashScreen.titleTick(client);
         // Told on joining, once the server's said it can hear it, and again whenever it changes.

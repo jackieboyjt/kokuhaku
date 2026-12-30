@@ -152,6 +152,12 @@ public final class ScreenFx {
         stuckFor = 0;
     }
 
+    /** Whether a face has come and is still playing (client.insane.CrashScreen holds its black until it does). */
+    public static boolean hasFace() {
+        for (FxStep s : steps) if (s.kind == Fx.FACE) return true;
+        return false;
+    }
+
     /** Whether anything's playing or left on the screen. */
     public static boolean busy() {
         return !steps.isEmpty() || (fadeHeld >>> 24) != 0 || barsHeld > 0f;

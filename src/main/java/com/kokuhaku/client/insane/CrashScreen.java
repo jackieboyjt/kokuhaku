@@ -1,10 +1,14 @@
 package com.kokuhaku.client.insane;
 
+import com.kokuhaku.client.GameSettings;
 import com.kokuhaku.client.WindowTitle;
+import com.kokuhaku.client.fx.ScreenFx;
+import com.kokuhaku.game.SetPieces;
 import com.kokuhaku.client.ui.Ease;
 import com.kokuhaku.client.ui.UiSounds;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.ChatScreen;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.client.texture.NativeImageBackedTexture;
@@ -22,53 +26,58 @@ import java.util.Random;
  *
  * The buttons do what they'd do: "Wait" puts the dialog away and leaves you with the frozen picture; "Close" lets the
  * window die to black. Neither helps. Nothing pauses, and Escape does nothing.
+ *
+ * It only ever opens over the game itself (or the chat box): over any other menu it doesn't happen at all, and the
+ * server's told so it holds the face back.
  */
 public final class CrashScreen extends Screen {
     private static final Identifier FROZEN = new Identifier("kokuhaku", "insane/frozen");
     /** When things happen, in ms from the freeze: Windows noticing, the dialog, the moment it's wrong. */
     private static final long NOT_RESPONDING_MS = 1400, WASH_MS = 600, DIALOG_MS = 1900, DIALOG_IN_MS = 140, WRONG_MS = 3950, WRONG_FOR_MS = 150;
-    /** How long after the face is due to stay black before letting go, in case it's a little late. */
-    private static final long LET_GO_AFTER_MS = 160;
+    /** How long to stay black under the face once it's come, and how long to wait for it past when it's due. */
+    private static final long LET_GO_AFTER_MS = 160, FACE_LATE_MS = 2000;
     private static final int DIALOG_W = 300, DIALOG_H = 118, LINK_H = 20;
     private static final String TITLE = "Minecraft* 1.20.1";
 
     private static CrashScreen open;
 
     private final long started = Util.getMeasuringTimeMs();
-    private final long blackAt, letGoAt;
+    private final long blackAt, giveUpAt;
     private final int frozenW, frozenH;
-    private final Screen under;
     private final String title = WindowTitle.scrambled();
     private final Random random = new Random();
     private NativeImageBackedTexture texture;
     private boolean dialogGone = false, closing = false, done = false;
-    private long closedAt = 0;
+    private long closedAt = 0, faceCameAt = -1;
 
-    private CrashScreen(NativeImage frame, int faceAtTicks, Screen under) {
+    private CrashScreen(NativeImage frame, int faceAtTicks) {
         super(Text.literal(TITLE));
-        this.under = under;
         frozenW = frame.getWidth();
         frozenH = frame.getHeight();
         texture = new NativeImageBackedTexture(frame);
         MinecraftClient.getInstance().getTextureManager().registerTexture(FROZEN, texture);
         long faceAt = faceAtTicks * 50L;
         blackAt = faceAt - 120;
-        letGoAt = faceAt + LET_GO_AFTER_MS;
+        giveUpAt = faceAt + FACE_LATE_MS;
     }
 
     /** The server says now. The last frame drawn is the one that stays. */
     static void start(MinecraftClient client, int faceAtTicks) {
         if (client.player == null || open != null) return;
+        // A menu's open (the bag, the phone, a chest, the settings): not now, and the face isn't coming either.
+        if (client.currentScreen != null && !(client.currentScreen instanceof ChatScreen)) {
+            InsaneClient.tell(SetPieces.CRASH);
+            return;
+        }
         NativeImage frame;
         try {
             frame = ScreenshotRecorder.takeScreenshot(client.getFramebuffer());
         } catch (RuntimeException e) {
             return;
         }
-        Screen under = client.currentScreen;
         // Whatever was moving on the screen stops where it is, in the frozen frame.
-        com.kokuhaku.client.fx.ScreenFx.clear();
-        CrashScreen screen = new CrashScreen(frame, faceAtTicks, under);
+        ScreenFx.clear();
+        CrashScreen screen = new CrashScreen(frame, faceAtTicks);
         open = screen;
         client.getSoundManager().pauseAll();
         client.setScreen(screen);
@@ -81,7 +90,10 @@ public final class CrashScreen extends Screen {
 
     @Override
     public void tick() {
-        if (elapsed() >= letGoAt) release(client, true);
+        // The black holds until the face is actually here, on the server's clock and through any lag, then a moment more.
+        long t = elapsed();
+        if (faceCameAt < 0 && t >= blackAt && ScreenFx.hasFace()) faceCameAt = t;
+        if (faceCameAt >= 0 && t - faceCameAt >= LET_GO_AFTER_MS || t >= giveUpAt) release(client, true);
     }
 
     /**
@@ -144,7 +156,10 @@ public final class CrashScreen extends Screen {
         boolean wrong = t >= WRONG_MS && t < WRONG_MS + WRONG_FOR_MS;
         int tx = x + 16, ty = y + 34;
         int blue = a << 24 | 0x1C3F94;
-        if (wrong) {
+        if (wrong && GameSettings.photosafe) {
+            // Photosensitive mode: the words change, and nothing flickers.
+            context.drawText(textRenderer, "She is not responding", tx, ty, a << 24 | 0xB0102A, false);
+        } else if (wrong) {
             // For a moment it says something else, and the dialog tears with it.
             int slide = random.nextInt(7) - 3;
             context.drawText(textRenderer, "She is not responding", tx + slide, ty, a << 24 | 0xB0102A, false);
@@ -215,7 +230,7 @@ public final class CrashScreen extends Screen {
         release(client, false);
     }
 
-    /** Sound back, texture gone. back: put the screen that was there before back. */
+    /** Sound back, texture gone. back: and the screen goes, back to the game. */
     private void release(MinecraftClient client, boolean back) {
         if (done) return;
         done = true;
@@ -226,6 +241,6 @@ public final class CrashScreen extends Screen {
             client.getTextureManager().destroyTexture(FROZEN);
             texture = null;
         }
-        if (back && client.currentScreen == this) client.setScreen(under);
+        if (back && client.currentScreen == this) client.setScreen(null);
     }
 }
