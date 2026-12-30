@@ -6,6 +6,9 @@ import com.kokuhaku.client.GameSettings;
 import com.kokuhaku.client.MenuScene;
 import com.kokuhaku.client.Party;
 import com.kokuhaku.client.PosterWall;
+import com.kokuhaku.client.ui.Anim;
+import com.kokuhaku.client.ui.AnimatedButton;
+import com.kokuhaku.client.ui.Ease;
 import com.kokuhaku.game.Roster;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.gui.DrawContext;
@@ -36,7 +39,12 @@ public class DifficultyScreen extends Screen {
     private int keyed = -1;
     private double lastMouseX = Double.NaN, lastMouseY = Double.NaN;
     private long opened = System.currentTimeMillis();
-    private MenuButton back;
+    private AnimatedButton back;
+    /** Which poster the words in the corner are about, and when they changed, so new ones slide in rather than swap. */
+    private int aboutFor = -2;
+    private long aboutSince = 0L;
+    /** How far in the words in the corner are, for their colours. */
+    private float aboutIn = 1f;
 
     public DifficultyScreen(Screen parent) {
         super(KokuhakuClient.menuText("Choose your difficulty"));
@@ -49,7 +57,9 @@ public class DifficultyScreen extends Screen {
         PosterWall.party = !alone();
         PosterWall.noteFlipped = alone() ? devoted : accomplice;
         int x = Math.max(24, width / 12);
-        back = addDrawableChild(new MenuButton(x, height - 34, 80, 20, KokuhakuClient.menuText("Back"), b -> close()));
+        back = addDrawableChild(new AnimatedButton(x, height - 34, 80, 20, KokuhakuClient.menuText("Back"), b -> close()));
+        // It comes in once the head's most of the way round to the wall.
+        back.entrance(0, PosterWall.look() > 0.9f ? 60 : 650);
     }
 
     private boolean alone() {
@@ -218,8 +228,13 @@ public class DifficultyScreen extends Screen {
 
         int x = Math.max(24, width / 12);
         if (!tearing) {
+            // The title slides in from the left as the wall comes round, and its line draws out after it.
+            context.getMatrices().push();
+            context.getMatrices().translate(-(1f - shown) * 14f, 0, 0);
             context.drawTextWithShadow(textRenderer, title, x, 20, Ui.fade(0xFFE8E2E4, shown));
-            Ui.trailLine(context, x, x + 170, 31, Ui.fade(0xC0E0283C, shown));
+            context.getMatrices().pop();
+            float line = Ease.inOutCubic((shown - 0.25f) / 0.75f);
+            if (line > 0f) Ui.trailLine(context, x, x + 170 * line, 31, Ui.fade(0xC0E0283C, shown));
             String mode = alone() ? devoted ? SURVIVE : FIND_HER : accomplice ? ACCOMPLICE_ON : ACCOMPLICE_OFF;
             Ui.small(context, textRenderer, mode + "  ·  the note changes it", x, 38, Ui.fade(0xFF8C7C80, shown), false);
             int party = playing();
@@ -228,7 +243,17 @@ public class DifficultyScreen extends Screen {
                 Ui.small(context, textRenderer, "Party of " + party + ": " + Roster.girlsFor(party) + " girls, " + Roster.boysFor(party)
                         + " boys, " + party + " yanderes, +" + extra + (extra == 1 ? " guess" : " guesses"), x, 48, Ui.fade(0xFF8C7C80, shown), false);
             }
-            if (hovered >= 0 && shown > 0.5f) renderAbout(context, x, hovered);
+            if (hovered != aboutFor) {
+                aboutFor = hovered;
+                aboutSince = Anim.now();
+            }
+            if (hovered >= 0 && shown > 0.5f) {
+                aboutIn = Ease.outCubic((Anim.now() - aboutSince) / 260f);
+                context.getMatrices().push();
+                context.getMatrices().translate(-(1f - aboutIn) * 10f, (1f - aboutIn) * 3f, 0);
+                renderAbout(context, x, hovered);
+                context.getMatrices().pop();
+            }
             else if (shown > 0.5f) Ui.small(context, textRenderer, "Click a poster  ·  arrow keys and Enter  ·  Esc to go back", x, height - 52, 0xFF6C6C74, false);
             if (begging) renderBegging(context, x, now);
         } else {
@@ -254,7 +279,7 @@ public class DifficultyScreen extends Screen {
         if (hovered == PosterWall.NOTE) {
             boolean flipped = alone() ? devoted : accomplice;
             String name = alone() ? flipped ? SURVIVE : FIND_HER : flipped ? ACCOMPLICE_ON : ACCOMPLICE_OFF;
-            big(context, name.substring("Mode: ".length()), x, y, flipped ? 0xFFE0283C : 0xFFE8E2E4, 1.5f);
+            big(context, name.substring("Mode: ".length()), x, y, flipped ? in(0xFFE0283C) : in(0xFFE8E2E4), 1.5f);
             String[] lines = alone()
                     ? flipped ? new String[] {"Everyone knows who she is. So do you.", "Survive a month beside her.", "Stay away from everyone. No one will save you."}
                     : new String[] {"Somebody in this town left the note.", "Find out which girl she is before the month's out."}
@@ -262,24 +287,29 @@ public class DifficultyScreen extends Screen {
                     : new String[] {"All of you, together, against her."};
             int ly = y + 18;
             for (String line : lines) {
-                context.drawTextWithShadow(textRenderer, Text.literal(line), x, ly, 0xFF9A9AA2);
+                context.drawTextWithShadow(textRenderer, Text.literal(line), x, ly, in(0xFF9A9AA2));
                 ly += 11;
             }
-            Ui.small(context, textRenderer, "Click it to turn it over  ·  M", x, ly + 3, 0xFF6C6C74, false);
+            Ui.small(context, textRenderer, "Click it to turn it over  ·  M", x, ly + 3, in(0xFF6C6C74), false);
             return;
         }
         Difficulty d = Difficulty.values()[hovered];
         boolean worst = d == Difficulty.IMPOSSIBLE;
-        big(context, d.label, x, y, worst ? 0xFFE0283C : 0xFFE8E2E4, 2f);
-        context.drawTextWithShadow(textRenderer, KokuhakuClient.menuText("\"" + PosterWall.POSTERS[hovered].line() + "\""), x, y + 22, 0xFFF08098);
-        context.drawTextWithShadow(textRenderer, Text.literal(d.description), x, y + 35, 0xFF9A9AA2);
+        big(context, d.label, x, y, worst ? in(0xFFE0283C) : in(0xFFE8E2E4), 2f);
+        context.drawTextWithShadow(textRenderer, KokuhakuClient.menuText("\"" + PosterWall.POSTERS[hovered].line() + "\""), x, y + 22, in(0xFFF08098));
+        context.drawTextWithShadow(textRenderer, Text.literal(d.description), x, y + 35, in(0xFF9A9AA2));
         if (begging) {
-            context.drawTextWithShadow(textRenderer, KokuhakuClient.menuText("No One Can Save You"), x, y + 49, 0xFFE0283C);
-            context.drawTextWithShadow(textRenderer, Text.literal("She leads you everywhere. A month isn't enough."), x, y + 60, 0xFF9A9AA2);
-            context.drawTextWithShadow(textRenderer, Text.literal("You can't survive this. You have to get out."), x, y + 71, 0xFF9A9AA2);
+            context.drawTextWithShadow(textRenderer, KokuhakuClient.menuText("No One Can Save You"), x, y + 49, in(0xFFE0283C));
+            context.drawTextWithShadow(textRenderer, Text.literal("She leads you everywhere. A month isn't enough."), x, y + 60, in(0xFF9A9AA2));
+            context.drawTextWithShadow(textRenderer, Text.literal("You can't survive this. You have to get out."), x, y + 71, in(0xFF9A9AA2));
             return;
         }
-        Ui.small(context, textRenderer, worst ? "Click to choose. She'll see to the rest." : "Click to choose", x, y + 49, 0xFF6C6C74, false);
+        Ui.small(context, textRenderer, worst ? "Click to choose. She'll see to the rest." : "Click to choose", x, y + 49, in(0xFF6C6C74), false);
+    }
+
+    /** A colour faded by how far in the words in the corner are. */
+    private int in(int color) {
+        return Ui.fade(color, aboutIn);
     }
 
     private void big(DrawContext context, String s, int x, int y, int color, float scale) {
