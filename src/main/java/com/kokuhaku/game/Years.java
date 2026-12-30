@@ -150,7 +150,7 @@ public final class Years {
         return assemblyDay(s) && !Festival.on(s) && s.minute >= ASSEMBLY_FROM && s.minute < ASSEMBLY_TO;
     }
 
-    private static boolean assemblyDay(RunState s) {
+    static boolean assemblyDay(RunState s) {
         return Schedule.isSchoolDay(s.day) && (s.day >= ASSEMBLY_FIRST_DAY && Schedule.weekday(s.day) == 0 || Turning.specialAssembly(s));
     }
 

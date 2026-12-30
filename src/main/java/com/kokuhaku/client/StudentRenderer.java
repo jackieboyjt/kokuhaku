@@ -598,7 +598,7 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
 
         // She's only ever a shape: nobody can say who it was.
         boolean shape = peek != 0 && peek < StudentEntity.DRAGGED || peek == StudentEntity.HAULING && Cutscene.dragMasked();
-        float r = shape ? 0.1f : 1f, g = r, b = r;
+        float r = shape ? SHAPE_CORE : 1f, g = r, b = r;
         // Out in the world she takes the light of where she's standing, not a cut-out's.
         boolean lit = (hall || !com.kokuhaku.world.MenuRoom.holds(entity)) && !MenuScene.isMenuGirl(entity);
         if (lit) {
@@ -699,6 +699,8 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
             matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(Mannerisms.lean(entity, age, limbPos, limbSpeed, sitting)));
         }
         if (umbrella) umbrella(entity, matrices, consumers, light, umbrellaUp);
+        // Not her, masked, hauling you down the hall: that's a scene of its own, held steady.
+        float ghostBy = shape && peek != StudentEntity.HAULING && !glitch ? shapeJitter(entity, matrices) : 0f;
         matrices.scale(-1f, -1f, 1f);
         matrices.scale(0.9375f, 0.9375f, 0.9375f);
         matrices.translate(0.0, -1.501, 0.0);
@@ -717,6 +719,8 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
             drawAt(matrices, vc, light, jitter, r, g, b, 1f);
         } else {
             model.render(matrices, vc, light, OverlayTexture.DEFAULT_UV, r, g, b, 1f);
+            if (shape) softEdge(matrices, vc, light, ghostBy);
+            else if (humanNow && !youItself && dispatcher.getSquaredDistanceToCamera(entity) < BLINKS_SEEN * BLINKS_SEEN) eyelids(matrices, vc, light, r, g, b, Mannerisms.eyesShut(entity, age));
         }
         if (ski != null) SkiPoses.gear(matrices, consumers, light, model, entity, ski, age);
         model.sneaking = false;
@@ -755,6 +759,8 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
             heldItems.renderItem(entity, held, ModelTransformationMode.THIRD_PERSON_RIGHT_HAND, false, matrices, consumers, light);
             matrices.pop();
         }
+        float glow = youItself || glitch ? 0f : eyeGlow(entity, shape, inTown || shape && peek != StudentEntity.HAULING, exactly, age);
+        if (glow > 0.003f) eyesInTheDark(matrices, consumers, skinTexture, glow);
         matrices.pop();
         if (endRoom && JumpscareScreen.hearts) renderHearts(entity, matrices, consumers, age);
         if (wall) {
@@ -766,6 +772,147 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
         }
 
         super.render(entity, yaw, tickDelta, matrices, consumers, light); // name label
+    }
+
+    // ------------------------------------------------------------ faces and shapes
+
+    /** In the model's pixels: how far out from the face the lids sit, and the eyes' light (in front of the hair over them). */
+    private static final float LID_OUT = -4.1f, GLOW_OUT = -4.6f, PX = 1f / 16f;
+    /** In the skin: a bit of cheek, a lash, and the white of an eye, the same place in every face the skins are made from. */
+    private static final float CHEEK_U = 11.5f / 64f, CHEEK_V = 13.5f / 64f, LASH_U = 9.5f / 64f, LASH_V = 12.5f / 64f, WHITE_U = 9.5f / 64f, WHITE_V = 14.5f / 64f;
+    /** Blinks only show this near: further off they'd only shimmer. */
+    private static final double BLINKS_SEEN = 24;
+
+    /**
+     * A blink: the lid down over the top of each eye, then all of it, the lashes along the bottom; and up again. The
+     * skin's own cheek and lash, so it's their face, in their light. Drawn in the head's own space, over the face.
+     */
+    private void eyelids(MatrixStack matrices, VertexConsumer vc, int light, float r, float g, float b, float shut) {
+        if (shut < 0.34f) return;
+        matrices.push();
+        model.head.rotate(matrices);
+        Matrix4f m = matrices.peek().getPositionMatrix();
+        Matrix3f n = matrices.peek().getNormalMatrix();
+        for (float x0 : LID_X) {
+            flat(vc, m, n, light, x0, -3f, x0 + 2f, -2f, LID_OUT, CHEEK_U, CHEEK_V, r, g, b, 1f);
+            if (shut >= 0.67f) flat(vc, m, n, light, x0, -2f, x0 + 2f, -1f, LID_OUT, LASH_U, LASH_V, r, g, b, 1f);
+        }
+        matrices.pop();
+    }
+
+    /** Where each eye's lid starts, and where each eye's light is centred, in head pixels. */
+    private static final float[] LID_X = {-3f, 1f}, EYE_X = {-1.5f, 1.5f};
+
+    /** A flat square on the front of the head, in its pixels, all one pixel of the skin. */
+    private static void flat(VertexConsumer vc, Matrix4f m, Matrix3f n, int light, float x0, float y0, float x1, float y1, float z, float u, float v, float r, float g, float b, float a) {
+        corner(vc, m, n, light, x0, y0, z, u, v, r, g, b, a);
+        corner(vc, m, n, light, x1, y0, z, u, v, r, g, b, a);
+        corner(vc, m, n, light, x1, y1, z, u, v, r, g, b, a);
+        corner(vc, m, n, light, x0, y1, z, u, v, r, g, b, a);
+    }
+
+    private static void corner(VertexConsumer vc, Matrix4f m, Matrix3f n, int light, float x, float y, float z, float u, float v, float r, float g, float b, float a) {
+        vc.vertex(m, x * PX, y * PX, z * PX).color(r, g, b, a).texture(u, v).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(n, 0, 0, -1).next();
+    }
+
+    /** When it's dark enough for her eyes to show, and for the shapes', in the last week. */
+    private static final int DARK_FROM = 19 * 60, DARK_UNTIL = 6 * 60 + 30, LAST_WEEK = 22;
+    private static final double EYES_SEEN = 48;
+    /** Gone completely by this much light (of 15), how bright they get, and how slowly they swell and fade. */
+    private static final float EYES_GONE_AT = 9f, HER_EYES = 0.42f, SHAPE_EYES = 0.55f, EYES_SWELL = 0.05f;
+
+    /**
+     * How much light there is in her eyes, 0 if none: hers only when the server says so (EYES), a shape's in the last
+     * week after dark, which says nothing about who it is. Only in the dark, fading as the light comes up; out while
+     * she blinks; softer on Calm.
+     */
+    private float eyeGlow(StudentEntity entity, boolean shape, boolean drawn, Vec3d at, float age) {
+        if (!drawn) return 0f;
+        boolean hers = !shape && entity.getPeek() == 0 && entity.hasPresence(StudentEntity.EYES);
+        boolean shapes = shape && ClientRun.active && ClientRun.day >= LAST_WEEK && (ClientRun.minute >= DARK_FROM || ClientRun.minute < DARK_UNTIL);
+        if (!hers && !shapes) return 0f;
+        if (dispatcher.getSquaredDistanceToCamera(entity) > EYES_SEEN * EYES_SEEN) return 0f;
+        var world = entity.getWorld();
+        int around = net.minecraft.client.render.WorldRenderer.getLightmapCoordinates(world, net.minecraft.util.math.BlockPos.ofFloored(at.x, at.y + 1.6, at.z));
+        float lit = Math.max(LightmapTextureManager.getBlockLightCoordinates(around), LightmapTextureManager.getSkyLightCoordinates(around) - world.getAmbientDarkness());
+        float dark = MathHelper.clamp(1f - lit / EYES_GONE_AT, 0f, 1f);
+        if (dark <= 0f) return 0f;
+        float open = shape ? 1f : 1f - Math.min(1f, Mannerisms.eyesShut(entity, age) * 1.5f);
+        float swell = 0.85f + 0.15f * MathHelper.sin(age * EYES_SWELL + entity.getId());
+        float calm = GameSettings.scares == GameSettings.Scares.CALM ? 0.55f : GameSettings.scares == GameSettings.Scares.INSANE ? 1.2f : 1f;
+        return (shape ? SHAPE_EYES : HER_EYES) * dark * open * swell * calm;
+    }
+
+    /** A pinpoint of light in each eye and the faintest haze round it, added to whatever's behind and drawn at full light. */
+    private void eyesInTheDark(MatrixStack matrices, VertexConsumerProvider consumers, Identifier skin, float glow) {
+        matrices.push();
+        model.head.rotate(matrices);
+        Matrix4f m = matrices.peek().getPositionMatrix();
+        Matrix3f n = matrices.peek().getNormalMatrix();
+        VertexConsumer vc = consumers.getBuffer(RenderLayer.getEyes(skin));
+        float r = glow, g = glow * 0.22f, b = glow * 0.26f;
+        for (float cx : EYE_X) {
+            flatLit(vc, m, n, cx - 0.5f, -3f, cx + 0.5f, -1f, GLOW_OUT, r, g, b);
+            flatLit(vc, m, n, cx - 1.5f, -3.5f, cx + 1.5f, -0.5f, GLOW_OUT - 0.01f, r * 0.28f, g * 0.28f, b * 0.28f);
+        }
+        matrices.pop();
+    }
+
+    private static void flatLit(VertexConsumer vc, Matrix4f m, Matrix3f n, float x0, float y0, float x1, float y1, float z, float r, float g, float b) {
+        flat(vc, m, n, LightmapTextureManager.MAX_LIGHT_COORDINATE, x0, y0, x1, y1, z, WHITE_U, WHITE_V, r, g, b, 1f);
+    }
+
+    /** A shape's middle: nearly black, whatever light's on it. */
+    private static final float SHAPE_CORE = 0.05f;
+    /** Its edge: shells a little bigger than it, fainter the further out, about its middle (blocks up from its feet, in the model's frame). */
+    private static final float[][] EDGE = {{1.035f, 0.3f}, {1.08f, 0.12f}};
+    private static final float SHAPE_MIDDLE = 0.75f;
+    /** Close to: how near it starts, how far it shakes (blocks), how often it jumps (ms), and how far a jump goes. */
+    private static final double JITTER_FROM = 8;
+    private static final float JITTER = 0.03f, JUMP = 0.1f;
+    private static final long JITTER_MS = 83;
+
+    /**
+     * Close to, a shape won't hold still: it shivers, a few times a second, and now and then it jumps to one side and
+     * a ghost of it is left behind. Nothing flashes. Returns how far that ghost is off, or 0.
+     */
+    private float shapeJitter(StudentEntity entity, MatrixStack matrices) {
+        double d = Math.sqrt(dispatcher.getSquaredDistanceToCamera(entity));
+        float close = (float) MathHelper.clamp((JITTER_FROM - d) / (JITTER_FROM - 2), 0, 1);
+        if (close <= 0f) return 0f;
+        float k = close * com.kokuhaku.client.fx.ScreenFx.intensity();
+        // The same few numbers for the whole of each step, from a hash rather than a new Random every frame.
+        long h = net.minecraft.util.Util.getMeasuringTimeMs() / JITTER_MS * 0x9E3779B97F4A7C15L + entity.getId() * 0xC2B2AE3D27D4EB4FL;
+        h ^= h >>> 31;
+        h *= 0xBF58476D1CE4E5B9L;
+        h ^= h >>> 29;
+        float dx = (((h & 0xFFFF) / 65535f) - 0.5f) * 2f * JITTER * k, dz = ((((h >>> 16) & 0xFFFF) / 65535f) - 0.5f) * 2f * JITTER * k;
+        float ghost = 0f;
+        if (((h >>> 32) & 0x7FFF) % 7 == 0) {
+            ghost = ((h >>> 63) == 0 ? 1f : -1f) * JUMP * k;
+            dx += ghost * 0.5f;
+        }
+        matrices.translate(dx, 0, dz);
+        return ghost;
+    }
+
+    /** Its edge, soft rather than cut out: two faint shells round the dark of it, and the ghost of a jump if it's just made one. */
+    private void softEdge(MatrixStack matrices, VertexConsumer vc, int light, float ghostBy) {
+        for (float[] shell : EDGE) {
+            matrices.push();
+            matrices.translate(0, SHAPE_MIDDLE, 0);
+            matrices.scale(shell[0], shell[0], shell[0]);
+            matrices.translate(0, -SHAPE_MIDDLE, 0);
+            model.render(matrices, vc, light, OverlayTexture.DEFAULT_UV, 0f, 0f, 0f, shell[1]);
+            matrices.pop();
+        }
+        if (ghostBy != 0f) {
+            matrices.push();
+            // In the model's frame x is mirrored: back the other way, to where it was.
+            matrices.translate(ghostBy, 0, 0);
+            model.render(matrices, vc, light, OverlayTexture.DEFAULT_UV, 0f, 0f, 0f, 0.22f);
+            matrices.pop();
+        }
     }
 
     private static final Identifier SHADOW_TEXTURE = new Identifier("textures/misc/shadow.png");

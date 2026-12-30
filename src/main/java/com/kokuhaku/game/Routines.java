@@ -47,6 +47,9 @@ public final class Routines {
         Random friends = new Random(s.seed ^ (s.day * 6151L) ^ (group(st) * 49157L));
         // Somebody's always running late.
         if (daily.nextInt(LATE_ONE_IN) == 0) leaveHome += RUNNING_LATE;
+        // Assembly mornings: it's a long walk out to the lines, so the whole year sets off early. Its own roll, so the day's other draws don't shift.
+        if (Schedule.isSchoolDay(s.day) && Years.assemblyDay(s) && !Festival.on(s))
+            leaveHome = Math.min(leaveHome, Years.ASSEMBLY_FROM - 35 + new Random(s.seed ^ s.day * 3301L ^ id * 7477L).nextInt(15));
         // Off first thing, then in after all: through the gate around the first break, the rest of the day as normal.
         if (Schedule.isSchoolDay(s.day) && People.late(s, id)) leaveHome = Math.max(leaveHome, Schedule.PERIOD_START[1] - 20);
 
@@ -69,7 +72,8 @@ public final class Routines {
         }
         if (m < leaveHome || m >= goHome || People.stayingHome(s, id)) return home(id, s, town);
         // Monday assembly, out on the sports ground in your class's lines.
-        if (Years.assembly(s)) return com.kokuhaku.game.Homeroom.lineUp(st, s, town);
+        // Set off early for it, they walk straight out to the lines rather than into school and back out again.
+        if (Years.assembly(s) || Years.assemblyDay(s) && m < Years.ASSEMBLY_FROM) return com.kokuhaku.game.Homeroom.lineUp(st, s, town);
         // The vigil by the front doors: the whole year stays behind for it.
         if (m >= Schedule.AFTER_SCHOOL && Turning.vigil(s)) return scattered("vigil", "foyer", town, daily, 2);
         // Not at club today: off home at the bell.
@@ -192,6 +196,38 @@ public final class Routines {
         Vec3d at = Years.place(new Vec3d(p.getX() + 0.5, p.getY(), p.getZ() + 0.5), t.key());
         e.placeAt("", at);
         e.setRoute(t.key() + "@" + t.node(), List.of(at), t.chair(), t.yaw());
+    }
+
+    /**
+     * Developer testing only (KOKUHAKU_STAGE=v2assembly): the first Monday assembly, from 6:50 with everyone at home,
+     * and every few game minutes how many of your year are stood in their lines, so you can see they're there by 8:00.
+     */
+    static void devAssembly(net.minecraft.server.network.ServerPlayerEntity p, RunState s) {
+        s.day = Years.ASSEMBLY_FIRST_DAY;
+        while (Schedule.weekday(s.day) != 0) s.day++;
+        s.minute = 6 * 60 + 50;
+        s.markDirty();
+        p.getServerWorld().setTimeOfDay(Schedule.worldTime(s.day, s.minute));
+        RunManager.sendState(p, s);
+        Town town = RunManager.town();
+        for (StudentEntity e : RunManager.studentsOf(p.server)) if (e.getSkin() < Roster.TOTAL) e.placeAt("home", homePos(e.getSkin(), s, town));
+        com.kokuhaku.Kokuhaku.LOG.info("Assembly: day {}, everyone home at 6:50", s.day);
+        countLines(p, s, 0);
+    }
+
+    private static void countLines(net.minecraft.server.network.ServerPlayerEntity p, RunState s, int checks) {
+        RunManager.later(Schedule.TICKS_PER_MINUTE * 5, () -> {
+            if (p.isRemoved() || checks > 30) return;
+            int in = 0, out = 0;
+            for (StudentEntity e : RunManager.studentsOf(p.server)) {
+                // Only the roster, 2-A and 2-B: the other years have skins past Roster.TOTAL.
+                if (e.getSkin() >= Roster.TOTAL) continue;
+                if (e.inLine()) in++;
+                else out++;
+            }
+            com.kokuhaku.Kokuhaku.LOG.info("Assembly: {}:{} {} of your year in line, {} not", s.minute / 60, String.format("%02d", s.minute % 60), in, out);
+            if (s.minute < Years.ASSEMBLY_TO) countLines(p, s, checks + 1);
+        });
     }
 
     public static Vec3d homePos(int id, RunState s, Town town) {

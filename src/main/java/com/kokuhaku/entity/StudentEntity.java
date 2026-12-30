@@ -43,6 +43,8 @@ public class StudentEntity extends PathAwareEntity {
     private static final TrackedData<Boolean> BANDAGED = DataTracker.registerData(StudentEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
     /** Which way she's lying, head to foot, once she's lain down. */
     private static final TrackedData<Float> LIE_YAW = DataTracker.registerData(StudentEntity.class, TrackedDataHandlerRegistry.FLOAT);
+    /** What's wrong with the way she moves, as bits (LINGERS and the rest below). The server decides; the client draws it. */
+    private static final TrackedData<Integer> PRESENCE = DataTracker.registerData(StudentEntity.class, TrackedDataHandlerRegistry.INTEGER);
 
     /** How they're carrying themselves. */
     public static final int AT_EASE = 0, AFRAID = 1, GRIEVING = 2;
@@ -461,6 +463,89 @@ public class StudentEntity extends PathAwareEntity {
         dataTracker.startTracking(WET, false);
         dataTracker.startTracking(BANDAGED, false);
         dataTracker.startTracking(LIE_YAW, 0f);
+        dataTracker.startTracking(PRESENCE, 0);
+    }
+
+    // ------------------------------------------------------------ presence
+
+    /**
+     * Something not right in how she moves, getting worse as the month goes on. Each is a bit of presence(); the server
+     * sets them (see game.Presence) and the client draws them (Mannerisms, StudentRenderer). Any of them can be set on
+     * anyone, so a scene can call them up on whoever it likes.
+     * LINGERS: a look at you, held a beat longer than anyone holds one, and dropped too quickly.
+     * BENDS: her head goes over further than a neck goes, while she looks.
+     * STILLS: now and then she goes perfectly still, mid-movement, not even breathing, while everyone round her moves.
+     * EYES: in the dark, the faintest light in her eyes. Drawn only where it's dark enough to see it.
+     * FACING: she's turned to face someone while their back was turned, and holds it, still (see faceWhenUnseen).
+     */
+    public static final int LINGERS = 1, BENDS = 2, STILLS = 4, EYES = 8, FACING = 16;
+
+    public int presence() {
+        return dataTracker.get(PRESENCE);
+    }
+
+    public boolean hasPresence(int flag) {
+        return (presence() & flag) != 0;
+    }
+
+    /** Sets everything but FACING, which is this entity's own business (faceWhenUnseen). */
+    public void setPresence(int flags) {
+        dataTracker.set(PRESENCE, flags & ~FACING | presence() & FACING);
+    }
+
+    private PlayerEntity facingFor = null;
+    private int facingLeft = 0, facingSeen = 0;
+    /** How long she holds it once they've seen her, and how much of them has to be turned to her for that. */
+    private static final int FACING_SEEN_FOR = 50;
+    private static final double SEES_HER = 0.55;
+
+    /**
+     * Turned to face this player, whatever she was doing, for up to this many ticks: she holds it, still, and once
+     * they've turned round and had a good look, a moment more, and then she carries on. Server only. Only while she's
+     * standing about: anything that sets her walking or sits her down ends it.
+     */
+    public void faceWhenUnseen(PlayerEntity p, int ticks) {
+        if (getWorld().isClient || p == null) return;
+        facingFor = p;
+        facingLeft = ticks;
+        facingSeen = 0;
+        getNavigation().stop();
+        dataTracker.set(PRESENCE, presence() | FACING);
+    }
+
+    public void stopFacing() {
+        facingFor = null;
+        facingLeft = 0;
+        if (hasPresence(FACING)) dataTracker.set(PRESENCE, presence() & ~FACING);
+    }
+
+    public boolean isFacing() {
+        return facingFor != null;
+    }
+
+    /** Whether this player has her in front of them and in sight. */
+    public boolean seenBy(PlayerEntity p) {
+        Vec3d to = getEyePos().subtract(p.getEyePos()).normalize();
+        return p.getRotationVec(1f).dotProduct(to) > SEES_HER && p.canSee(this);
+    }
+
+    private void tickFacing() {
+        if (facingFor == null) return;
+        PlayerEntity p = facingFor;
+        if (--facingLeft <= 0 || p.isRemoved() || p.getWorld() != getWorld() || hasRoute() && !held || getNavigation().isFollowingPath() || isSittingDown() || hasVehicle() || getPeek() != 0 || isTalking()
+                || squaredDistanceTo(p) > 32 * 32) {
+            stopFacing();
+            return;
+        }
+        if (seenBy(p) && ++facingSeen >= FACING_SEEN_FOR) {
+            stopFacing();
+            return;
+        }
+        float yaw = (float) (Math.toDegrees(Math.atan2(p.getZ() - getZ(), p.getX() - getX())) - 90);
+        setYaw(yaw);
+        setBodyYaw(yaw);
+        setHeadYaw(yaw);
+        getLookControl().lookAt(p, 90f, 90f);
     }
 
     /** Head down, looking anywhere but at you, for a moment. */
@@ -537,30 +622,30 @@ public class StudentEntity extends PathAwareEntity {
         goalSelector.add(4, new LookAtEntityGoal(this, StudentEntity.class, 5f, 0.4f) {
             @Override
             public boolean canStart() {
-                return !isChatting() && !inLine() && super.canStart();
+                return !isChatting() && !inLine() && !isFacing() && super.canStart();
             }
 
             @Override
             public boolean shouldContinue() {
-                return !isChatting() && !inLine() && super.shouldContinue();
+                return !isChatting() && !inLine() && !isFacing() && super.shouldContinue();
             }
         });
         goalSelector.add(5, new WanderAroundGoal(this, 0.5, 300) {
             @Override
             public boolean canStart() {
                 // Indoors only: outside, nobody just wanders off the pavement.
-                return !hasRoute() && !isSittingDown() && !isCatchingUp() && !keptClose && !isChatting() && !inLine() && !getWorld().isSkyVisible(getBlockPos()) && super.canStart();
+                return !hasRoute() && !isSittingDown() && !isCatchingUp() && !keptClose && !isChatting() && !inLine() && !isFacing() && !getWorld().isSkyVisible(getBlockPos()) && super.canStart();
             }
         });
         goalSelector.add(6, new LookAroundGoal(this) {
             @Override
             public boolean canStart() {
-                return !isChatting() && !inLine() && super.canStart();
+                return !isChatting() && !inLine() && !isFacing() && super.canStart();
             }
 
             @Override
             public boolean shouldContinue() {
-                return !isChatting() && !inLine() && super.shouldContinue();
+                return !isChatting() && !inLine() && !isFacing() && super.shouldContinue();
             }
         });
     }
@@ -910,6 +995,7 @@ public class StudentEntity extends PathAwareEntity {
         // In line the body holds square to the front, wherever the head goes.
         if (!getWorld().isClient && inLine() && !hasVehicle()) setBodyYaw(getYaw());
         if (!getWorld().isClient && age % CHECK_EVERY == 0) checkFree();
+        if (!getWorld().isClient) tickFacing();
         if (staring && !getWorld().isClient) {
             PlayerEntity near = getWorld().getClosestPlayer(this, STARE_RANGE);
             if (near != null) getLookControl().lookAt(near, NECK_TURN, NECK_TURN);
@@ -957,7 +1043,7 @@ public class StudentEntity extends PathAwareEntity {
                     if (Math.max(Math.abs(dx), Math.abs(dz)) != ring) continue;
                     for (int dy = -1; dy <= 3; dy++) {
                         BlockPos spot = at.add(dx, dy, dz);
-                        if (!RunManager.standable(world, spot) || com.kokuhaku.world.town.Town.isRoad(world, spot.getX(), spot.getZ())) continue;
+                        if (!RunManager.standable(world, spot) || com.kokuhaku.world.town.Town.isRoad(world, spot.getX(), spot.getZ()) || !asideTo(world, at, spot)) continue;
                         double gap = spot.getSquaredDistance(towards);
                         if (gap < closest) {
                             closest = gap;
@@ -971,6 +1057,24 @@ public class StudentEntity extends PathAwareEntity {
         getNavigation().stop();
         refreshPositionAndAngles(best.getX() + 0.5, best.getY(), best.getZ() + 0.5, getYaw(), 0f);
         replan();
+    }
+
+    /** The street, and the railway's bed sunk below it between these. */
+    private static final int STREET_Y = 22, BED_WEST = -723, BED_EAST = -705;
+
+    /**
+     * Somewhere a person would really step to: not down off the street into the railway's bed or a drain, and not up
+     * onto a fence, a wall, a railing or a hedge. Those passed for clear ground, and a student stuck by a crossing post
+     * was put in the bed and walked along it, or up on top of a fence.
+     */
+    private static boolean asideTo(net.minecraft.server.world.ServerWorld world, BlockPos from, BlockPos spot) {
+        if (spot.getY() < from.getY() && spot.getY() < STREET_Y) return false;
+        boolean inTheBed = from.getY() < STREET_Y && from.getX() >= BED_WEST && from.getX() <= BED_EAST;
+        if (!inTheBed && spot.getY() < STREET_Y && spot.getX() >= BED_WEST && spot.getX() <= BED_EAST) return false;
+        net.minecraft.block.Block under = world.getBlockState(spot.down()).getBlock();
+        return !(under instanceof net.minecraft.block.FenceBlock || under instanceof net.minecraft.block.WallBlock
+                || under instanceof net.minecraft.block.PaneBlock || under instanceof net.minecraft.block.LeavesBlock
+                || under instanceof net.minecraft.block.FenceGateBlock);
     }
 
     @Override

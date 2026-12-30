@@ -258,6 +258,7 @@ public final class RunManager {
         Keepsakes.clear();
         Fixation.clear();
         DayDread.clear();
+        Presence.clear();
         Living.clear();
         Gossip.clear();
         Investigation.clear();
@@ -1351,6 +1352,7 @@ public final class RunManager {
         Weekends.tick(server, s, living(server), ticks);
         Fixation.tick(s, living(server), !transitioning, ticks);
         DayDread.tick(s, living(server), !transitioning, ticks);
+        Presence.tick(server, s, living(server), !transitioning, ticks);
         // Only the living keep you company: a watcher or a ghost at your shoulder doesn't count.
         Grab.tick(s, living(server), living(server), !transitioning, ticks);
         Storm.tick(s, living(server), !transitioning, ticks);
@@ -4267,6 +4269,9 @@ public final class RunManager {
                 s.minute = Schedule.AFTER_SCHOOL + 10;
                 later(60, () -> goToSleep(p.server, s));
             }
+            case "v2presence" -> later(100, () -> Presence.dev(p, s));
+            case "v2figure" -> later(100, () -> Presence.devFigure(p, s));
+            case "v2assembly" -> later(60, () -> Routines.devAssembly(p, s));
             case "rides" -> later(60, () -> Stations.devRides(p, s));
             case "weekend" -> later(60, () -> Weekends.dev(p, s));
             case "clues" -> later(60, () -> Clues.dev(p, s));
