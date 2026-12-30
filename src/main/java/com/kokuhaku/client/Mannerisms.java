@@ -85,6 +85,14 @@ public final class Mannerisms {
         int knockCount = -1, knockKind;
         long knockStart;
         int rapped;
+        /**
+         * Gone perfectly still (0..1), and how many ticks of her own she's lost to it: her clock stops while everyone
+         * else's goes on, so whatever she was doing stops where it was. Where her head was when it took her.
+         */
+        float freeze, lag, frozenYaw, frozenPitch;
+        boolean headCaught;
+        /** Looking at you right now, 0..1, and how far it's held past where anyone would have looked away. */
+        float eyeing, overdue;
     }
 
     private static final Map<StudentEntity, Easing> EASING = new WeakHashMap<>();
@@ -171,6 +179,39 @@ public final class Mannerisms {
         // Lying back, and sitting up again, are slow: she's tired, and it's someone else's bed.
         s.lie = doing == StudentEntity.LYING ? Math.min(1f, s.lie + seconds / LIE_SECONDS) : Math.max(0f, s.lie - seconds / SIT_UP_SECONDS);
         s.wet = toward(s.wet, e.isWet() ? 1f : 0f, WET_RATE, seconds);
+        // Stopped dead: quickly in, and out again as if nothing happened. Only stood or sat: not mid-stride, and not lying down.
+        boolean freezing = (stillNow(e) || e.hasPresence(StudentEntity.FACING)) && e.limbAnimator.getSpeed() < STILL_BELOW && s.lie < 0.05f;
+        s.freeze = toward(s.freeze, freezing ? 1f : 0f, freezing ? FREEZE_IN : FREEZE_OUT, seconds);
+        if (s.freeze < 0.002f) {
+            s.freeze = 0f;
+            s.headCaught = false;
+        }
+        s.lag += seconds * 20f * s.freeze;
+        if (s.lag > 100_000f && s.freeze == 0f) s.lag = 0f;
+    }
+
+    /** Into stillness and out of it (rates), and how still the legs have to be for it. */
+    private static final float FREEZE_IN = 16f, FREEZE_OUT = 5f, STILL_BELOW = 0.05f;
+    /** One of her still moments: how often there's a chance of one, how likely, and how long, in ticks. */
+    private static final int STILL_SLOT = 420, STILL_LEAST = 70, STILL_MORE = 60;
+
+    /** Whether she's in one of her still moments now, if she has them. Real time, not hers: her own clock stops in them. */
+    private static boolean stillNow(StudentEntity e) {
+        if (!e.hasPresence(StudentEntity.STILLS)) return false;
+        int clock = e.age + Math.floorMod(e.getId(), 997) * 131;
+        long slot = clock / STILL_SLOT;
+        int roll = mix(slot, e.getId() * 29L);
+        return roll % 3 == 0 && clock % STILL_SLOT < STILL_LEAST + roll % STILL_MORE;
+    }
+
+    /** How still she's gone, 0..1 (see presence in StudentEntity). */
+    static float stillness(StudentEntity e) {
+        return easing(e).freeze;
+    }
+
+    /** Her own time: the entity's age less what she's lost to standing still. */
+    static float own(StudentEntity e, float age) {
+        return age - easing(e).lag;
     }
 
     /** How far she's lain back, 0 sat up to 1 flat out, eased. */
@@ -595,7 +636,8 @@ public final class Mannerisms {
         s.tilt = toward(s.tilt, on && doing == StudentEntity.TILTED ? 1f : 0f, TILT_RATE, seconds);
         float w = s.fix * standing;
         float side = (e.getId() & 1) == 0 ? 1f : -1f;
-        if (s.tilt > 0.001f) m.head.roll += side * TILT * ease(s.tilt) * standing;
+        // Hers goes over further than anyone's could.
+        if (s.tilt > 0.001f) m.head.roll += side * TILT * (e.hasPresence(StudentEntity.BENDS) ? BENT / TILT : 1f) * ease(s.tilt) * standing;
         if (w < 0.001f) return;
         arm(m.rightArm, w, 0.02f, 0f, 0.05f);
         arm(m.leftArm, w, 0.02f, 0f, -0.05f);
@@ -747,6 +789,9 @@ public final class Mannerisms {
         long now = System.currentTimeMillis();
         float seconds = Math.min(0.1f, (now - s.last) / 1000f);
         s.last = now;
+        // Gone still, everything she does stops where it is: her own clock stands still while the world's goes on.
+        age -= s.lag;
+        clock -= s.lag;
 
         s.chat = toward(s.chat, e.isChatting() ? 1f : 0f, CHANGE_RATE, seconds);
         s.speak = toward(s.speak, e.isSpeaking() ? 1f : 0f, CHANGE_RATE, seconds);
@@ -760,7 +805,7 @@ public final class Mannerisms {
         // Walking gets them breathing harder, and it takes a while to settle again. A fright does it all at once.
         float puffed = walkAmount(limbSpeed) * (kind(e) == Personality.SPORTY ? 0.35f : 0.7f);
         s.puff = toward(s.puff, puffed, puffed > s.puff ? PUFF_RISE : PUFF_FALL, seconds);
-        s.breath += seconds * MathHelper.lerp(s.puff, BREATH_REST, BREATH_PUFFED) * (e.getMood() == StudentEntity.AFRAID ? 1.25f : 1f);
+        s.breath += seconds * MathHelper.lerp(s.puff, BREATH_REST, BREATH_PUFFED) * (e.getMood() == StudentEntity.AFRAID ? 1.25f : 1f) * (1f - s.freeze);
         if (s.breath > 1000f) s.breath -= 1000f;
 
         // Sitting down and standing up go through the pose, not round it.
@@ -804,6 +849,7 @@ public final class Mannerisms {
         s.cold = toward(s.cold, outInSnow ? 1f : 0f, COLD_RATE, seconds);
         if (s.cold > 0.01f) cold(m, e, clock, age, s.cold * still * (1f - s.chat), s.cold * walk);
         watching(m, e, clock, sitting);
+        eyeing(m, e, s, clock, sitting, seconds);
         startled(m, e, s, now, sitting);
         // Theirs went when yours did, or they only thought it had: a look, and back in the pocket.
         long[] b = BUZZED.get(e);
@@ -819,6 +865,17 @@ public final class Mannerisms {
 
         float bow = ease(s.act[StudentEntity.BOWING]) * still;
         if (bow > 0.001f) bow(m, bow);
+        // Still, her head stays where it was when it took her, whatever she was looking at. Turned to you, it stays on you.
+        if (s.freeze > 0.001f && !e.hasPresence(StudentEntity.FACING)) {
+            if (!s.headCaught) {
+                s.headCaught = true;
+                s.frozenYaw = m.head.yaw;
+                s.frozenPitch = m.head.pitch;
+            }
+            m.head.yaw = MathHelper.lerp(s.freeze, m.head.yaw, s.frozenYaw);
+            m.head.pitch = MathHelper.lerp(s.freeze, m.head.pitch, s.frozenPitch);
+        }
+        m.hat.copyTransform(m.head);
 
         m.jacket.copyTransform(m.body);
         m.rightSleeve.copyTransform(m.rightArm);
@@ -900,6 +957,93 @@ public final class Mannerisms {
         m.head.yaw = MathHelper.lerp(w, m.head.yaw, headToward(e, p.getX(), p.getZ()));
         double down = p.getEyeY() - e.getEyeY(), across = Math.sqrt(p.squaredDistanceTo(e.getX(), p.getY(), e.getZ()));
         m.head.pitch = MathHelper.lerp(w, m.head.pitch, MathHelper.clamp((float) -Math.atan2(down, Math.max(0.5, across)), -0.6f, 0.6f));
+    }
+
+    /** An ordinary look at you: how often there's a chance of one, one in how many, how long, how near you are, and how far a neck turns. */
+    private static final int GLANCE_YOU_SLOT = 330, GLANCE_YOU_ONE_IN = 6, GLANCE_YOU_LENGTH = 34;
+    private static final double GLANCE_YOU_REACH = 10;
+    private static final float NECK_LIMIT = 75f;
+    /**
+     * Hers, held a beat too long: how often, how long it takes to come round, how long anyone else would have held
+     * it, how much longer she does, and how quickly it's dropped. Then how far her head goes over, past where a neck
+     * goes, how long that takes, and how far round she'll turn her head to keep you in it.
+     */
+    private static final int LINGER_SLOT = 280, LINGER_ONE_IN = 3, LINGER_IN = 14, LINGER_NORMAL = 26, LINGER_OVER = 64, LINGER_DROP = 3;
+    private static final double LINGER_REACH = 16;
+    private static final float BENT = 1.2f, BEND_TICKS = 55f, LINGER_NECK = 98f;
+
+    /** How far round to face a point (radians from the body), up to a limit in degrees. */
+    private static float headToward(StudentEntity e, double x, double z, float limit) {
+        float yaw = (float) Math.toDegrees(Math.atan2(z - e.getZ(), x - e.getX())) - 90f;
+        return MathHelper.clamp(MathHelper.wrapDegrees(yaw - e.bodyYaw), -limit, limit) * ((float) Math.PI / 180f);
+    }
+
+    /**
+     * Everyone looks at you now and then, the way people do: a glance, and away. She looks a beat too long, and when
+     * she's done it's dropped all at once, as if she'd been caught. Later in the month her head goes over while she
+     * looks, slowly, further than a neck goes.
+     */
+    private static void eyeing(PlayerEntityModel<StudentEntity> m, StudentEntity e, Easing s, float clock, boolean sitting, float seconds) {
+        s.eyeing = 0f;
+        s.overdue = 0f;
+        if (s.freeze > 0.5f || s.fix > 0.05f || e.isSpeaking() || e.isChatting() || e.isTalking() || e.isFlustered() || e.isStaring()) return;
+        var p = you();
+        if (p == null) return;
+        double d2 = p.squaredDistanceTo(e);
+        boolean hers = e.hasPresence(StudentEntity.LINGERS);
+        float w;
+        if (hers) {
+            if (d2 > LINGER_REACH * LINGER_REACH) return;
+            long slot = (long) (clock / LINGER_SLOT);
+            float at = clock % LINGER_SLOT;
+            int length = LINGER_IN + LINGER_NORMAL + LINGER_OVER;
+            if (mix(slot, e.getId() * 61L) % LINGER_ONE_IN != 0 || at >= length + LINGER_DROP) return;
+            // Round to you as anyone would, held, held, and then gone in a moment.
+            w = at < LINGER_IN ? ease(at / LINGER_IN) : at < length ? 1f : 1f - ease((at - length) / LINGER_DROP);
+            s.overdue = MathHelper.clamp((at - LINGER_IN - LINGER_NORMAL) / LINGER_OVER, 0f, 1f) * (at < length ? 1f : w);
+            if (e.hasPresence(StudentEntity.BENDS)) {
+                float over = ease(MathHelper.clamp((at - LINGER_IN) / BEND_TICKS, 0f, 1f)) * w;
+                float side = (e.getId() & 1) == 0 ? 1f : -1f;
+                m.head.roll += side * BENT * over;
+            }
+        } else {
+            if (e.getMood() != StudentEntity.AT_EASE || d2 > GLANCE_YOU_REACH * GLANCE_YOU_REACH) return;
+            long slot = (long) (clock / GLANCE_YOU_SLOT);
+            float at = clock % GLANCE_YOU_SLOT;
+            if (mix(slot, e.getId() * 67L) % GLANCE_YOU_ONE_IN != 0 || at >= GLANCE_YOU_LENGTH) return;
+            w = held(at / GLANCE_YOU_LENGTH) * (sitting ? 0.7f : 1f);
+        }
+        s.eyeing = w;
+        m.head.yaw = MathHelper.lerp(w, m.head.yaw, headToward(e, p.getX(), p.getZ(), hers && e.hasPresence(StudentEntity.BENDS) ? LINGER_NECK : NECK_LIMIT));
+        double down = p.getEyeY() - e.getEyeY(), across = Math.sqrt(p.squaredDistanceTo(e.getX(), p.getY(), e.getZ()));
+        m.head.pitch = MathHelper.lerp(w, m.head.pitch, MathHelper.clamp((float) -Math.atan2(down, Math.max(0.5, across)), -0.6f, 0.6f));
+    }
+
+    /** A blink: how often there's a chance of one (ticks), and how long the lid takes to come down and up again. */
+    private static final int BLINK_SLOT = 64, BLINK_SKIP_ONE_IN = 4;
+    private static final float BLINK_TICKS = 3f;
+
+    /**
+     * How shut their eyes are this moment, 0 to 1: a blink every few seconds, now and then two together. Never while
+     * they've gone still, or stopped to stare, or turned to look at you and held it: that's when nobody blinks.
+     */
+    static float eyesShut(StudentEntity e, float age) {
+        Easing s = easing(e);
+        if (s.freeze > 0.05f || s.fix > 0.3f || s.overdue > 0f || e.hasPresence(StudentEntity.FACING) || e.isStaring() && e.hasPresence(StudentEntity.LINGERS)) return 0f;
+        float clock = own(e, age) + Math.floorMod(e.getId(), 997) * 53f;
+        long slot = (long) (clock / BLINK_SLOT);
+        int roll = mix(slot, e.getId() * 43L);
+        if (roll % BLINK_SKIP_ONE_IN == 0) return 0f;
+        float at = clock % BLINK_SLOT - roll % (BLINK_SLOT - 12);
+        // Two in a row, once in a while.
+        if (roll % 9 == 1 && at > BLINK_TICKS + 2f) at -= BLINK_TICKS + 2f;
+        if (at < 0f || at > BLINK_TICKS) return 0f;
+        return 1f - Math.abs(at / BLINK_TICKS * 2f - 1f);
+    }
+
+    /** Whether she's holding a look at you longer than anyone would, 0..1: for anything that wants to sound it. */
+    public static float overdue(StudentEntity e) {
+        return easing(e).overdue;
     }
 
     /**
@@ -1009,6 +1153,7 @@ public final class Mannerisms {
     /** Side to side, degrees: standing on one leg more than the other, or rolling from foot to foot as they walk. */
     static float lean(StudentEntity e, float age, float limbPos, float limbSpeed, boolean sitting) {
         if (sitting) return 0f;
+        age = own(e, age);
         float walk = walkAmount(limbSpeed), sway = kind(e) == Personality.COLD ? 0.7f : kind(e) == Personality.SPORTY ? 1.8f : 1.3f;
         return MathHelper.lerp(walk, MathHelper.sin((age + Math.floorMod(e.getId(), 997) * 91f) * 0.017f) * 1.5f, MathHelper.cos(limbPos * STRIDE_RATE) * sway);
     }
