@@ -70,6 +70,8 @@ public final class Homeroom {
         Runnable first;
         int pause = -1;
         boolean yours;
+        /** Nothing's said: the box goes, so you can see the room. */
+        boolean silent;
         List<Talk.Option> options = new ArrayList<>();
     }
 
@@ -79,6 +81,8 @@ public final class Homeroom {
         ServerPlayerEntity lead;
         Stage stage = Stage.TO_SEATS;
         int left, wait, waited, age, gathered, holdAt;
+        /** Ticks left of the whole class looking round at you. */
+        int stare;
         StudentEntity teacher, speaker;
         /** Everyone sat down in the room when it started, and their chair. */
         final Map<StudentEntity, BlockPos> pupils = new LinkedHashMap<>();
@@ -88,17 +92,28 @@ public final class Homeroom {
     /** Developer testing only: "x,y,z,yaw,pitch" to watch homeroom from, standing, instead of sitting at your desk. */
     private static final String WATCH = System.getenv("KOKUHAKU_HRWATCH");
     private static Scene scene = null;
-    private static int ticks = 0, morningDone = 0, closingDone = 0, vasesOn = 0;
-    private static final List<Entity> vases = new ArrayList<>();
+    private static int ticks = 0, morningDone = 0, closingDone = 0, vasesOn = 0, carvedOn = 0;
+    private static final List<Entity> vases = new ArrayList<>(), carvings = new ArrayList<>();
+    /** Who's been shown their desk today. */
+    private static final java.util.Set<java.util.UUID> sawCarving = new java.util.HashSet<>();
+    /** Developer testing only: -1, or which of the month's wrong mornings to have today whatever the day (0 stare, 1 the dead read out, 2 the desk). */
+    private static int devDread = -1;
+    /** The second week's morning the class turns round, and the last week's mornings she reads out the dead. */
+    private static final int STARE_WEEK_FROM = 8, STARE_WEEK_TO = 14, LAST_WEEK = 22, STARE_TICKS = 70;
 
     private Homeroom() {
     }
 
     static void clear() {
         scene = null;
-        ticks = morningDone = closingDone = vasesOn = 0;
+        ticks = morningDone = closingDone = vasesOn = carvedOn = 0;
         vases.forEach(Entity::discard);
         vases.clear();
+        carvings.forEach(Entity::discard);
+        carvings.clear();
+        sawCarving.clear();
+        swept = false;
+        devDread = -1;
     }
 
     /** Whether the clock waits: once it's due to be over, until it is. */
@@ -108,6 +123,11 @@ public final class Homeroom {
 
     static boolean active(ServerPlayerEntity p) {
         return scene != null && scene.players.contains(p);
+    }
+
+    /** One of the class homeroom's holding at their desk just now. */
+    static boolean holding(StudentEntity e) {
+        return scene != null && (scene.pupils.containsKey(e) || scene.teacher == e);
     }
 
     // ------------------------------------------------------------ the room
@@ -195,6 +215,7 @@ public final class Homeroom {
     static void tick(MinecraftServer server, RunState s, List<ServerPlayerEntity> living, Town town) {
         ticks++;
         if (ticks % 40 == 0) vases(server, s, living, town);
+        if (ticks % 10 == 0) carvings(server, s, living, town);
         if (scene != null) {
             run(s, town);
             return;
@@ -284,6 +305,7 @@ public final class Homeroom {
                     BlockPos aisle = town.graph.pos(seat.node());
                     p.teleport(p.getServerWorld(), aisle.getX() + 0.5, aisle.getY(), aisle.getZ() + 0.5, FACE_BOARD, 0f);
                     Seats.sit(p, chair, p.getServerWorld().getBlockState(chair));
+                    if (!c.closing && carveDay(s)) RunManager.later(30, () -> showCarving(p, s, seat.chair()));
                 }
                 c.stage = Stage.GATHER;
             }
@@ -427,6 +449,7 @@ public final class Homeroom {
         if (!c.closing) {
             c.beats.add(teacherSays(c, s.dead.isEmpty() ? "Good morning. Settle down. Register." : "Good morning. ...Settle down, please. Register."));
             register(c, s, register, r);
+            if (stareDay(s)) stare(c);
             notices(c, s, r);
         } else {
             closingNotices(c, s, r);
@@ -515,6 +538,10 @@ public final class Homeroom {
             String they = st.female() ? "she" : "he", their = st.female() ? "Her" : "His";
             if (s.dead.contains(st.id())) {
                 if (s.registered.contains(st.id())) {
+                    if (readsTheDead(s)) {
+                        readDead(c, s, st, called, st.id() == lastDead(s, register));
+                        continue;
+                    }
                     skipped = true;
                     continue;
                 }
@@ -643,7 +670,8 @@ public final class Homeroom {
         c.waited = 0;
         int id = b.by == null ? -1 : b.by.getId();
         for (ServerPlayerEntity p : c.players) {
-            if (b.yours && p == c.lead) Talk.say(p, b.name, b.line, id, b.options.toArray(new Talk.Option[0]));
+            if (b.silent) Talk.close(p);
+            else if (b.yours && p == c.lead) Talk.say(p, b.name, b.line, id, b.options.toArray(new Talk.Option[0]));
             else Talk.say(p, b.name, b.line, id);
         }
         c.wait = b.pause >= 0 ? b.pause : hold(b.line);
@@ -651,6 +679,15 @@ public final class Homeroom {
 
     /** Everyone watches whoever's speaking; the teacher watches the class. */
     private static void look(Scene c) {
+        if (c.stare > 0) {
+            // All of them, round in their seats, at you. Further round than is comfortable, and all at once.
+            c.stare--;
+            for (StudentEntity e : c.pupils.keySet()) {
+                ServerPlayerEntity nearest = c.players.stream().min(Comparator.comparingDouble(e::squaredDistanceTo)).orElse(c.lead);
+                turnHead(e, nearest, 160f, 30f);
+            }
+            return;
+        }
         Entity at = c.speaker;
         for (StudentEntity e : c.pupils.keySet()) {
             if (e == at) continue;
@@ -661,11 +698,15 @@ public final class Homeroom {
     }
 
     private static void turnHead(StudentEntity e, Entity at) {
+        turnHead(e, at, MOST_NECK, TURN_PER_TICK);
+    }
+
+    private static void turnHead(StudentEntity e, Entity at, float most, float perTick) {
         float body = e.bodyYaw;
         float want = (float) (Math.toDegrees(Math.atan2(at.getZ() - e.getZ(), at.getX() - e.getX())) - 90);
-        float neck = MathHelper.clamp(MathHelper.wrapDegrees(want - body), -MOST_NECK, MOST_NECK);
+        float neck = MathHelper.clamp(MathHelper.wrapDegrees(want - body), -most, most);
         float now = MathHelper.wrapDegrees(e.getHeadYaw() - body);
-        e.setHeadYaw(body + now + MathHelper.clamp(neck - now, -TURN_PER_TICK, TURN_PER_TICK));
+        e.setHeadYaw(body + now + MathHelper.clamp(neck - now, -perTick, perTick));
     }
 
     /** Up, behind their chairs. */
@@ -719,6 +760,207 @@ public final class Homeroom {
             if (!c.closing) RunManager.announceNext(p, s);
         }
         Kokuhaku.LOG.info("Homeroom over after {} ticks", c.age);
+    }
+
+    // ------------------------------------------------------------ the wrong mornings
+
+    /** The first school day of a stretch that isn't the festival or the trip, or -1. */
+    private static int firstSchoolDay(RunState s, int from, int to) {
+        for (int d = from; d <= Math.min(to, Schedule.DAYS); d++) if (Schedule.isSchoolDay(d) && d != SkiTrip.day(s) && d != Festival.DAY) return d;
+        return -1;
+    }
+
+    /** One morning in the second week: the second school day of it, or the first if that's all there is. */
+    private static boolean stareDay(RunState s) {
+        if (devDread == 0) return true;
+        int first = firstSchoolDay(s, STARE_WEEK_FROM, STARE_WEEK_TO);
+        if (first < 0) return false;
+        int second = firstSchoolDay(s, first + 1, STARE_WEEK_TO);
+        return s.day == (second > 0 ? second : first);
+    }
+
+    /** Nobody says anything. Then the whole class turns round in their seats to look at you, all at once, and back. */
+    private static void stare(Scene c) {
+        Beat hush = say("", "", null);
+        hush.silent = true;
+        hush.pause = 30;
+        c.beats.add(hush);
+        Beat turn = say("", "", null);
+        turn.silent = true;
+        turn.pause = STARE_TICKS + 24;
+        turn.first = () -> {
+            c.stare = STARE_TICKS;
+            // Every chair in the room at once.
+            c.lead.getServerWorld().playSound(null, c.lead.getBlockPos(), SoundEvents.BLOCK_WOOD_HIT, SoundCategory.NEUTRAL, 0.7f, 0.45f);
+            for (ServerPlayerEntity p : c.players) {
+                Fx.to(p).desaturate(0.45f, STARE_TICKS, 3).vignette(0.35f, STARE_TICKS + 10).send();
+                Sfx.heartbeat(p, false);
+            }
+            Kokuhaku.LOG.info("Homeroom: the whole class turns to look at you");
+        };
+        c.beats.add(turn);
+        c.beats.add(narration("Then they all turn back to the front at the same moment, and Ms. Kuroda carries on as if she hasn't noticed. Perhaps she hasn't."));
+    }
+
+    /** Some mornings in the last week she doesn't skip the dead. She reads their names out with everyone else's. */
+    private static boolean readsTheDead(RunState s) {
+        if (devDread == 1) return true;
+        return s.day >= LAST_WEEK && s.day <= Schedule.DAYS && new Random(s.seed ^ s.day * 0x52454144L).nextInt(2) == 0;
+    }
+
+    /** The last of the dead on the register, in register order: the one somebody answers for. */
+    private static int lastDead(RunState s, List<Object> register) {
+        int last = -1;
+        for (Object o : register) if (o instanceof Student st && s.dead.contains(st.id()) && s.registered.contains(st.id())) last = st.id();
+        return last;
+    }
+
+    private static void readDead(Scene c, RunState s, Student st, String called, boolean last) {
+        Beat b = say("The register", called, c.teacher);
+        b.pause = 70;
+        b.first = () -> {
+            for (ServerPlayerEntity p : c.players) Fx.to(p).desaturate(0.5f, 70, 4).glitch(0.15f, 3).vignette(0.3f, 70).send();
+        };
+        c.beats.add(b);
+        if (!last) {
+            Beat none = narration("Nobody answers.");
+            none.pause = 40;
+            c.beats.add(none);
+            return;
+        }
+        Town town = RunManager.town();
+        Vec3d chair = town == null ? null : seat(st, s, town).chair();
+        Beat here = say("", "\"...here.\"", null);
+        here.pause = 60;
+        here.first = () -> {
+            for (ServerPlayerEntity p : c.players) {
+                // From the desk with the flowers on it.
+                if (chair != null) Sfx.at(p, com.kokuhaku.ModSounds.WHISPER, chair.add(0, 1.1, 0), 0.9f, 0.9f);
+                else Sfx.whisper(p);
+                Fx.to(p).glitch(0.3f, 4).desaturate(0.6f, 60, 2).send();
+            }
+            Kokuhaku.LOG.info("Homeroom: somebody answers for {}", st.firstName());
+        };
+        c.beats.add(here);
+        Beat stop = teacherSays(c, "...");
+        stop.pause = 90;
+        c.beats.add(stop);
+        Beat on = narration("Ms. Kuroda looks up at the desk with the flowers on it for a long time. Then she goes on to the next name, as if she hadn't stopped.");
+        on.pause = 120;
+        c.beats.add(on);
+    }
+
+    /** The first school morning of the last week, your name's been cut into your desk. */
+    private static boolean carveDay(RunState s) {
+        if (devDread == 2) return true;
+        return s.day == firstSchoolDay(s, LAST_WEEK, Schedule.DAYS);
+    }
+
+    /** Your desk, for each of you here: your name on it, over and over, in the wood. Seen from the corridor's reach, like the vases. */
+    private static void carvings(MinecraftServer server, RunState s, List<ServerPlayerEntity> living, Town town) {
+        if (carvedOn != 0 && carvedOn != s.day) {
+            carvings.forEach(Entity::discard);
+            carvings.clear();
+            sawCarving.clear();
+            carvedOn = 0;
+        }
+        Town.Room room = room(town);
+        if (room == null || s.devoted || Living.active(s) || Kept.on(s) || s.day > Schedule.DAYS) return;
+        boolean near = living.stream().anyMatch(p -> p.getPos().squaredDistanceTo(room.x2() + 3.5, room.y(), room.z1() + 9) < VASES_FROM * VASES_FROM);
+        if (!near) return;
+        ServerWorld world = server.getOverworld();
+        if (!swept) {
+            // Anything left from a session that stopped before it could clear them away.
+            swept = true;
+            net.minecraft.util.math.Box box = new net.minecraft.util.math.Box(room.x1() - 1, room.y() - 1, room.z1() - 1, room.x2() + 2, room.y() + 4, room.z2() + 2);
+            for (Entity e : world.getOtherEntities(null, box, e -> e.getCommandTags().contains(CARVING) && !carvings.contains(e))) e.discard();
+        }
+        if (!carveDay(s)) return;
+        List<Town.Seat> mine = yours(town, s.party.size());
+        if (carvedOn != s.day) {
+            carvedOn = s.day;
+            for (ServerPlayerEntity p : living) {
+                int slot = s.party.indexOf(p.getUuid());
+                if (slot < 0 || mine.isEmpty()) continue;
+                Town.Seat seat = mine.get(Math.min(slot, mine.size() - 1));
+                if (seat.chair() != null) carve(world, seat.chair(), p.getGameProfile().getName());
+            }
+        }
+        // Walking up to it, rather than being sat at it for homeroom.
+        for (ServerPlayerEntity p : living) {
+            int slot = s.party.indexOf(p.getUuid());
+            if (slot < 0 || mine.isEmpty() || sawCarving.contains(p.getUuid()) || active(p) || RunManager.inScene(p)) continue;
+            Vec3d chair = mine.get(Math.min(slot, mine.size() - 1)).chair();
+            if (chair != null && p.getPos().squaredDistanceTo(chair.add(0, 0, -0.5)) < 2.2 * 2.2) showCarving(p, s, chair);
+        }
+    }
+
+    private static final String CARVING = "kokuhaku_carving";
+    private static boolean swept = false;
+
+    /** Lying flat on the desk lid: the name, again and again, dark in the wood. */
+    private static void carve(ServerWorld world, Vec3d chair, String name) {
+        Entity e = EntityType.TEXT_DISPLAY.create(world);
+        if (e == null) return;
+        String words = String.join(" ", java.util.Collections.nCopies(9, name)).replaceAll("[^A-Za-z0-9_ ]", "");
+        try {
+            e.readNbt(StringNbtReader.parse("{text:'{\"text\":\"" + words + "\",\"color\":\"#3a2416\"}',background:0,line_width:68,"
+                    + "transformation:{translation:[0f,0f,0f],left_rotation:[-0.7071068f,0f,0f,0.7071068f],right_rotation:[0f,0f,0f,1f],scale:[0.5f,0.5f,0.5f]}}"));
+        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException ex) {
+            return;
+        }
+        // The desk's in front of the chair; the words start near your end of it and run away from you.
+        e.refreshPositionAndAngles(chair.x, chair.y + 1.005, chair.z - 0.68, 0f, 0f);
+        e.addCommandTag(CARVING);
+        world.spawnEntity(e);
+        carvings.add(e);
+    }
+
+    /** You see it: a moment of the picture going wrong, the scrape of it, and what it says. */
+    private static void showCarving(ServerPlayerEntity p, RunState s, Vec3d chair) {
+        if (p.isRemoved() || !sawCarving.add(p.getUuid())) return;
+        Vec3d desk = chair.add(0, 1.0, -1);
+        Sfx.at(p, com.kokuhaku.ModSounds.SCRAPE_METAL, desk, 0.45f, 0.8f);
+        Fx.to(p).glitch(0.25f, 4).desaturate(0.4f, 120, 8).vignette(0.3f, 120)
+                .at(8).subtitle("Your name's been cut into your desk. Over and over, all the way across, deep enough to catch your sleeve.", 120).send();
+        String note = "Day " + s.day + ": your name cut into your desk, over and over, all the way across.";
+        if (!s.notes.contains(note)) {
+            s.notes.add(note);
+            s.markDirty();
+            Shadow.saw(s, "She was in before the caretaker, at your desk with the point of a compass. It took her an hour.");
+        }
+        Kokuhaku.LOG.info("Homeroom: {} finds their name on their desk", p.getGameProfile().getName());
+    }
+
+    /**
+     * Developer testing only (KOKUHAKU_STAGE=v2stare, v2register or v2desk, through DayDread.dev): you're put in 2-A
+     * just before the bell on the right sort of day, and that morning's wrongness happens whatever the day.
+     */
+    static void devDread(ServerPlayerEntity p, RunState s, int which) {
+        devDread = which;
+        int day = firstSchoolDay(s, which == 0 ? STARE_WEEK_FROM + 1 : LAST_WEEK, Schedule.DAYS);
+        s.day = day < 0 ? s.day : day;
+        s.minute = Schedule.HOMEROOM - 8;
+        if (which == 1) {
+            // Somebody in 2-A died a while back, and has been skipped every morning since.
+            for (Student st : form(Traits.Homeroom.A, s.party.size())) {
+                if (s.mystery().isYandere(st.id()) || !st.female()) continue;
+                s.dead.add(st.id());
+                s.diedOn[st.id()] = Math.max(1, s.day - 5);
+                s.registered.add(st.id());
+                break;
+            }
+        }
+        morningDone = 0;
+        s.markDirty();
+        p.getServerWorld().setTimeOfDay(Schedule.worldTime(s.day, s.minute));
+        RunManager.sendState(p, s);
+        for (StudentEntity e : RunManager.studentsOf(p.server)) if (s.dead.contains(e.getSkin())) e.discard();
+        settleAll(p.server, s);
+        Talk.close(p);
+        Vec3d aisle = YOUR_DESK.add(1, 0, 0);
+        p.teleport(p.getServerWorld(), aisle.x, aisle.y, aisle.z, FACE_BOARD, 0f);
+        Kokuhaku.LOG.info("Homeroom dev: {} on day {}", which == 0 ? "the class turns" : which == 1 ? "the dead read out" : "your desk", s.day);
     }
 
     // ------------------------------------------------------------ flowers
