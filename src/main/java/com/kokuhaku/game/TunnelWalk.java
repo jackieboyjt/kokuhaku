@@ -197,6 +197,12 @@ final class TunnelWalk {
             end(sc, false);
             return;
         }
+        // Something else has you now (a grab under the roof, a chase, someone talking to you): this lets go.
+        // Momo's walk keeps you busy itself, so only the scare on your own gives way.
+        if (!sc.momo && otherwiseTaken(p)) {
+            end(sc, false);
+            return;
+        }
         double at = along(sc);
         boolean out = !in(p.getPos());
         if (!out) sc.entered = true;
@@ -238,6 +244,10 @@ final class TunnelWalk {
         if (sc.still >= STILL_CAUGHT && sc.closer <= CLOSE) {
             caught(sc, s);
         }
+    }
+
+    private static boolean otherwiseTaken(ServerPlayerEntity p) {
+        return RunManager.inScene(p) || Talk.waiting(p) || Chase.active(p);
     }
 
     /** Back along the tunnel the way you came, not behind wherever you happen to be looking. */
@@ -320,6 +330,7 @@ final class TunnelWalk {
     private static void caught(Scare sc, RunState s) {
         ServerPlayerEntity p = sc.p;
         end(sc, false);
+        if (!sc.momo && otherwiseTaken(p)) return;
         if (sc.momo) {
             Zones.murmur(p, "A hand on your shoulder, cold through your blazer. Momo screams, and drags you by the sleeve, and you run.");
             return;
