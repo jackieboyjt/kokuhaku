@@ -54,6 +54,18 @@ public final class BodyFeel {
         joltSide = Math.random() < 0.5 ? -1f : 1f;
     }
 
+    /**
+     * Trying to run. Nobody can actually sprint (NoSprintMixin keeps the flag off for every
+     * player), so this is the sprint key held while pushing forward and actually moving.
+     * Toggle-sprint doesn't count: it would leave you winded every time you walked anywhere.
+     */
+    public static boolean running(MinecraftClient client) {
+        ClientPlayerEntity p = client.player;
+        if (p == null || p.input == null || client.currentScreen != null || client.options.getSprintToggled().getValue()) return false;
+        return client.options.sprintKey.isPressed() && p.input.movementForward > 0f && !p.isSneaking()
+            && p.getVelocity().horizontalLengthSquared() > 0.003;
+    }
+
     private static float joltLeft(long now) {
         return (float) Math.exp(-(now - joltAt) / 1000f * JOLT_FADE);
     }
@@ -80,12 +92,12 @@ public final class BodyFeel {
             wantWeak = MathHelper.clamp((LOW - need) / (float) (LOW - EMPTY), 0f, 1f);
             // Out under the sky on a snow day. Running keeps you warm, standing about doesn't.
             if (!com.kokuhaku.world.MenuRoom.holds(p) && com.kokuhaku.game.Schedule.isSnowDay(ClientRun.day) && client.world.isSkyVisible(p.getBlockPos().up())) {
-                wantCold = p.isSprinting() ? 0.4f : 1f;
+                wantCold = running(client) ? 0.4f : 1f;
             }
         }
         if (on) {
             // Sprinting takes it out of you; worse on an empty stomach. It comes back once you stop.
-            if (p.isSprinting()) puff = Math.min(1f, puff + PUFF_RISE * (1f + weak));
+            if (running(client)) puff = Math.min(1f, puff + PUFF_RISE * (1f + weak));
             else puff = Math.max(0f, puff - PUFF_FALL * (p.getVelocity().horizontalLengthSquared() > 0.003 ? 0.5f : 1f));
             breath += MathHelper.lerp(puff, BREATH_REST, BREATH_WINDED) / 20f;
             if (breath > 1000f) breath -= 1000f;

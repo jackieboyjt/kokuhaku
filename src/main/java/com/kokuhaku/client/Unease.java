@@ -97,7 +97,7 @@ public final class Unease {
                 heard = true;
                 if (--stepIn <= 0) {
                     stepFrom(client, p, watching);
-                    stepIn = p.isSprinting() ? RUN_STEP : WALK_STEP;
+                    stepIn = BodyFeel.running(client) ? RUN_STEP : WALK_STEP;
                 }
             } else if (heard && still == LATE_STEP) {
                 // You've stopped. One more, and then nothing.
@@ -130,7 +130,7 @@ public final class Unease {
             trailing = true;
             if (--stepIn <= 0) {
                 step(client, p);
-                stepIn = p.isSprinting() ? RUN_STEP : WALK_STEP;
+                stepIn = BodyFeel.running(client) ? RUN_STEP : WALK_STEP;
             }
         } else if (trailing && still == LATE_STEP) {
             // You've stopped. One more, and then nothing.
