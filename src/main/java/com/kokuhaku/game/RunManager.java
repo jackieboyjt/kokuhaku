@@ -242,6 +242,7 @@ public final class RunManager {
         Paths.clear();
         ForestScares.clear();
         Zones.clear();
+        WorldEdge.clear();
         SchoolLife.clear();
         Rain.clear();
         Knock.clear();
