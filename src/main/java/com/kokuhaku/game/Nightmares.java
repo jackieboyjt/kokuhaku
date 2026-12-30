@@ -13,8 +13,11 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.math.Vec3d;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
+import java.util.UUID;
 
 /**
  * You wake at 3:12. You're in bed, it's dark, and something's wrong. Each of
@@ -30,6 +33,10 @@ final class Nightmares {
     private static final float CHANCE = 0.3f, EXTRA_DANGER = 2f;
     private static final Random RANDOM = new Random();
     private static final String TIME = "3:12";
+
+    /** Each player's dream still in its dark, by number: the sounds in it stop the moment they wake. */
+    private static final Map<UUID, Integer> DREAMING = new HashMap<>();
+    private static int dreams;
 
     /** Developer testing only: a nightmare tonight, whatever the odds. */
     static boolean devForce;
@@ -78,18 +85,28 @@ final class Nightmares {
         if (t == Terror.TUNNEL) f.at(WAKE_TICKS - 20).noise(0.2f, 80);
         f.send();
         Vec3d bed = home.bedCenter();
+        int dream = ++dreams;
+        DREAMING.put(p.getUuid(), dream);
         switch (t) {
             case WINDOW -> {
                 // Fingernails on the glass, slow and even.
-                for (int i = 0; i < 6; i++) RunManager.later(WAKE_TICKS - 10 + i * 24, () -> Sfx.at(p, SoundEvents.BLOCK_GLASS_HIT, bed.add(0, 1.2, 0), 0.4f, 1.4f));
+                for (int i = 0; i < 6; i++) inDream(p, dream, WAKE_TICKS - 10 + i * 24, () -> Sfx.at(p, SoundEvents.BLOCK_GLASS_HIT, bed.add(0, 1.2, 0), 0.4f, 1.4f));
             }
-            case UNDER_BED -> RunManager.later(WAKE_TICKS + 10, () -> Sfx.at(p, ModSounds.BREATH_CLOSE, bed.add(0, -0.6, 0), 0.7f, 0.75f));
-            case BESIDE_YOU, BREATHING -> RunManager.later(WAKE_TICKS + 20, () -> Sfx.at(p, ModSounds.BREATH_CLOSE, bed.add(0, 0.4, 0), 0.8f, 0.85f));
-            case HANDLE, FRONT_DOOR -> RunManager.later(WAKE_TICKS + 30, () -> Sfx.at(p, SoundEvents.BLOCK_WOODEN_DOOR_CLOSE, bed.add(0, 1, 0), 0.25f, 0.5f));
+            case UNDER_BED -> inDream(p, dream, WAKE_TICKS + 10, () -> Sfx.at(p, ModSounds.BREATH_CLOSE, bed.add(0, -0.6, 0), 0.7f, 0.75f));
+            case BESIDE_YOU, BREATHING -> inDream(p, dream, WAKE_TICKS + 20, () -> Sfx.at(p, ModSounds.BREATH_CLOSE, bed.add(0, 0.4, 0), 0.8f, 0.85f));
+            case HANDLE, FRONT_DOOR -> inDream(p, dream, WAKE_TICKS + 30, () -> Sfx.at(p, SoundEvents.BLOCK_WOODEN_DOOR_CLOSE, bed.add(0, 1, 0), 0.25f, 0.5f));
             default -> {
             }
         }
-        if (lullaby(t)) RunManager.later(WAKE_TICKS + 40, () -> Sfx.at(p, ModSounds.HER_LULLABY_BROKEN, bed.add(0, 1.5, 0), 0.45f, 1f));
+        if (lullaby(t)) inDream(p, dream, WAKE_TICKS + 40, () -> Sfx.at(p, ModSounds.HER_LULLABY_BROKEN, bed.add(0, 1.5, 0), 0.45f, 1f));
+    }
+
+    /** A sound in the dark, only if they're still in that dark when it comes: once they've woken, it never plays. */
+    private static void inDream(ServerPlayerEntity p, int dream, int delay, Runnable sound) {
+        RunManager.later(delay, () -> {
+            Integer still = DREAMING.get(p.getUuid());
+            if (still != null && still == dream) sound.run();
+        });
     }
 
     /**
@@ -97,7 +114,7 @@ final class Nightmares {
      * Then the dark, and the morning.
      */
     private static void wake(ServerPlayerEntity p, RunState s, Terror t, Runnable morning) {
-        Sfx.stop(p, ModSounds.HER_LULLABY_BROKEN);
+        endDream(p);
         Fx.Face style = switch (t) {
             case UNDER_BED, BREATHING, TUNNEL -> Fx.Face.MOUTH;
             case WINDOW, FRONT_DOOR -> Fx.Face.SILHOUETTE;
@@ -116,6 +133,12 @@ final class Nightmares {
         Dread.later(p, 8, () -> Sfx.behind(p, ModSounds.BREATH_CLOSE, 0.5, 1f));
         Dread.mark(p, face + 60);
         RunManager.later(face + 24, morning);
+    }
+
+    /** Out of the dark, one way or the other: nothing still waiting in it plays, and the song stops dead. */
+    private static void endDream(ServerPlayerEntity p) {
+        DREAMING.remove(p.getUuid());
+        Sfx.stop(p, ModSounds.HER_LULLABY_BROKEN);
     }
 
     private static SoundEvent soundOf(Terror t) {
@@ -140,7 +163,9 @@ final class Nightmares {
 
     /** The door was open and you drew attention to yourself. She doesn't need asking twice. */
     private static boolean takenBy(ServerPlayerEntity p, RunState s) {
-        return !RunManager.doorHolds(s, p) && RANDOM.nextFloat() < RunManager.abductChance(s) * EXTRA_DANGER;
+        boolean taken = !RunManager.doorHolds(s, p) && RANDOM.nextFloat() < RunManager.abductChance(s) * EXTRA_DANGER;
+        if (taken) endDream(p);
+        return taken;
     }
 
     /** On Easy, what you saw is the first; harder, whichever fits more than her. */
