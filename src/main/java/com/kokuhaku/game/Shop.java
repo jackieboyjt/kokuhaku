@@ -19,6 +19,7 @@ final class Shop {
         s.yen -= price;
         s.markDirty();
         Devotion.spent(p, s);
+        DayLife.paid(p);
         return true;
     }
 

@@ -45,6 +45,10 @@ public final class ModSounds {
     public static final SoundEvent UI_CLOSE = v2reg("ui_close");
     public static final SoundEvent UI_PAGE = v2reg("ui_page");
     public static final SoundEvent TRANSITION_WHOOSH = v2reg("transition_whoosh");
+    /** Everyday life (tools/v2-sounds/daylife_sounds.py): a letter of a line typing out, the evening cicadas, a room talking. */
+    public static final SoundEvent TEXT_TICK = v2reg("text_tick");
+    public static final SoundEvent CICADAS = v2reg("cicadas");
+    public static final SoundEvent CHATTER = v2reg("chatter");
 
     private ModSounds() {
     }

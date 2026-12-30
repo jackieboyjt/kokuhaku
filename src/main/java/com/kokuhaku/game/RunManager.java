@@ -1009,6 +1009,7 @@ public final class RunManager {
         if (!s.started) return ActionResult.PASS;
         // Watching through someone's eyes, your hands aren't theirs.
         if (player.isSpectator() || watchers.contains(player.getUuid())) return ActionResult.SUCCESS;
+        if (DayLife.dipping(player)) return ActionResult.SUCCESS;
         Town.Home home = homeOf(s, player);
         if (isGhost(player) && !town.trueRock.contains(pos) && !town.pages.containsKey(pos) && !trail.containsKey(pos) && !state.isOf(ModBlocks.EVIDENCE)) {
             return state.getBlock() instanceof DoorBlock ? ActionResult.PASS : ActionResult.SUCCESS;
@@ -4278,6 +4279,8 @@ public final class RunManager {
             case "v2director", "v2crash", "v2window", "v2safety", "v2fakejoin", "v2photo", "v2title" -> later(60, () -> SetPieces.dev(p, s, System.getenv("KOKUHAKU_STAGE")));
             case "rides" -> later(60, () -> Stations.devRides(p, s));
             case "weekend" -> later(60, () -> Weekends.dev(p, s));
+            case "daylife" -> later(60, () -> DayLife.dev(p, s));
+            case "evening" -> later(60, () -> DayLife.devEvening(p, s));
             case "clues" -> later(60, () -> Clues.dev(p, s));
             case "dig" -> later(60, () -> Investigation.dev(p, s));
             case "walkhome" -> {
