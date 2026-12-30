@@ -102,7 +102,7 @@ final class Chase {
         }
         runs.put(p.getUuid(), run);
         // Whatever was already out there watching you, it's this now: only the one of her comes for you.
-        Stalker.vanish();
+        Stalker.vanishFor(p);
         // The start gun: a sting, your heart in your throat, the edges going red.
         Fx.to(p).sound(ModSounds.STING_SHORT, 1f, 0.9f).shake(0.5f, 10).pulse(0.45f, 40)
                 .vignette(0.5f, 80, 0x300000, 1.4f).send();

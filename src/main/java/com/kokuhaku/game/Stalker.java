@@ -73,6 +73,11 @@ final class Stalker {
         hunting = false;
     }
 
+    /** Gone, but only if she's this player's: the one watching them, or near enough for them to hear. Anyone else keeps theirs. */
+    static void vanishFor(ServerPlayerEntity p) {
+        if (figure != null && (watched == p || heardBy(p))) vanish();
+    }
+
     /** Developer testing only: where she is. */
     static Vec3d devWhere() {
         return figure == null ? null : figure.getPos();
@@ -206,7 +211,11 @@ final class Stalker {
             presence(p, s, distance);
             if (lookingAt(p, figure.getPos())) {
                 // Turned round to see how close she is: from the third week, she's closer than you'd think.
-                if (lookedAt++ == 0 && distance < SNAP_WITHIN / 2 && maybeSnap(p, s)) return;
+                if (lookedAt++ == 0 && distance < SNAP_WITHIN / 2 && maybeSnap(p, s)) {
+                    // Her face, the black, and then she is gone.
+                    vanish();
+                    return;
+                }
             } else lookedAt = 0;
             if (distance < CAUGHT) {
                 Kokuhaku.LOG.info("The figure caught {}", p.getGameProfile().getName());
