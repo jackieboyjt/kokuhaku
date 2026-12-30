@@ -343,6 +343,7 @@ public final class RunManager {
         world.setTimeOfDay(Schedule.worldTime(s.day, s.minute));
         s.markDirty();
         transitioning = true;
+        Scenes.runBegins(s.party);
         for (ServerPlayerEntity p : players(server)) {
             p.clearStatusEffects();
             if (p.getInventory().count(ModItems.ROOM_KEY) == 0) p.getInventory().setStack(1, new ItemStack(ModItems.ROOM_KEY));
@@ -2306,8 +2307,10 @@ public final class RunManager {
         Vec3d stand = futon != null ? futon.stand() : bedside(p.getServerWorld(), home);
         float yaw = (float) (Math.toDegrees(Math.atan2(stand.z - bed.z, stand.x - bed.x)) - 90);
         p.teleport(p.getServerWorld(), stand.x, stand.y, stand.z, yaw, 0f);
-        later(4, () -> sendCutscene(p, 1, home, WAKE_TICKS, ""));
-        later(WAKE_TICKS + 4, () -> {
+        int intro = Scenes.intro(p, s, home);
+        Scenes.wake(p, 4 + intro);
+        later(4 + intro, () -> sendCutscene(p, 1, home, WAKE_TICKS, ""));
+        later(WAKE_TICKS + 4 + intro, () -> {
             transitioning = false;
             if (!morning) {
                 sleepover.remove(p.getUuid());
@@ -2319,8 +2322,9 @@ public final class RunManager {
             String sub = s.day > Schedule.DAYS ? "" : Schedule.WEEKDAYS[Schedule.weekday(s.day)] + (Schedule.isSnowDay(s.day) ? "  ·  Snow day: the school's shut" : Schedule.isSchoolDay(s.day) ? "" : "  ·  No school today") + "  ·  " + (left == 0 ? "Last day" : left + (left == 1 ? " day left" : " days left"));
             if (Schedule.weekday(s.day) == 0 && s.day <= Schedule.DAYS) {
                 String[] chapter = CHAPTERS[Math.min(CHAPTERS.length - 1, (s.day - 1) / 7)];
-                announce(p, chapter[0], chapter[1], 0);
+                announce(p, chapter[0], chapter[1], Scenes.CHAPTER_CARD);
             }
+            announce(p, "Day " + s.day, sub, Scenes.DAY_CARD);
             if (Schedule.weekday(s.day) == 0 && s.day > 1 && s.day <= Schedule.DAYS && !Kept.on(s) && !Living.active(s)) {
                 // Your own share of the wallet. No kitchen table in a ward, or in her house.
                 boolean away = Ward.isAdmitted(p) || sleepover.containsKey(p.getUuid());
@@ -2331,7 +2335,6 @@ public final class RunManager {
             // Day 1, or the first morning after Continue in a town built fresh. Not in the ward, or at a sleepover.
             if (!Ward.isAdmitted(p) && !sleepover.containsKey(p.getUuid())) Radio.place(p, homeOf(s, p));
             if (s.day == 1 && Accomplice.active()) announce(p, "One of you is lying.", "Someone in your party is working for her. Your voices won't carry.", 0);
-            announce(p, "Day " + s.day, sub, 0);
             // Whoever didn't see the morning: the one plain thing that ties it back to you.
             String why = Jealousy.morning(s);
             if (why != null) announce(p, "", why, 0);
@@ -2455,7 +2458,7 @@ public final class RunManager {
         ServerPlayNetworking.send(p, Net.CUTSCENE, buf);
     }
 
-    private static void sendCutscene(ServerPlayerEntity p, int type, Town.Home home, int ticks, String text) {
+    static void sendCutscene(ServerPlayerEntity p, int type, Town.Home home, int ticks, String text) {
         sendCutscene(p, type, home, bedside(p.getServerWorld(), home), home.bedCenter(), ticks, text);
     }
 
@@ -4110,6 +4113,17 @@ public final class RunManager {
         switch (System.getenv("KOKUHAKU_STAGE")) {
             case "railmap" -> later(60, () -> RailSurvey.run(p.getServerWorld(), town));
             case "fx" -> later(60, () -> Fx.dev(p, s));
+            case "v2intro" -> later(200, () -> {
+                Scenes.devIntro(p);
+                wakeUp(p, s, false, "The opening, again.");
+            });
+            case "v2cards" -> later(60, () -> Scenes.devCards(p, s));
+            case "v2sleep" -> {
+                // To bed, the night, and the morning after: KOKUHAKU_DAY=21 for the last week's.
+                s.day = devDay(7);
+                s.minute = Schedule.AFTER_SCHOOL + 10;
+                later(60, () -> goToSleep(p.server, s));
+            }
             case "rides" -> later(60, () -> Stations.devRides(p, s));
             case "weekend" -> later(60, () -> Weekends.dev(p, s));
             case "clues" -> later(60, () -> Clues.dev(p, s));

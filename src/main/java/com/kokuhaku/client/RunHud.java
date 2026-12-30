@@ -243,6 +243,7 @@ public final class RunHud {
             return;
         }
         float p = ClientRun.progress(now);
+        if (DayCard.render(context, tr, w, h, a, p)) return;
 
         if (a.style() == 1) {
             // Sleep: black out, then fade back in on the new day.
