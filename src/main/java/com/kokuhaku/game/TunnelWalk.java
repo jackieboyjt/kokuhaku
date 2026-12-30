@@ -262,7 +262,7 @@ final class TunnelWalk {
     }
 
     private static boolean otherwiseTaken(ServerPlayerEntity p) {
-        return RunManager.inScene(p) || Talk.waiting(p) || Chase.active(p);
+        return RunManager.inOwnScene(p) || Talk.waiting(p) || Chase.active(p);
     }
 
     /** Back along the tunnel the way you came, not behind wherever you happen to be looking. */
@@ -370,8 +370,7 @@ final class TunnelWalk {
             return;
         }
         Kokuhaku.LOG.info("Tunnel: she caught {} in the tunnel", p.getGameProfile().getName());
-        Frights.face(p, s, 10);
-        Grab.start(p, s);
+        Frights.faceThenGrab(p, s);
     }
 
     private static void end(Scare sc, boolean through) {

@@ -76,4 +76,29 @@ final class Frights {
         Fx.to(p).sound(ModSounds.STING_SLAM, 1f, 1f).face(s.freeYandere(), ticks, Fx.Face.MOUTH).shake(0.6f + 0.4f * k, ticks)
                 .glitch(0.5f * k, 6).flash(0xFFB00010, 4).pulse(0.8f, 30).send();
     }
+
+    private static final int FACE_BEFORE_GRAB = 10;
+
+    /**
+     * Her face first, and only then her arms, so the face is gone before you have to fight her off. With a spray
+     * you don't get the face at all: you spray behind you without looking, which is the point.
+     */
+    static void faceThenGrab(ServerPlayerEntity p, RunState s) {
+        if (p == null || p.isDisconnected()) return;
+        if (s.sprays > 0) {
+            Grab.start(p, s);
+            return;
+        }
+        float k = strength(s);
+        // Nothing else may start on you in the beat between the face and the arms.
+        RunManager.setBusy(p, true);
+        Fx.to(p).sound(ModSounds.STING_SLAM, 1f, 1f).face(s.freeYandere(), FACE_BEFORE_GRAB, Fx.Face.MOUTH)
+                .shake(0.6f + 0.4f * k, FACE_BEFORE_GRAB).glitch(0.5f * k, 6).flash(0xFFB00010, 4)
+                .pulse(0.8f, FACE_BEFORE_GRAB).send();
+        RunManager.later(FACE_BEFORE_GRAB, () -> {
+            RunManager.setBusy(p, false);
+            if (p.isDisconnected() || p.isRemoved() || RunManager.isOut(p) || s.status != RunState.Status.PLAYING) return;
+            Grab.start(p, s);
+        });
+    }
 }

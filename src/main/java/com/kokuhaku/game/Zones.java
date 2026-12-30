@@ -705,8 +705,7 @@ final class Zones {
             return;
         }
         Kokuhaku.LOG.info("She came for {} in the {}", p.getGameProfile().getName(), v.zone.name);
-        Frights.face(p, s, 10);
-        Grab.start(p, s);
+        Frights.faceThenGrab(p, s);
     }
 
     /** You got out, or someone came. Whatever it was stays where it was. */
