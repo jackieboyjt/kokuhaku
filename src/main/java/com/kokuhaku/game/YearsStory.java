@@ -272,8 +272,16 @@ final class YearsStory {
                             + "Then he takes it off his neck and hangs it round hers. \"Fifty-nine eight. It's yours now. Don't let the first years cheat.\" She cries. So, a bit, does he."
                             : "She goes off too fast, and dies on the last bend, and crosses the line half a second down. Imai-senpai shows her the stopwatch. She laughs until she sits down on the track. "
                             + "\"Next year,\" he says. \"You'll have it next year. I'll come back and watch.\"";
-                    RunManager.skipMinutes(q.server, s, 30, q);
-                    Talk.say(q, who(KANA), run, -1, Talk.leave(beat ? "Well run." : "Next year."));
+                    // The clock's shared in a party: there it's a moment's dark, and nobody else loses the half hour.
+                    if (s.party.size() == 1) {
+                        RunManager.skipMinutes(q.server, s, 30, q);
+                        Talk.say(q, who(KANA), run, -1, Talk.leave(beat ? "Well run." : "Next year."));
+                    } else {
+                        RunManager.sendBlack(q, RunManager.homeFor(q, s), 40, "Later.");
+                        RunManager.later(36, () -> {
+                            if (!q.isRemoved() && s.status == RunState.Status.PLAYING) Talk.say(q, who(KANA), run, -1, Talk.leave(beat ? "Well run." : "Next year."));
+                        });
+                    }
                 }),
                 Talk.leave("I can't today. Good luck.")));
     }
@@ -429,14 +437,15 @@ final class YearsStory {
         String text = clubScene(s, club, times) + (mates.isEmpty() ? "" : "\n\n" + together(mates) + " from your year " + (mates.size() == 1 ? "was" : "were") + " there too, and pleased to see you.");
         if (RANDOM.nextFloat() < 0.3f) Shadow.saw(s, "She watched you at the " + CLUB_NAMES[club] + " club from a window across the yard, the whole hour.");
         // Over there for the hour, and still there at the end of it.
-        RunManager.sendBlack(p, RunManager.homeFor(p, s), 50, "");
+        RunManager.sendBlack(p, RunManager.homeFor(p, s), 50, s.party.size() == 1 ? "" : "Later.");
         RunManager.later(20, () -> {
             Town town = RunManager.town();
             if (town == null || p.isRemoved()) return;
             BlockPos at = town.graph.pos(town.graph.wander(town.place(Years.clubSpot(index)), 2, RANDOM));
             p.teleport(p.getServerWorld(), at.getX() + 0.5, at.getY(), at.getZ() + 0.5, p.getYaw(), 5f);
         });
-        RunManager.skipMinutes(p.server, s, CLUB_MINUTES, p);
+        // Alone, the hour goes by. In a party the clock's everyone's, so it's only the dark: nobody else loses the hour.
+        if (s.party.size() == 1) RunManager.skipMinutes(p.server, s, CLUB_MINUTES, p);
         RunManager.later(46, () -> Talk.say(p, "After school, " + CLUB_NAMES[club] + " club", text, Talk.leave("See you.")));
     }
 
