@@ -40,6 +40,10 @@ import java.util.UUID;
  * name) goes up on the telephone poles near her house, by the station, and on the school's noticeboard by the gate:
  * a missing-person poster where she's only missing, an appeal for witnesses where she was found.
  *
+ * Only a girl who was found gets the tape and the flowers: where the morning only says she's missing (HARD), there
+ * are posters and nothing else, and where it only says she won't be coming to school (IMPOSSIBLE), there's just a
+ * plain notice on the school's board, and nobody in town says anything at all.
+ *
  * Nothing here is a block: it's all display entities, put up afresh once a day from the run's own record of who died
  * and when, so a Continue puts it all back as it was and nothing's ever left behind in the world.
  */
@@ -113,11 +117,12 @@ public final class Memorials {
             BlockPos door = RunManager.frontDoor(world, home);
             Direction out = door == null ? null : outward(world, home, door);
             Random r = new Random(s.seed ^ (v * 0x9E3779B97F4A7C15L));
-            if (door != null && out != null) {
+            if (found(s) && door != null && out != null) {
                 if (since <= TAPE_DAYS) tapes += tape(world, door, out, r);
                 flowers += flowers(world, door, out, Math.min(MOST_FLOWERS, 1 + since), r);
             }
             posted.add(v);
+            if (s.difficulty == Difficulty.IMPOSSIBLE) continue;
             Vec3d at = Vec3d.ofCenter(door != null ? door : town.graph.pos(home.inside()));
             for (BlockPos pole : nearestPoles(world, at, POLES_BY_HOME)) posters += poster(world, s, v, pole, onPole);
             for (String place : BUSY) {
@@ -241,13 +246,23 @@ public final class Memorials {
         return best;
     }
 
+    /** Whether the town was told she was found: on EASY and MEDIUM. Harder, and nobody's sure what happened. */
+    private static boolean found(RunState s) {
+        return s.difficulty.ordinal() < Difficulty.HARD.ordinal();
+    }
+
     /** The poster itself. */
     private static Text sheet(RunState s, int v) {
         Student who = Roster.get(v);
-        boolean missing = s.difficulty == Difficulty.HARD || s.difficulty == Difficulty.IMPOSSIBLE;
         int night = s.diedOn[v] > 0 ? s.diedOn[v] : Math.max(1, s.day - 1);
         MutableText t = Text.empty();
-        if (missing) {
+        if (s.difficulty == Difficulty.IMPOSSIBLE) {
+            // Not missing, not found: just gone, in the school's own careful words.
+            t.append(Text.literal("お知らせ\n").formatted(Formatting.BOLD).styled(st -> st.withColor(0x101010)));
+            t.append(Text.literal("NOTICE\n\n").formatted(Formatting.BOLD).styled(st -> st.withColor(0x101010)));
+            t.append(Text.literal(who.name() + ", Class " + who.homeroom().label() + ", will no longer be attending this school.\n\n").styled(st -> st.withColor(0x202020)));
+            t.append(Text.literal("Any student with questions may speak to their homeroom teacher.").styled(st -> st.withColor(0x505050)));
+        } else if (!found(s)) {
             t.append(Text.literal("行方不明\n").formatted(Formatting.BOLD).styled(st -> st.withColor(0xB0141E)));
             t.append(Text.literal("MISSING\n\n").formatted(Formatting.BOLD).styled(st -> st.withColor(0xB0141E)));
             t.append(Text.literal(who.name() + "\n").formatted(Formatting.BOLD).styled(st -> st.withColor(0x101010)));
@@ -370,7 +385,8 @@ public final class Memorials {
     /**
      * Developer testing only (KOKUHAKU_STAGE=v2memorial): two of the girls dead, one last night and one three nights
      * ago, and a look at what the town's put up for them: the tape and flowers at the newest one's door, a pole near
-     * her house, and the board by the school gate.
+     * her house, and the board by the school gate. On HARD there are only missing posters; on IMPOSSIBLE, only a notice on
+     * the board.
      */
     static void dev(ServerPlayerEntity p, RunState s) {
         if (Talk.waiting(p)) Talk.choose(p, 0);
