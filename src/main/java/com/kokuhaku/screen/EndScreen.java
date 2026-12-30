@@ -42,15 +42,31 @@ public class EndScreen extends Screen {
     /** What's behind the words. */
     private enum Motif { PLAIN, CANDLE, COLD, DIARY, ENVELOPES, HEART, TWO, TRAIN, PHONE }
 
+    /** The envelopes' places, worked out once: across, speed, and how far down each one starts. */
+    private static final int ENVELOPE_COUNT = 7;
+    private static final float[] ENVELOPES = new float[ENVELOPE_COUNT * 3];
+
+    static {
+        java.util.Random r = new java.util.Random(7);
+        for (int k = 0; k < ENVELOPE_COUNT; k++) {
+            ENVELOPES[k * 3] = r.nextFloat();
+            ENVELOPES[k * 3 + 1] = 6f + r.nextFloat() * 6f;
+            ENVELOPES[k * 3 + 2] = r.nextFloat();
+        }
+    }
+
     /** One wrapped piece of a line, typed when its turn comes. */
     private static final class Piece {
         final String text;
         final Typewriter typing;
         final boolean startsLine, speech;
+        /** How wide it is when it's all there, so it can be centred without measuring every frame. */
+        final int wide;
         boolean started;
 
-        Piece(String text, boolean startsLine, boolean speech, Style style) {
+        Piece(String text, int wide, boolean startsLine, boolean speech, Style style) {
             this.text = text;
+            this.wide = wide;
             this.startsLine = startsLine;
             this.speech = speech;
             this.typing = new Typewriter(text).speed(LETTER_MS).caret(false).style(style);
@@ -61,6 +77,9 @@ public class EndScreen extends Screen {
     /** Every line as it came: the first is the name of it. DevBot reads this. */
     private final String[] lines;
     private final String title, label;
+    /** The name as it's drawn, and how wide, measured when the lines are laid out. */
+    private Text titleText = Text.empty();
+    private int titleWide = 0;
     private final int secret;
     private final Motif motif;
     private final int glow, accent;
@@ -85,7 +104,7 @@ public class EndScreen extends Screen {
         Matcher m = SECRET.matcher(lines[0]);
         this.secret = m.matches() ? Integer.parseInt(m.group(1)) : 0;
         this.title = m.matches() ? m.group(3) : lines[0];
-        this.label = m.matches() ? "Secret ending " + m.group(1) + " of " + m.group(2) : "";
+        this.label = m.matches() ? ("Secret ending " + m.group(1) + " of " + m.group(2)).toUpperCase() : "";
         this.motif = motifFor(text);
         this.glow = switch (motif) {
             case CANDLE -> 0x30FF8A3C;
@@ -152,6 +171,8 @@ public class EndScreen extends Screen {
         int typedLetters = 0;
         for (int i = 0; i < pieces.size(); i++) if (i < typingIndex || pieces.get(i).typing.done()) typedLetters += pieces.get(i).text.length();
         laidOutFor = wide;
+        titleText = KokuhakuClient.menuText(title);
+        titleWide = textRenderer.getWidth(titleText);
         pieces.clear();
         spaceBefore.clear();
         Style style = KokuhakuClient.menuText("").getStyle();
@@ -167,7 +188,8 @@ public class EndScreen extends Screen {
             for (var part : textRenderer.getTextHandler().wrapLines(KokuhakuClient.menuText(line), wide, Style.EMPTY)) {
                 // The gap under the name is already there: blank lines only count between lines of the rest.
                 spaceBefore.add(first && !pieces.isEmpty() ? blank : 0);
-                pieces.add(new Piece(part.getString(), first, speech, style));
+                String text = part.getString();
+                pieces.add(new Piece(text, textRenderer.getWidth(KokuhakuClient.menuText(text)), first, speech, style));
                 blank = 0;
                 first = false;
             }
@@ -292,7 +314,7 @@ public class EndScreen extends Screen {
         float in = Ui.easeOut((since - TITLE_AT_MS) / (float) TITLE_MS) * out;
         if (!label.isEmpty()) {
             float l = Ui.easeOut((since - TITLE_AT_MS + 300) / 900f) * out;
-            if (l > 0.02f) Ui.small(context, textRenderer, label.toUpperCase(), width / 2, y, Ui.fade(Ui.MUTED, l), true);
+            if (l > 0.02f) Ui.small(context, textRenderer, label, width / 2, y, Ui.fade(Ui.MUTED, l), true);
             y += 12;
         }
         if (in > 0.02f) {
@@ -302,11 +324,11 @@ public class EndScreen extends Screen {
             context.getMatrices().translate(width / 2f + px, y + rise + py, 0);
             context.getMatrices().scale(scale, scale, 1f);
             int color = secret > 0 ? Theme.mix(Ui.INK, accent, 0.35f) : won ? Ui.INK : 0xFFD01C30;
-            context.drawCenteredTextWithShadow(textRenderer, KokuhakuClient.menuText(title), 0, 0, Ui.fade(color, in));
+            context.drawCenteredTextWithShadow(textRenderer, titleText, 0, 0, Ui.fade(color, in));
             context.getMatrices().pop();
         }
         float reach = Ui.easeOut((since - TITLE_AT_MS - 300) / 1_300f) * out;
-        int half = (int) (textRenderer.getWidth(KokuhakuClient.menuText(title)) + 30);
+        int half = titleWide + 30;
         if (reach > 0f) Ui.fadeLine(context, width / 2f - half * reach + px, width / 2f + half * reach + px, y + 21 + py, Ui.fade(accent, 0.8f * reach));
         y += 30;
 
@@ -316,7 +338,7 @@ public class EndScreen extends Screen {
         for (int i = 0; i < pieces.size(); i++) {
             Piece p = pieces.get(i);
             y += spaceBefore.get(i) * LINE_H;
-            int x = width / 2 - textRenderer.getWidth(KokuhakuClient.menuText(p.text)) / 2;
+            int x = width / 2 - p.wide / 2;
             int jx = tremble > 0f ? (int) Math.round(Math.sin(now / 37.0 + i) * 0.9 * tremble) : 0;
             int color = p.speech ? Theme.mix(Ui.SOFT, motif == Motif.PLAIN ? Theme.HER_SOFT : accent, 0.35f) : Ui.SOFT;
             if (p.started) p.typing.draw(context, textRenderer, (int) (x + px * 0.5f) + jx, (int) (y + py * 0.5f), Ui.fade(color, out));
@@ -397,10 +419,9 @@ public class EndScreen extends Screen {
             case ENVELOPES -> {
                 Ui.glow(context, cx, cy, width * 0.45f, height * 0.38f, Ui.fade(glow, alpha));
                 // Envelopes, a long way off, coming down one at a time.
-                java.util.Random r = new java.util.Random(7);
-                for (int k = 0; k < 7; k++) {
-                    float x = r.nextFloat() * width, speed = 6f + r.nextFloat() * 6f;
-                    float ey = (float) ((r.nextFloat() * height + t * speed) % (height + 30)) - 20;
+                for (int k = 0; k < ENVELOPE_COUNT; k++) {
+                    float x = ENVELOPES[k * 3] * width, speed = ENVELOPES[k * 3 + 1];
+                    float ey = (float) ((ENVELOPES[k * 3 + 2] * height + t * speed) % (height + 30)) - 20;
                     envelope(context, (int) x, (int) ey, Ui.fade(0x22E0C89C, alpha));
                 }
             }

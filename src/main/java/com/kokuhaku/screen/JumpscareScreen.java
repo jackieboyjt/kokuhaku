@@ -162,6 +162,9 @@ public class JumpscareScreen extends Screen {
     private net.minecraft.client.sound.SoundInstance humming;
     private com.kokuhaku.client.ui.Typewriter epitaph, lastWords;
     private String epitaphText = "", lastWordsText = "";
+    /** Measured once, when each line's chosen, so they're centred without measuring every frame. */
+    private int epitaphWide = 0, lastWordsWide = 0;
+    private static final Text YOU_DIED = KokuhakuClient.menuText("You died");
     /** The red flashes and the shaking words, kept to the clock rather than the frame rate. */
     private long flashUntil = 0, nextFlash = 0, shakeAt = 0;
     private int[] shakeX = new int[0], shakeY = new int[0];
@@ -306,6 +309,7 @@ public class JumpscareScreen extends Screen {
         lastWordsText = LOOK_LINES[random.nextInt(LOOK_LINES.length)];
         lastWords = new com.kokuhaku.client.ui.Typewriter(lastWordsText).speed(52).caret(false)
                 .style(KokuhakuClient.menuText("").getStyle());
+        lastWordsWide = textRenderer.getWidth(KokuhakuClient.menuText(lastWordsText));
         hum(com.kokuhaku.ModSounds.HER_LULLABY, 0.4f);
         client.getSoundManager().play(PositionedSoundInstance.master(com.kokuhaku.ModSounds.HEARTBEAT_SLOW, 1f, 0.7f));
         go(Stage.LAST_LOOK);
@@ -1130,7 +1134,7 @@ public class JumpscareScreen extends Screen {
                 lastWords.start(0);
             }
             float out = 1f - Ui.easeInOut((inStage - (LAST_LOOK_MS - 700)) / 700f);
-            int x = width / 2 - textRenderer.getWidth(KokuhakuClient.menuText(lastWordsText)) / 2;
+            int x = width / 2 - lastWordsWide / 2;
             lastWords.draw(context, textRenderer, x, height / 2 - 4, Ui.fade(0xFFE8D0D4, Math.max(0f, out)));
         }
     }
@@ -1153,7 +1157,7 @@ public class JumpscareScreen extends Screen {
         context.getMatrices().push();
         context.getMatrices().translate(width / 2f, height / 2f - 14 + 4 * (1f - in), 0);
         context.getMatrices().scale(scale, scale, 1f);
-        context.drawCenteredTextWithShadow(textRenderer, KokuhakuClient.menuText("You died"), 0, -4, Ui.fade(Ui.INK, in));
+        context.drawCenteredTextWithShadow(textRenderer, YOU_DIED, 0, -4, Ui.fade(Ui.INK, in));
         context.getMatrices().pop();
         // The line opens out from the middle.
         float reach = Ui.easeOut((since - 400) / 1200f) * out;
@@ -1162,10 +1166,11 @@ public class JumpscareScreen extends Screen {
         if (epitaph == null) {
             epitaphText = epitaphLine();
             epitaph = new com.kokuhaku.client.ui.Typewriter(epitaphText).speed(50).caret(false).style(KokuhakuClient.menuText("").getStyle()).start(1_600);
+            epitaphWide = textRenderer.getWidth(KokuhakuClient.menuText(epitaphText));
             client.getSoundManager().play(PositionedSoundInstance.master(com.kokuhaku.ModSounds.TINNITUS, 1f, 0.35f));
         }
         if (out > 0.02f) {
-            int x = width / 2 - textRenderer.getWidth(KokuhakuClient.menuText(epitaphText)) / 2;
+            int x = width / 2 - epitaphWide / 2;
             epitaph.draw(context, textRenderer, x, height / 2 + 16, Ui.fade(Ui.MUTED, out));
         }
     }
