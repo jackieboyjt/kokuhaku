@@ -472,6 +472,7 @@ public final class Cutscene {
     private static float waveDip(float p) {
         float since = p - WAVE_HIT;
         if (since > 0.1f) return 0f;
+        if (GameSettings.photosafe) return 0.25f * Ease.bump(since / 0.1f);
         return 0.25f * (float) Math.abs(Math.sin(since * 40f));
     }
 
