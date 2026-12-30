@@ -20,7 +20,7 @@ public class EndingsScreen extends Screen {
 
     private void row(int y, String label, net.minecraft.client.gui.widget.ButtonWidget.PressAction press) {
         Text text = KokuhakuClient.menuText(label);
-        addDrawableChild(new MenuButton(width / 2 - textRenderer.getWidth(text) / 2, y, 300, 16, text, press));
+        addDrawableChild(new com.kokuhaku.client.ui.AnimatedButton(width / 2 - textRenderer.getWidth(text) / 2, y, 300, 16, text, press));
     }
 
     private void open(String text, boolean love, boolean silence) {

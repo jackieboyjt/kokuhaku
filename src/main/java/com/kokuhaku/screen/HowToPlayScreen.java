@@ -2,13 +2,22 @@ package com.kokuhaku.screen;
 
 import com.kokuhaku.Difficulty;
 import com.kokuhaku.KokuhakuClient;
+import com.kokuhaku.client.ui.Anim;
+import com.kokuhaku.client.ui.AnimatedButton;
+import com.kokuhaku.client.ui.Ease;
+import com.kokuhaku.client.ui.Theme;
+import com.kokuhaku.client.ui.UiSounds;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 
-/** The guide: the basics first, then playing with friends, then the modes, one topic to a page. */
-public class HowToPlayScreen extends Screen {
+/**
+ * The guide: the basics first, then playing with friends, then the modes, one topic to a page.
+ * Pages turn with the arrow keys as well as the buttons, and slide over as they do, the
+ * cards on them coming in one after another.
+ */
+public class HowToPlayScreen extends Screen implements Motion.Rises {
     private static final Identifier ICONS = new Identifier(KokuhakuClient.MOD_ID, "textures/gui/icons.png");
     private static final int ICON_COUNT = 10;
     // Indexes into icons.png (see tools/ArtGen.java).
@@ -95,6 +104,11 @@ public class HowToPlayScreen extends Screen {
     private Section section = Section.BASICS;
     private int page = 0;
     private MenuButton prev, next;
+    private final java.util.List<AnimatedButton> tabs = new java.util.ArrayList<>();
+    /** When the page last turned, and which way, so the new one slides in from that side. */
+    private long turnedAt = 0L;
+    private int turnedWay = 0;
+    private final Anim.Follow lineX = new Anim.Follow(Float.NaN, 14f), lineW = new Anim.Follow(0f, 14f), dotAt = new Anim.Follow(Float.NaN, 16f);
 
     public HowToPlayScreen(Screen parent) {
         super(KokuhakuClient.menuText("How to Play"));
@@ -124,19 +138,46 @@ public class HowToPlayScreen extends Screen {
 
     @Override
     protected void init() {
+        tabs.clear();
         int y = height - 26;
-        int x = width / 2 - 120;
+        int x = width / 2 - 127;
         for (Section s : Section.values()) {
-            addDrawableChild(new MenuButton(x + s.ordinal() * 85, 36, 80, 16, KokuhakuClient.menuText(s == section ? "> " + s.label : s.label), b -> {
+            Text label = KokuhakuClient.menuText(s.label);
+            int w = textRenderer.getWidth(label) + 14;
+            tabs.add(addDrawableChild(new AnimatedButton(x + s.ordinal() * 85 + (80 - w) / 2, 36, w, 16, label, b -> {
+                if (section == s) return;
                 section = s;
                 page = 0;
+                turned(0);
                 clearAndInit();
-            }));
+            })));
         }
-        prev = addDrawableChild(new MenuButton(width / 2 - 160, y, 70, 18, KokuhakuClient.menuText("< Prev"), b -> turn(-1)));
-        addDrawableChild(new MenuButton(width / 2 - 20, y, 60, 18, KokuhakuClient.menuText("Back"), b -> close()));
-        next = addDrawableChild(new MenuButton(width / 2 + 90, y, 70, 18, KokuhakuClient.menuText("Next >"), b -> turn(1)));
+        Text back = KokuhakuClient.menuText("Back");
+        int bw = textRenderer.getWidth(back) + 16;
+        int reach = Math.min(160, width / 2 - 8);
+        prev = addDrawableChild(new AnimatedButton(width / 2 - reach, y, 70, 18, KokuhakuClient.menuText("< Prev"), b -> turn(-1)));
+        addDrawableChild(new AnimatedButton(width / 2 - bw / 2, y, bw, 18, back, b -> close()));
+        next = addDrawableChild(new AnimatedButton(width / 2 + reach - 70, y, 70, 18, KokuhakuClient.menuText("Next >"), b -> turn(1)));
         updateButtons();
+        Motion.stagger(this, children(), 120);
+    }
+
+    /** The page has changed: it slides in from the side it came from, with a turn of paper. */
+    private void turned(int way) {
+        turnedAt = Anim.now();
+        turnedWay = way;
+        UiSounds.play("kokuhaku:v2.ui_page", 0.4f, 1f);
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        // Left and right turn the page, unless a button has the keyboard.
+        boolean buttonFocused = getFocused() instanceof MenuButton && ((MenuButton) getFocused()).isFocused();
+        if (!buttonFocused && (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT || keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT)) {
+            turn(keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT ? -1 : 1);
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override
@@ -145,7 +186,9 @@ public class HowToPlayScreen extends Screen {
     }
 
     private void turn(int dir) {
+        int was = page;
         page = Math.max(0, Math.min(pageCount() - 1, page + dir));
+        if (page != was) turned(dir);
         updateButtons();
     }
 
@@ -156,31 +199,56 @@ public class HowToPlayScreen extends Screen {
 
     @Override
     public void close() {
-        client.setScreen(parent);
+        Motion.back(parent);
     }
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         Ui.backdrop(context, this);
-        Ui.heading(context, textRenderer, title, width / 2, 12, 2f, 1f);
-        context.drawCenteredTextWithShadow(textRenderer, Text.literal((page + 1) + " / " + pageCount()), width / 2, height - 38, 0xFF6C6C74);
-        // A dot for each page, the one you're on lit red.
+        float in = Motion.in(this);
+        Ui.heading(context, textRenderer, title, width / 2, 12, height < 240 ? 1.6f : 2f, in);
+        // The line under the section you're in, sliding to whichever you pick.
+        if (!tabs.isEmpty()) {
+            AnimatedButton on = tabs.get(section.ordinal());
+            float cx = on.getX() + on.getWidth() / 2f, w = textRenderer.getWidth(on.getMessage()) + 6;
+            if (Float.isNaN(lineX.get())) lineX.snap(cx);
+            float x = lineX.update(cx), lw = lineW.update(w);
+            Ui.fadeLine(context, x - lw / 2f - 4, x + lw / 2f + 4, 51, Theme.alpha(Theme.BLOOD, on.entered()));
+        }
+        context.drawCenteredTextWithShadow(textRenderer, Text.literal((page + 1) + " / " + pageCount()), width / 2, height - 38, Theme.alpha(0xFF6C6C74, in));
+        // A dot for each page, and a red one gliding to the page you're on.
         int dots = pageCount(), dotX = width / 2 - dots * 3;
-        for (int i = 0; i < dots; i++) context.fill(dotX + i * 6, height - 27, dotX + i * 6 + 3, height - 26, i == page ? Ui.ACCENT : 0x50FFFFFF);
+        for (int i = 0; i < dots; i++) context.fill(dotX + i * 6, height - 27, dotX + i * 6 + 3, height - 26, Theme.alpha(0x50FFFFFF, in));
+        float want = dotX + page * 6;
+        if (Float.isNaN(dotAt.get())) dotAt.snap(want);
+        float at = dotAt.update(want);
+        Ui.hGradient(context, at, height - 27, at + 3, height - 26, Ui.ACCENT, Ui.ACCENT);
 
+        // The page slides in from the side it came from, and fades up.
+        float turn = Ease.outCubic((Anim.now() - turnedAt) / 360f);
+        var m = context.getMatrices();
+        m.push();
+        m.translate(turnedWay * 14f * (1f - turn), turnedWay == 0 ? 4f * (1f - turn) : 0f, 0);
         if (page < pages().length) {
             renderPage(context, pages()[page]);
         } else {
             renderDifficulties(context);
         }
+        m.pop();
         super.render(context, mouseX, mouseY, delta);
+    }
+
+    /** How far the i-th card on the page has come in, after the page turned. */
+    private float card(int i) {
+        return Ease.outCubic((Anim.now() - turnedAt - 40L * i) / 320f);
     }
 
     /** One topic to a page, one thing to a line. */
     private void renderPage(DrawContext context, Page p) {
         int wide = Math.min(420, width - 40), x = (width - wide) / 2, y = 58;
-        context.drawTextWithShadow(textRenderer, KokuhakuClient.menuText(p.heading()), x, y, 0xFFE0283C);
-        Ui.trailLine(context, x, x + wide * 0.6f, y + 10, 0x80E0283C);
+        float head = card(0);
+        context.drawTextWithShadow(textRenderer, KokuhakuClient.menuText(p.heading()), x, y, Theme.alpha(0xFFE0283C, head));
+        Ui.trailLine(context, x, x + wide * 0.6f * head, y + 10, Theme.alpha(0x80E0283C, head));
         y += 14;
         int rowH = Math.min(46, (height - 44 - y) / p.cards().length);
         // Space the cards by how tall they really are, so long ones don't run into the next.
@@ -204,9 +272,13 @@ public class HowToPlayScreen extends Screen {
         int at = 0;
         for (int i = 0; i < tall.length; i++) {
             Card card = p.cards()[i];
+            float c = card(i + 1);
+            com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+            com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1f, 1f, 1f, Math.max(0.02f, c));
             drawIcon(context, card.icon, 0, at + 2, 1);
-            context.drawTextWithShadow(textRenderer, Text.literal(card.title), 24, at, 0xFFF2D6DA);
-            context.drawTextWrapped(textRenderer, Text.literal(card.body), 24, at + 11, wide - 24, 0xFFB0A8AC);
+            com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+            context.drawTextWithShadow(textRenderer, Text.literal(card.title), Math.round(24 + 6 * (1f - c)), at, Theme.alpha(0xFFF2D6DA, c));
+            context.drawTextWrapped(textRenderer, Text.literal(card.body), Math.round(24 + 6 * (1f - c)), at + 11, wide - 24, Theme.alpha(0xFFB0A8AC, c));
             at += step[i];
         }
         context.getMatrices().pop();

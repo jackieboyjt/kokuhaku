@@ -2,18 +2,23 @@ package com.kokuhaku.screen;
 
 import com.kokuhaku.KokuhakuClient;
 import com.kokuhaku.client.Party;
+import com.kokuhaku.client.ui.Anim;
+import com.kokuhaku.client.ui.AnimatedButton;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.Text;
 
 /** Make an invite code for your friends, or type in one of theirs. */
-public class PartyScreen extends Screen {
+public class PartyScreen extends Screen implements Motion.Rises {
     private final Screen parent;
     private TextFieldWidget field;
     private String typed = "";
     private String shownCode = "";
     private boolean shownInviting = false;
+    /** When the code was copied: the button says so for a moment. */
+    private long copied = 0L;
+    private AnimatedButton copy;
 
     public PartyScreen(Screen parent) {
         super(KokuhakuClient.menuText("Party"));
@@ -40,12 +45,16 @@ public class PartyScreen extends Screen {
         shownInviting = Party.inviting;
         int x = left(), y = top(), j = y - gap();
         if (Party.code.isEmpty()) {
-            addDrawableChild(new MenuButton(x, y + 14, 200, 16, KokuhakuClient.menuText(Party.inviting ? "..." : "Make an invite code"), b -> {
+            addDrawableChild(new AnimatedButton(x, y + 14, 200, 16, KokuhakuClient.menuText(Party.inviting ? "..." : "Make an invite code"), b -> {
                 Party.invite(client);
                 clearAndInit();
             }));
         } else {
-            addDrawableChild(new MenuButton(x, y + 36, 200, 16, KokuhakuClient.menuText("Copy it"), b -> client.keyboard.setClipboard(Party.code)));
+            copy = addDrawableChild(new AnimatedButton(x, y + 36, 200, 16, KokuhakuClient.menuText(copied != 0L ? "Copied" : "Copy it"), b -> {
+                client.keyboard.setClipboard(Party.code);
+                copied = Anim.now();
+                b.setMessage(KokuhakuClient.menuText("Copied"));
+            }));
         }
 
         field = new TextFieldWidget(textRenderer, x, j + 92, 260, 12, Text.empty());
@@ -54,13 +63,18 @@ public class PartyScreen extends Screen {
         field.setText(typed);
         field.setChangedListener(text -> typed = text);
         addDrawableChild(field);
-        addDrawableChild(new MenuButton(x, j + 110, 200, 16, KokuhakuClient.menuText("Join them"), b -> Party.join(client, typed)));
-        addDrawableChild(new MenuButton(x, j + 144, 200, 16, KokuhakuClient.menuText("Back"), b -> close()));
+        addDrawableChild(new AnimatedButton(x, j + 110, 200, 16, KokuhakuClient.menuText("Join them"), b -> Party.join(client, typed)));
+        addDrawableChild(new AnimatedButton(x, j + 144, 200, 16, KokuhakuClient.menuText("Back"), b -> close()));
+        Motion.stagger(this, children(), 140);
     }
 
     @Override
     public void tick() {
         field.tick();
+        if (copied != 0L && Anim.now() - copied > 1600) {
+            copied = 0L;
+            if (copy != null) copy.setMessage(KokuhakuClient.menuText("Copy it"));
+        }
         if (!Party.code.equals(shownCode) || Party.inviting != shownInviting) clearAndInit();
     }
 
@@ -71,15 +85,16 @@ public class PartyScreen extends Screen {
 
     @Override
     public void close() {
-        client.setScreen(parent);
+        Motion.back(parent);
     }
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         Ui.backdrop(context, this);
         int x = left(), y = top(), j = y - gap();
-        Ui.panel(context, x - 14, y - 36, x + 274, j + 166, 1f);
-        Ui.heading(context, textRenderer, title, x + 130, y - 28, 1.2f, 1f);
+        float in = Motion.in(this);
+        Ui.panel(context, x - 14, y - 36, x + 274, j + 166, in);
+        Ui.heading(context, textRenderer, title, x + 130, y - 28, 1.2f, in);
 
         context.drawTextWithShadow(textRenderer, KokuhakuClient.menuText("Invite your friends"), x, y, 0xFF8C7C80);
         if (Party.code.isEmpty()) {

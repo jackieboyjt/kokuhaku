@@ -32,7 +32,7 @@ import java.util.List;
  * her off, again to put her back; right-click to circle her. Nobody else crosses
  * anyone off.
  */
-public class BoardScreen extends Screen {
+public class BoardScreen extends Screen implements Motion.Rises {
     private record Girl(int id, String first, String cls, boolean dead, int diedOn, boolean accused, boolean caught, boolean known, String memo) {
     }
 
@@ -231,7 +231,7 @@ public class BoardScreen extends Screen {
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         Ui.backdrop(context, this);
         int l = left(), r = right();
-        Ui.panel(context, l - 10, 6, r + 10, height - 4, 1f);
+        Ui.panel(context, l - 10, 6, r + 10, height - 4, Motion.in(this));
         Icons.draw(context, Icons.EYE, l, 10, 1);
         context.drawTextWithShadow(textRenderer, title, l + 22, 15, Ui.INK);
         // Guesses left, as crosshairs, top right, as in the bag.

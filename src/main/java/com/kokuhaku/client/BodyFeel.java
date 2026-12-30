@@ -35,6 +35,9 @@ public final class BodyFeel {
     private static final float LAND_FROM = 1.3f, LAND_DIP = 0.16f, LAND_PITCH = 2.4f, LAND_RATE = 4.5f;
     /** How quickly each feeling comes on and wears off, per tick, so nothing starts or stops with a snap. */
     private static final float SETTLE = 0.04f;
+    /** A run: Speed that lasts no longer than this many ticks (a flight's, topped up every second; a drink's lasts a minute), and more ground than this a tick. */
+    private static final int RUN_BURST = 80;
+    private static final double RUN_PACE = 0.235;
 
     private static float limp = 0f, weak = 0f, cold = 0f, puff = 0f, breath = 0f, landing = 0f, falling = 0f;
     private static long landedAt = 0L;
@@ -54,6 +57,44 @@ public final class BodyFeel {
         joltSide = Math.random() < 0.5 ? -1f : 1f;
     }
 
+    /** Where you were last tick, to tell a run from a walk by how far you actually went. */
+    private static double lastX = Double.NaN, lastZ = Double.NaN;
+    private static boolean running = false;
+    /** The Speed you've got came out of a can (it was a minute long when we saw it), and how long it had left last tick. */
+    private static boolean drink = false;
+    private static int lastSpeed = -1;
+
+    /**
+     * Running for it. Nobody can sprint here (NoSprintMixin keeps the flag off and the sprint key
+     * is unbound), so a run is what a flight gives you: the short burst of Speed the game hands you
+     * when something's after you (refreshed every second, so never long), with your feet covering
+     * more ground than a walk. Green tea's long, gentle Speed is only a brisk walk, and doesn't count.
+     */
+    public static boolean running(MinecraftClient client) {
+        return running && client.player != null;
+    }
+
+    private static void pace(ClientPlayerEntity p) {
+        double x = p.getX(), z = p.getZ();
+        double moved = Double.isNaN(lastX) ? 0 : Math.sqrt((x - lastX) * (x - lastX) + (z - lastZ) * (z - lastZ));
+        lastX = x;
+        lastZ = z;
+        StatusEffectInstance speed = p.getStatusEffect(StatusEffects.SPEED);
+        // Tea's minute of Speed swallows a flight's shorter one (same strength, so the longer
+        // stays), and its last few seconds look just like one. So: a long Speed is a drink until
+        // it runs out or something tops it back up, and a flight the game already tells us about
+        // (curfew, the trail in the snow) counts whatever Speed you have.
+        int left = speed == null ? -1 : speed.getDuration();
+        if (speed == null) drink = false;
+        else if (left > RUN_BURST) drink = true;
+        else if (left > lastSpeed + 1) drink = false;
+        lastSpeed = left;
+        boolean fleeing = ClientRun.chase >= 0 || TrailScene.fleeing(p) || speed != null && !drink;
+        // A walk covers about 0.22 blocks a tick; anything over a block is a teleport, not a run.
+        running = fleeing && speed != null && !p.hasVehicle() && !p.isSneaking()
+                && moved > RUN_PACE && moved < 1.0;
+    }
+
     private static float joltLeft(long now) {
         return (float) Math.exp(-(now - joltAt) / 1000f * JOLT_FADE);
     }
@@ -70,6 +111,13 @@ public final class BodyFeel {
         boolean on = p != null && client.world != null && ClientRun.active && !ClientRun.ghost && !MenuScene.isActive();
         // Turning round to find her right behind you.
         if (on && ClientRun.chase >= 0 && lastChase < 0) startle(1f);
+        if (on) pace(p);
+        else {
+            running = false;
+            drink = false;
+            lastSpeed = -1;
+            lastX = lastZ = Double.NaN;
+        }
         lastChase = on ? ClientRun.chase : -1;
         float wantLimp = 0f, wantWeak = 0f, wantCold = 0f;
         if (on) {
@@ -80,12 +128,12 @@ public final class BodyFeel {
             wantWeak = MathHelper.clamp((LOW - need) / (float) (LOW - EMPTY), 0f, 1f);
             // Out under the sky on a snow day. Running keeps you warm, standing about doesn't.
             if (!com.kokuhaku.world.MenuRoom.holds(p) && com.kokuhaku.game.Schedule.isSnowDay(ClientRun.day) && client.world.isSkyVisible(p.getBlockPos().up())) {
-                wantCold = p.isSprinting() ? 0.4f : 1f;
+                wantCold = running(client) ? 0.4f : 1f;
             }
         }
         if (on) {
             // Sprinting takes it out of you; worse on an empty stomach. It comes back once you stop.
-            if (p.isSprinting()) puff = Math.min(1f, puff + PUFF_RISE * (1f + weak));
+            if (running(client)) puff = Math.min(1f, puff + PUFF_RISE * (1f + weak));
             else puff = Math.max(0f, puff - PUFF_FALL * (p.getVelocity().horizontalLengthSquared() > 0.003 ? 0.5f : 1f));
             breath += MathHelper.lerp(puff, BREATH_REST, BREATH_WINDED) / 20f;
             if (breath > 1000f) breath -= 1000f;

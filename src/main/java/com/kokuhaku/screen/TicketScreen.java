@@ -15,7 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** The ticket machine on the platform: every stop on the line, what it costs, and when you'd be there. */
-public class TicketScreen extends Screen {
+public class TicketScreen extends Screen implements Motion.Rises {
     /** One stop on the machine's screen. */
     public record Stop(String name, String kana, String romaji, int fare, int minutes) {
     }
@@ -105,7 +105,7 @@ public class TicketScreen extends Screen {
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         Ui.backdrop(context, this);
         int x = left(), y = top(), bottom = y + 58 + rows.size() * ROW + 8 + ROW + 18;
-        Ui.panel(context, x, y, x + PANEL_WIDTH, bottom, 1f);
+        Ui.panel(context, x, y, x + PANEL_WIDTH, bottom, Motion.in(this));
         Ui.heading(context, textRenderer, Text.empty().append(KokuhakuClient.menuText("Tickets  ")).append(Text.literal("きっぷ")), width / 2, y + 8, 1.2f, 1f);
         Stop here = stops.get(from);
         Text at = Text.empty().append(KokuhakuClient.menuText("From " + here.name() + "   ")).append(Text.literal(here.kana()));

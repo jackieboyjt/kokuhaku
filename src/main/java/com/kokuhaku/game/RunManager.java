@@ -4251,6 +4251,8 @@ public final class RunManager {
             case "fx" -> later(60, () -> Fx.dev(p, s));
             case "v2stalk", "v2lookback", "v2house", "v2hall", "v2covers", "v2awake", "v2bat", "v2caught", "v2knock", "v2phone", "v2window", "v2grab", "v2chase", "v2nightmare", "v2blackout", "v2storm" -> NightDev.stage(p, s, System.getenv("KOKUHAKU_STAGE"));
             case "v2head", "v2headfar", "v2pa", "v2lights", "v2stare", "v2register", "v2desk", "v2texts", "v2assembly" -> later(60, () -> DayDread.dev(p, s, System.getenv("KOKUHAKU_STAGE")));
+            case "v2hud" -> later(60, () -> HudDev.dev(p, s));
+            case "v2menus" -> later(60, () -> MenuDev.dev(p, s));
             case "rides" -> later(60, () -> Stations.devRides(p, s));
             case "weekend" -> later(60, () -> Weekends.dev(p, s));
             case "clues" -> later(60, () -> Clues.dev(p, s));

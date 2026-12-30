@@ -53,6 +53,8 @@ public class DifficultyScreen extends Screen {
 
     @Override
     protected void init() {
+        // A takedown that's already played out belongs to a run that never started: don't wait on it.
+        if (PosterWall.finished()) PosterWall.reset();
         PosterWall.lookAtWall(true);
         PosterWall.party = !alone();
         PosterWall.noteFlipped = alone() ? devoted : accomplice;

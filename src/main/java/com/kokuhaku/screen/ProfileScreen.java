@@ -4,6 +4,7 @@ import com.kokuhaku.KokuhakuClient;
 import com.kokuhaku.client.Party;
 import com.kokuhaku.client.Profile;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.kokuhaku.client.ui.AnimatedButton;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.ingame.InventoryScreen;
@@ -14,7 +15,7 @@ import net.minecraft.text.Text;
  * Someone's record, on a panel: wins in green, losses in red and the ratio in yellow on
  * tiles across the top, their badges in a grid underneath, and them standing on the right.
  */
-public class ProfileScreen extends Screen {
+public class ProfileScreen extends Screen implements Motion.Rises {
     private static final int GREEN = 0xFF55D66B, RED = 0xFFE0283C, YELLOW = 0xFFF4C430, TILE_W = 74, TILE_H = 32, BADGE_H = 25, PER_ROW = 2;
     private static final int WIDE = 520, FIGURE_SIZE = 50, FIGURE_ROOM = 84;
 
@@ -40,12 +41,13 @@ public class ProfileScreen extends Screen {
     protected void init() {
         Text back = KokuhakuClient.menuText("Back");
         int w = textRenderer.getWidth(back) + 16;
-        addDrawableChild(new MenuButton(width / 2 - w / 2, height - 24, w, 16, back, b -> close()).appearAt(System.currentTimeMillis() + 200));
+        AnimatedButton b = addDrawableChild(new AnimatedButton(width / 2 - w / 2, height - 24, w, 16, back, btn -> close()));
+        if (Motion.firstLayout(this)) b.entrance(0, 260);
     }
 
     @Override
     public void close() {
-        client.setScreen(parent);
+        Motion.back(parent);
     }
 
     @Override

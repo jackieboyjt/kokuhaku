@@ -33,7 +33,11 @@ public class BlackoutScreen extends Screen {
         }
         if (since <= GIVE_UP_MS) return;
         // Still in the menu: the run never started, so it's back to the title, not to nothing.
-        if (MenuScene.isActive() && client != null) client.setScreen(new KokuhakuTitleScreen());
+        // The posters' takedown is spent too, or the next Difficulty screen would wait on it for ever.
+        if (MenuScene.isActive() && client != null) {
+            com.kokuhaku.client.PosterWall.reset();
+            client.setScreen(new KokuhakuTitleScreen());
+        }
         else close();
     }
 

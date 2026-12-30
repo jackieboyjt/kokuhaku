@@ -622,7 +622,6 @@ final class Outage {
         double dist = to.length();
         double range = SIGHT;
         if (p.isSneaking()) range *= 0.55;
-        if (p.isSprinting()) range *= 1.25;
         // In the floodlight's spill, or a torch, you're plain to see.
         if (world.getLightLevel(LightType.BLOCK, p.getBlockPos()) >= 7) range *= 1.4;
         if (dist > range) return 0;

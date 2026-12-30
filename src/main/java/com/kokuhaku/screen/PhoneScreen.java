@@ -144,6 +144,11 @@ public class PhoneScreen extends Screen {
     private final Random random = new Random();
     private long glitchUntil, glitchSeed;
     private int glitchDx;
+    /** Raised into view when it's opened, lowered out of it when it's put away; a page change fades over. */
+    private static final long RAISE_MS = 300, LOWER_MS = 190, PAGE_MS = 200;
+    private long raisedAt = System.currentTimeMillis(), loweringAt = 0L, pageAt = 0L;
+    private Chat lastOpen;
+    private boolean opened = false;
 
     public PhoneScreen(NbtCompound data) {
         super(Text.literal("Messages"));
@@ -158,7 +163,14 @@ public class PhoneScreen extends Screen {
 
     /** A phone packet arrives: shown in the open phone, or the phone is taken out, unless it's only a refresh. */
     public static void receive(MinecraftClient client, NbtCompound nbt) {
-        if (client.currentScreen instanceof PhoneScreen phone) phone.update(nbt);
+        if (client.currentScreen instanceof PhoneScreen phone) {
+            // Taken out again while it was being put away: it comes back up.
+            if (!nbt.getBoolean("Refresh") && phone.loweringAt != 0L) {
+                phone.loweringAt = 0L;
+                phone.raisedAt = System.currentTimeMillis();
+            }
+            phone.update(nbt);
+        }
         else if (!nbt.getBoolean("Refresh")) client.setScreen(new PhoneScreen(nbt));
     }
 
@@ -422,6 +434,11 @@ public class PhoneScreen extends Screen {
 
     @Override
     protected void init() {
+        if (!opened) {
+            opened = true;
+            raisedAt = System.currentTimeMillis();
+            com.kokuhaku.client.ui.UiSounds.play("kokuhaku:v2.ui_open", 0.25f, 1.1f);
+        }
         double gui = client.getWindow().getScaleFactor();
         float fit = Math.min((height - 16) / (float) H, (width - 16) / (float) W);
         // A whole number of real pixels per phone unit, where there's room for at least one.
@@ -464,8 +481,28 @@ public class PhoneScreen extends Screen {
         return new KeyBinding[]{client.options.forwardKey, client.options.backKey, client.options.leftKey, client.options.rightKey, client.options.sneakKey};
     }
 
+    /** Put away: it drops out of view first, then it's gone. */
+    @Override
+    public void close() {
+        if (loweringAt != 0L) return;
+        loweringAt = System.currentTimeMillis();
+        com.kokuhaku.client.ui.UiSounds.play("kokuhaku:v2.ui_close", 0.22f, 1.1f);
+    }
+
+    /** How far below its place it's drawn, in GUI pixels: coming up, or going down. */
+    private float drop() {
+        long now = System.currentTimeMillis();
+        float below = height - oy + 8;
+        if (loweringAt != 0L) return below * com.kokuhaku.client.ui.Ease.inCubic((now - loweringAt) / (float) LOWER_MS);
+        return below * (1f - com.kokuhaku.client.ui.Ease.outCubic((now - raisedAt) / (float) RAISE_MS));
+    }
+
     @Override
     public void tick() {
+        if (loweringAt != 0L && System.currentTimeMillis() - loweringAt >= LOWER_MS) {
+            super.close();
+            return;
+        }
         ticks++;
         if (ticks % REFRESH_TICKS == 0 && ClientRun.active) {
             PacketByteBuf buf = PacketByteBufs.create();
@@ -522,6 +559,7 @@ public class PhoneScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (loweringAt != 0L) return true;
         double x = localX(mouseX), y = localY(mouseY);
         if (x < -2 || x > W + 2 || y < 0 || y > H) {
             close();
@@ -634,8 +672,25 @@ public class PhoneScreen extends Screen {
 
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
-        ctx.fill(0, 0, width, height, 0x66000000);
         long now = System.currentTimeMillis();
+        float drop = drop();
+        float shade = 1f - drop / Math.max(1f, height - oy + 8);
+        ctx.fill(0, 0, width, height, (int) (0x66 * com.kokuhaku.client.ui.Ease.clamp(shade)) << 24);
+        if (open != lastOpen) {
+            lastOpen = open;
+            pageAt = now;
+        }
+        // Drawn lower while it's coming up or going down; the scissors follow, since they use the same origin.
+        float restY = oy;
+        oy += drop;
+        try {
+            renderPhone(ctx, mouseX, mouseY, now);
+        } finally {
+            oy = restY;
+        }
+    }
+
+    private void renderPhone(DrawContext ctx, int mouseX, int mouseY, long now) {
         float g = glitch();
         boolean burst = now < glitchUntil;
         dx = burst ? glitchDx : 0;
@@ -650,6 +705,12 @@ public class PhoneScreen extends Screen {
         int top = drawTop(ctx, now, g, burst);
         if (open == null) drawList(ctx, top, mx, my);
         else drawChat(ctx, top, mx, my, now);
+        // A new page fades up out of the wallpaper.
+        float page = (now - pageAt) / (float) PAGE_MS;
+        if (page < 1f && pageAt != 0L) {
+            int a = (int) (0xFF * (1f - com.kokuhaku.client.ui.Ease.outCubic(page)));
+            ctx.fill(SX, top, SR, SB - 14, a << 24 | (WALL & 0xFFFFFF));
+        }
         roundRect(ctx, W / 2 - 20, SB - 5, W / 2 + 20, SB - 3, 1, 0xFF8A8F94);
         if (toast != null && now < toastUntil) {
             int tw = textRenderer.getWidth(toast) + 12, ty = SB - HOME_H - INPUT_H - 22;
