@@ -61,7 +61,7 @@ final class SkiTrip {
     }
 
     private static Stage stage = Stage.NONE;
-    private static int trip = 0, dayDone = -1;
+    private static int trip = 0, dayDone = -1, waitedOn = -1;
     /** Whoever the scene follows and answers for the group, and the rest of the party who made the coach with them. */
     private static ServerPlayerEntity player;
     private static final List<ServerPlayerEntity> along = new ArrayList<>();
@@ -92,6 +92,7 @@ final class SkiTrip {
         stage = Stage.NONE;
         trip++;
         dayDone = -1;
+        waitedOn = -1;
         player = null;
         along.clear();
         wentWithoutYou = false;
@@ -145,7 +146,7 @@ final class SkiTrip {
         if (wentWithoutYou && (s.day != awayOn || s.minute >= HOME_AT)) backWithoutYou(server);
         if (!today(s) || dayDone == s.day || away()) return;
         if (s.minute == Schedule.WAKE + 20) for (ServerPlayerEntity p : living) RunManager.tell(p, "The ski trip", "The coaches leave the school gate at 8:20. Don't be late.");
-        if (s.minute >= LEAVES && s.minute <= LEAVES + 20) depart(server, s, living, town);
+        if (s.minute >= LEAVES && (s.minute <= LEAVES + 20 || waitedOn == s.day)) depart(server, s, living, town);
     }
 
     // ------------------------------------------------------------------ setting off
@@ -154,6 +155,13 @@ final class SkiTrip {
         Vec3d gate = Vec3d.ofCenter(town.graph.pos(town.foyer));
         boolean last = s.minute >= LEAVES + 20;
         List<ServerPlayerEntity> there = new ArrayList<>(), late = new ArrayList<>();
+        // Somebody's still on the walk in with a friend beside them: the coaches don't go mid-walk, even at twenty to nine.
+        // They go the minute after the walk's done, so whoever was walking is at the gate by then.
+        for (ServerPlayerEntity p : living) {
+            if (RunManager.isGhost(p) || !WalkScene.active(p)) continue;
+            if (last) waitedOn = s.day;
+            return;
+        }
         for (ServerPlayerEntity p : living) {
             if (RunManager.isGhost(p)) continue;
             if (p.getPos().squaredDistanceTo(gate) < 120 * 120 && !RunManager.inScene(p) && !Talk.waiting(p) && !WalkScene.active(p)) there.add(p);
@@ -221,6 +229,8 @@ final class SkiTrip {
             if (Teachers.isOne(e) || Townsfolk.isOne(e)) continue;
             int id = e.getSkin();
             if (!secondYear(id) || s.dead.contains(id) || s.caught.contains(id) || id == s.livingWith || People.notInFirstThing(s, id) || e.hasVehicle()) continue;
+            // Someone else's walk to school, or a guest at somebody's door: not this coach's to take.
+            if (WalkScene.holds(e) || Visitors.holds(e)) continue;
             going.add(e);
         }
         going.sort(Comparator.comparingInt(StudentEntity::getSkin));

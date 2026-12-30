@@ -110,6 +110,12 @@ public final class WalkScene {
         return scenes.containsKey(p.getUuid());
     }
 
+    /** Walking beside somebody this minute: nobody else gets to move her. */
+    static boolean holds(StudentEntity e) {
+        for (Scene scene : scenes.values()) if (scene.people.contains(e)) return true;
+        return false;
+    }
+
     private static List<Vec3d> route(ServerPlayerEntity p, RunState s, Town town) {
         int to = Festival.on(s) ? town.place("field") : town.foyer;
         List<Integer> path = town.graph.path(town.graph.nearest(p.getPos()), to, KEEP_TO_THE_PAVEMENT);
