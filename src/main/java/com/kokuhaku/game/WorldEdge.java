@@ -97,6 +97,8 @@ final class WorldEdge {
         Kokuhaku.LOG.info("World's edge: a wave took {} at {} {}", p.getGameProfile().getName(), p.getBlockX(), p.getBlockZ());
         Vec3d from = p.getPos().add(outward.multiply(22)).add(0, 3, 0);
         RunManager.sendSceneAt(p, WAVE_SCENE, p.getEyePos(), from, WAVE_TICKS);
+        // You hear it coming before anything: the low rumble out of the dark, growing.
+        Sfx.at(p, com.kokuhaku.ModSounds.RUMBLE_SUB, from, 1f, 0.6f);
         world.playSound(null, p.getBlockPos(), SoundEvents.WEATHER_RAIN_ABOVE, SoundCategory.WEATHER, 2.5f, 0.5f);
         // It comes in from further out, a wall of spray rolling towards you, higher as it comes.
         for (int t = 0; t <= HIT; t += 2) {
@@ -122,6 +124,8 @@ final class WorldEdge {
         RunManager.later(HIT, () -> {
             if (p.isRemoved()) return;
             world.playSound(null, p.getBlockPos(), SoundEvents.ENTITY_PLAYER_SPLASH_HIGH_SPEED, SoundCategory.WEATHER, 3f, 0.5f);
+            // It hits like a wall: the whole world lurches, and the deep roar of it under everything.
+            Fx.to(p).shake(0.9f, 18, 9f).sound(com.kokuhaku.ModSounds.RUMBLE_SUB, 1f, 0.8f).send();
             // Over you and all round you, not in your eyes.
             Vec3d over = p.getPos().add(outward.multiply(1.5));
             world.spawnParticles(ParticleTypes.SPLASH, over.x, p.getY() + 2.6, over.z, 160, 2.2, 0.8, 2.2, 0.3);

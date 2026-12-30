@@ -243,6 +243,7 @@ public final class RunManager {
         ForestScares.clear();
         Zones.clear();
         WorldEdge.clear();
+        Atmosphere.clear();
         SchoolLife.clear();
         Rain.clear();
         Knock.clear();
@@ -1242,6 +1243,7 @@ public final class RunManager {
         RunState s = state(server);
         Schedule.snowSeed = s.started ? s.seed : 0;
         Railway.tick(server, players(server));
+        Atmosphere.tick(server, s);
         if (!s.started) {
             if (partyChanged) {
                 partyChanged = false;
@@ -4137,6 +4139,7 @@ public final class RunManager {
             case "tunnel" -> whenFree(p, s, () -> TunnelWalk.dev(p, s));
             case "canal" -> whenFree(p, s, () -> YearsStory.devCanal(p, s));
             case "wave" -> whenFree(p, s, () -> WorldEdge.dev(p, s));
+            case "v2atmos" -> whenFree(p, s, () -> Atmosphere.dev(p, s));
             case "hurt" -> {
                 s.yen = "broke".equals(System.getenv("KOKUHAKU_MONEY")) ? 0 : s.yen;
                 p.teleport(p.getServerWorld(), -647.5, 22, -120.5, 0f, 0f);

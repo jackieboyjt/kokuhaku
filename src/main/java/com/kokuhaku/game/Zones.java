@@ -200,6 +200,24 @@ final class Zones {
         return land(p.getServerWorld()) != null && TownMask.current().distance(p.getBlockX(), p.getBlockZ()) >= from;
     }
 
+    /** The place out here this player's in, by name ("woods", "paddies"...), or null. */
+    static String zoneOf(ServerPlayerEntity p) {
+        Visit v = visits.get(p.getUuid());
+        return v == null || v.zone == null ? null : v.zone.name;
+    }
+
+    /** How close she is, if she's coming for this player out here: 0 not at all, 1 coming, 2 close. */
+    static int huntOf(ServerPlayerEntity p) {
+        Visit v = visits.get(p.getUuid());
+        return v == null ? 0 : v.hunt;
+    }
+
+    /** Developer testing only: somewhere to stand in the named place. */
+    static BlockPos devSpot(ServerWorld world, String zone) {
+        for (Zone z : ZONES) if (z.name.equals(zone)) return z.devSpot(world);
+        return null;
+    }
+
     /** Anything going on that nothing out here should walk into. */
     private static boolean busy(ServerPlayerEntity p, RunState s) {
         return RunManager.inScene(p) || Talk.waiting(p) || p.hasVehicle() || p.isSpectator() || RunManager.isGhost(p) || MenuRoom.holds(p)
@@ -302,14 +320,16 @@ final class Zones {
             int weight = HUNT_WEIGHT[c.s().difficulty.ordinal()] * (c.night() ? 2 : 1);
             could.add(new Event("hunt", weight, Zones::startHunt));
         }
-        v.next = ticks + (TESTING ? 200 : GAP_FROM + RANDOM.nextInt(GAP_MORE));
+        // Later in the month, things come round sooner, and less often come to nothing.
+        int week = Atmosphere.week(c.s());
+        v.next = ticks + (TESTING ? 200 : (int) ((GAP_FROM + RANDOM.nextInt(GAP_MORE)) * (1 - 0.12 * week)));
         Event pick = null;
         if (!v.forced.isEmpty()) {
             String want = v.forced.remove(0);
             pick = could.stream().filter(e -> e.id().equals(want)).findFirst().orElse(null);
             if (pick == null) Kokuhaku.LOG.info("Zone event {} can't happen in the {} now", want, v.zone.name);
         } else {
-            int total = NOTHING;
+            int total = NOTHING - week;
             for (Event e : could) total += e.weight();
             int roll = RANDOM.nextInt(total);
             for (Event e : could) {
@@ -512,6 +532,8 @@ final class Zones {
         v.lookedFor = 0;
         v.awayFor = 0;
         if (shadow != null) Shadow.saw(c.s(), shadow);
+        // Before you see her, you hear her: just behind you, while she's standing out there in front.
+        Frights.whisper(p);
         Kokuhaku.LOG.info("A figure in the {} at {} {} {}", v.zone.name, (int) at.x, (int) at.y, (int) at.z);
         return true;
     }
@@ -529,10 +551,12 @@ final class Zones {
         int age = ticks - v.figureSince;
         if (v.figureMode == FACING) {
             v.figureYaw = toYou;
+            if (v.lookedFor >= LOOK_TICKS || distance < FIGURE_NEAR) closeUp(c, distance < FIGURE_NEAR);
             if (v.lookedFor >= LOOK_TICKS || distance < FIGURE_NEAR || age > FIGURE_LASTS) vanish(v, true);
         } else if (v.figureMode == TURNING) {
             // Her back to you, until you've looked long enough for her to know.
             if (v.lookedFor >= LOOK_TICKS) v.figureMode = TURNING + 1;
+            if (distance < FIGURE_NEAR) closeUp(c, true);
             if (distance < FIGURE_NEAR || age > FIGURE_LASTS * 2) vanish(v, true);
         } else {
             // Slowly, the whole way round. Then she stays like that, for as long as you keep looking.
@@ -542,7 +566,10 @@ final class Zones {
                 v.figureMode = TURNING + 2;
                 v.awayFor = 0;
                 sound(c.world(), v.figure.getPos(), net.minecraft.sound.SoundEvents.BLOCK_GRASS_STEP, 0.25f, 0.6f);
+                // All the way round, and looking at you.
+                Frights.closing(p, c.s(), 0.5f, 60);
             }
+            if (distance < FIGURE_NEAR) closeUp(c, true);
             // Look away, and she isn't there when you look back.
             if (v.figureMode == TURNING + 2 && v.awayFor >= 30 || distance < FIGURE_NEAR || age > FIGURE_LASTS * 2) vanish(v, false);
         }
@@ -550,6 +577,16 @@ final class Zones {
         v.figure.setYaw(v.figureYaw);
         v.figure.setHeadYaw(v.figureYaw);
         v.figure.setBodyYaw(v.figureYaw);
+    }
+
+    /**
+     * Looked at too long, or come too close: the picture goes to static for a moment as she goes. Walk right up to
+     * her late in the month and you may see her face first.
+     */
+    private static void closeUp(Ctx c, boolean near) {
+        if (c.v().figure == null) return;
+        if (near && Frights.late(c.s()) && RANDOM.nextInt(3) == 0) Frights.face(c.p(), c.s(), 7);
+        else Frights.crackle(c.p(), c.s(), near ? 0.8f : 0.45f);
     }
 
     private static void vanish(Visit v, boolean seen) {
@@ -621,8 +658,17 @@ final class Zones {
         v.hunt = 1;
         v.huntSince = ticks;
         ServerPlayerEntity p = c.p();
-        sound(c.world(), around(p, 9, 150 + RANDOM.nextInt(60)).add(0, 1, 0), signs.first(), 0.8f, 1.2f);
-        RunManager.later(20, () -> murmur(p, signs.firstLine()));
+        RunState s = c.s();
+        // A word at your ear first, from nobody. Then, a moment later, the sign, further off.
+        Frights.whisper(p);
+        RunManager.later(30, () -> {
+            if (v.hunt != 1 || p.isDisconnected()) return;
+            sound(p.getServerWorld(), around(p, 9, 150 + RANDOM.nextInt(60)).add(0, 1, 0), signs.first(), 0.8f, 1.2f);
+            Frights.closing(p, s, 0.35f, 80);
+        });
+        RunManager.later(50, () -> {
+            if (v.hunt == 1 && !p.isDisconnected()) murmur(p, signs.firstLine());
+        });
         footsteps(c, signs.steps(), WARNING_SECONDS[c.s().difficulty.ordinal()] * 20);
         Kokuhaku.LOG.info("She's coming for {} in the {}", p.getGameProfile().getName(), v.zone.name);
     }
@@ -643,16 +689,23 @@ final class Zones {
             v.hunt = 2;
             sound(c.world(), p.getPos().subtract(p.getRotationVector().multiply(1, 0, 1).normalize().multiply(3)), signs.second(), 0.7f, 0.9f);
             murmur(p, signs.secondLine());
+            Frights.crackle(p, s, 0.6f);
+            Frights.closing(p, s, 0.7f, warning / 2 + 20);
+        } else if (v.hunt == 2 && (since - warning / 2) % 40 < STEP) {
+            // Close now: the picture keeps breaking up, and your heart won't slow down.
+            Frights.crackle(p, s, 0.3f + 0.5f * (since - warning / 2f) / Math.max(1, warning / 2f));
+            if ((since - warning / 2) % 80 < STEP) Sfx.heartbeat(p, true);
         }
         if (since < warning) return;
         v.hunt = 0;
         v.echoUntil = 0;
         if (TESTING && System.getenv("KOKUHAKU_ZONE_GRAB") == null) {
             Kokuhaku.LOG.info("She would have had {} now", p.getGameProfile().getName());
-            murmur(p, "Arms, round you from behind. (Testing: let go.)");
+            Frights.spunRound(p, s, "Arms, round you from behind. (Testing: let go.)");
             return;
         }
         Kokuhaku.LOG.info("She came for {} in the {}", p.getGameProfile().getName(), v.zone.name);
+        Frights.face(p, s, 10);
         Grab.start(p, s);
     }
 
@@ -664,6 +717,8 @@ final class Zones {
         v.echoUntil = 0;
         Kokuhaku.LOG.info("She let {} go", c.p().getGameProfile().getName());
         if (quietly || signs == null) return;
+        // The ringing in your ears, after.
+        Sfx.near(c.p(), com.kokuhaku.ModSounds.TINNITUS, 0.3f, 1f);
         murmur(c.p(), signs.gaveUp());
         Shadow.saw(c.s(), signs.shadow());
     }
