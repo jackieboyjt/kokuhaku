@@ -307,6 +307,8 @@ public final class DevBot {
             sc.keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0);
             return;
         }
+        // The answers come in one after another and can't be pressed till they're there: wait, the way a person would.
+        for (MenuButton m : buttons(sc)) if (m instanceof com.kokuhaku.client.ui.AnimatedButton a && a.entered() < 1f) return;
         int pick = choose(name, line, options, s);
         log("  > %s", options.get(pick));
         List<MenuButton> b = buttons(sc);
