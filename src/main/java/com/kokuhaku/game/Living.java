@@ -52,6 +52,16 @@ public final class Living {
 
     /** You said it. There's no room, no key and no door: you're just hers now. */
     static void begin(ServerPlayerEntity p, RunState s) {
+        // Said on the last day, with the bat still in her hand: there's no month in her house to have lived through.
+        // Day 30 counts too: the morning after it is day 31, and that's the month over.
+        if (s.day >= Schedule.DAYS) {
+            s.livingWith = s.freeYandere();
+            s.markDirty();
+            Kokuhaku.LOG.info("{} said they'd stay, on the last day", p.getGameProfile().getName());
+            p.clearStatusEffects();
+            RunManager.endLost(p.server, s, Endings.tooLate(s));
+            return;
+        }
         s.livingWith = s.freeYandere();
         s.jealous = 0;
         s.bonk = false;
@@ -59,10 +69,6 @@ public final class Living {
         Student who = Roster.get(s.livingWith);
         Kokuhaku.LOG.info("{} stayed with {}", p.getGameProfile().getName(), who.name());
         p.clearStatusEffects();
-        if (s.day > Schedule.DAYS) {
-            RunManager.endGame(p.server, s, Endings.stayed(s));
-            return;
-        }
         RunManager.tell(p, "\"I knew you would.\"", who.firstName() + " has already told everyone you've moved in.");
     }
 
@@ -89,7 +95,7 @@ public final class Living {
         // She only moves when you've moved away: looking round isn't going anywhere.
         double away = e.distanceTo(p);
         if (away > TOO_FAR || Math.abs(e.getY() - p.getY()) > 3) {
-            e.placeAt("beside", p.getPos().subtract(facing.multiply(2)));
+            e.placeAt("beside", Spots.near(p, p.getPos().subtract(facing.multiply(2))));
         } else if (away > GETS_UP_AT) {
             e.getNavigation().startMovingTo(spot.x, spot.y, spot.z, 1.35);
         } else {
@@ -262,7 +268,7 @@ public final class Living {
         e.setAiDisabled(true);
         Vec3d facing = Vec3d.fromPolar(0f, p.getYaw());
         Vec3d side = new Vec3d(-facing.z, 0, facing.x);
-        Vec3d at = p.getPos().add(side.multiply(BESIDE)).add(facing.multiply(0.6));
+        Vec3d at = Spots.near(p, p.getPos().add(side.multiply(BESIDE)).add(facing.multiply(0.6)));
         float yaw = (float) (Math.toDegrees(Math.atan2(p.getZ() - at.z, p.getX() - at.x)) - 90);
         e.placeAt("beside", at);
         e.refreshPositionAndAngles(at.x, at.y, at.z, yaw, 0f);

@@ -33,8 +33,15 @@ public class RecapScreen extends Screen {
     private final long opened = System.currentTimeMillis();
     private double scroll = 0, shownScroll = 0;
     private int contentHeight = 0;
-    private boolean done = false;
+    private boolean done = false, ran = false;
     private int devStep = 0;
+    private static final String LAST_LINE = "It'll be someone else next time.";
+    private static final long LEAVE_MS = 900;
+    /** The last line is typed when you get down to it, not before. */
+    private final com.kokuhaku.client.ui.Typewriter lastLine = new com.kokuhaku.client.ui.Typewriter(LAST_LINE).speed(55).caret(false)
+            .style(KokuhakuClient.menuText("").getStyle());
+    private boolean lastLineStarted = false;
+    private long leavingAt = 0;
 
     public RecapScreen(NbtCompound data, Runnable after) {
         super(KokuhakuClient.menuText("Her Month"));
@@ -55,13 +62,15 @@ public class RecapScreen extends Screen {
     @Override
     protected void init() {
         GLFW.glfwSetInputMode(client.getWindow().getHandle(), GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_NORMAL);
-        addDrawableChild(new MenuButton(width / 2 - 30, height - 20, 60, 14, KokuhakuClient.menuText("Go on"), b -> goOn()));
+        addDrawableChild(new com.kokuhaku.client.ui.AnimatedButton(width / 2 - 34, height - 21, 68, 16, KokuhakuClient.menuText("Go on"), b -> goOn()).entrance(0, 900));
     }
 
+    /** Down into the dark, and then whatever's next. */
     private void goOn() {
         if (done) return;
         done = true;
-        after.run();
+        leavingAt = System.currentTimeMillis();
+        com.kokuhaku.client.ui.UiSounds.play("kokuhaku:v2.transition_whoosh", 0.5f, 0.7f);
     }
 
     @Override
@@ -107,6 +116,11 @@ public class RecapScreen extends Screen {
 
     @Override
     public void tick() {
+        if (done && !ran && System.currentTimeMillis() - leavingAt > LEAVE_MS) {
+            ran = true;
+            after.run();
+            return;
+        }
         // Developer testing only: a photograph at the top, half way down and at the end.
         if (com.kokuhaku.client.DevShots.ON && "recap".equals(System.getenv("KOKUHAKU_STAGE"))) {
             long t = System.currentTimeMillis() - opened;
@@ -207,10 +221,13 @@ public class RecapScreen extends Screen {
             }
         }
         y += 8;
-        for (OrderedText part : textRenderer.wrapLines(KokuhakuClient.menuText("It'll be someone else next time."), wide)) {
-            context.drawCenteredTextWithShadow(textRenderer, part, width / 2, y, Ui.fade(Ui.MUTED, in));
-            y += LINE;
+        // Typed once you've got down to it: the last thing on the page.
+        if (!lastLineStarted && y < height - 30) {
+            lastLineStarted = true;
+            lastLine.start(400);
         }
+        lastLine.draw(context, textRenderer, width / 2 - textRenderer.getWidth(KokuhakuClient.menuText(LAST_LINE)) / 2, y, Ui.fade(Ui.MUTED, in));
+        y += LINE;
         context.disableScissor();
 
         // The edges melt into the dark, and a thin track down the side says where you are.
@@ -229,6 +246,13 @@ public class RecapScreen extends Screen {
         }
         Ui.small(context, textRenderer, "Scroll to read it all", left, height - 16, Ui.fade(Ui.FAINT, in), false);
         super.render(context, mouseX, mouseY, delta);
+        if (done) {
+            context.draw();
+            context.getMatrices().push();
+            context.getMatrices().translate(0, 0, 300);
+            context.fill(0, 0, width, height, (int) (Ui.easeInOut((System.currentTimeMillis() - leavingAt) / (float) LEAVE_MS) * 255) << 24);
+            context.getMatrices().pop();
+        }
     }
 
     /** How tall everything is at this width. Kept in step with render. */

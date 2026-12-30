@@ -120,6 +120,11 @@ final class Kept {
         return on(s) && (asleep || caught);
     }
 
+    /** She's drunk the tea. There's one night, and it isn't for sleeping through. */
+    static boolean drugged(RunState s) {
+        return on(s) && asleep;
+    }
+
     static int fractures() {
         return fractures;
     }
@@ -255,15 +260,24 @@ final class Kept {
         Kokuhaku.LOG.info("Stood still too long: taken home for {} minutes", LOST_HOURS);
         trustSince = s.day + 1;
         RunManager.setBusy(p, true);
-        RunManager.sendBlack(p, RunManager.homeFor(p, s), TAKEN_TICKS, "An arm goes round you and you're walking, without having decided to.\n\nYou don't remember the next two hours.");
+        // The clock waits in the dark with you, so curfew can't come and put you to bed in the middle of it.
+        RunManager.holdClock(true);
+        // Never past bedtime: late in the evening, the hours that go missing are only the ones that were left.
+        int lost = Math.max(0, Math.min(LOST_HOURS, RunManager.curfewOf(s) - 1 - s.minute));
+        RunManager.sendBlack(p, RunManager.homeFor(p, s), TAKEN_TICKS, "An arm goes round you and you're walking, without having decided to.\n\n"
+                + (lost >= LOST_HOURS ? "You don't remember the next two hours." : "You don't remember the rest of the evening."));
         RunManager.later(TAKEN_TICKS / 2, () -> {
-            Vec3d in = Vec3d.ofBottomCenter(town.graph.pos(RunManager.homeFor(p, s).inside()));
+            BlockPos inside = town.graph.pos(RunManager.homeFor(p, s).inside());
+            Vec3d in = Vec3d.ofBottomCenter(inside);
             p.teleport(p.getServerWorld(), in.x, in.y, in.z, p.getYaw(), 0f);
-            e.placeAt("beside", in.add(1, 0, 0));
+            e.placeAt("beside", Spots.beside(p, inside));
             goal = "";
-            RunManager.jumpMinutes(p, s, LOST_HOURS, TAKEN_TICKS / 2 + 20);
+            RunManager.jumpMinutes(p, s, lost, TAKEN_TICKS / 2 + 20);
         });
-        RunManager.later(TAKEN_TICKS, () -> RunManager.setBusy(p, false));
+        RunManager.later(TAKEN_TICKS, () -> {
+            RunManager.setBusy(p, false);
+            RunManager.releaseClock(s);
+        });
     }
 
     // -------------------------------------------------------------- the plan
@@ -275,6 +289,10 @@ final class Kept {
 
     /** Every morning: yesterday's pockets are gone, and there's a little for lunch. */
     static void morning(RunState s) {
+        // A new day: whatever happened in the night, she's awake, and she has your wrist again.
+        asleep = false;
+        caught = false;
+        goal = "";
         s.yen = LUNCH_MONEY;
         s.markDirty();
     }

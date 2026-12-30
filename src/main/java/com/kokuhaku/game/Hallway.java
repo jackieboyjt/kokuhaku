@@ -75,6 +75,8 @@ final class Hallway {
         Kokuhaku.LOG.info("Dragged down the hall");
         dragging++;
         RunManager.sendDrag(p, start, end, DRAG_TICKS, masked);
+        // Before you can see anything, you can hear her: humming, somewhere ahead of you, not hurrying either.
+        Fx.to(p).at(30).sound("kokuhaku:v2.her_lullaby", 0.4f, 0.85f).at(DRAG_TICKS - 110).sound("kokuhaku:v2.heartbeat_slow", 0.6f, 1f).send();
         for (int t = STEP; t <= DRAG_TICKS; t += STEP) {
             Vec3d at = start.lerp(end, MenuRoom.pulled(t / (double) DRAG_TICKS));
             RunManager.later(t, () -> {

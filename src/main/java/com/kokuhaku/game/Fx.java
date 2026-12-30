@@ -104,6 +104,16 @@ public final class Fx {
         return new Fx(List.copyOf(players));
     }
 
+    /** For the client to build and play on its own screen (client.fx.ScreenFx.playHere), with nobody to send it to. */
+    public static Fx local() {
+        return new Fx(List.of());
+    }
+
+    /** What's been built so far, in the order it was added. */
+    public List<Step> steps() {
+        return List.copyOf(steps);
+    }
+
     /** Stops everything on their screen at once: fades, bars, the lot. */
     public static void clear(ServerPlayerEntity player) {
         to(player).clearFirst().send();

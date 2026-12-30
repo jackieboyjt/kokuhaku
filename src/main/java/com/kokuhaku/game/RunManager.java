@@ -187,6 +187,9 @@ public final class RunManager {
         curfewLastAt.clear();
         hushUntil.clear();
         // A run before this one in the same game: none of it carries over.
+        devStaged = false;
+        devRoomSeen = false;
+        LastLook.clear();
         friendCameToday = false;
         peekedOn = 0;
         peekTries = 0;
@@ -927,6 +930,7 @@ public final class RunManager {
         if (s.party.size() == 1) transitioning = false;
         busy.remove(p.getUuid());
         found(p);
+        Deaths.snatched(p, s, stillOutThere(s, p), Deaths.Cause.CARRIED);
         taken(p, s);
     }
 
@@ -942,6 +946,7 @@ public final class RunManager {
     static void caughtOutside(ServerPlayerEntity p, RunState s) {
         found(p);
         batScene(p, s);
+        Deaths.bat(p, s, stillOutThere(s, p), Deaths.Cause.CAUGHT);
         later(BAT_TICKS - 4, () -> taken(p, s));
     }
 
@@ -949,6 +954,7 @@ public final class RunManager {
     static void takenInTheNight(ServerPlayerEntity p, RunState s) {
         Kokuhaku.LOG.info("Taken from bed in a nightmare");
         found(p);
+        Deaths.snatched(p, s, stillOutThere(s, p), Deaths.Cause.ANSWERED);
         taken(p, s);
     }
 
@@ -1029,6 +1035,8 @@ public final class RunManager {
                 announce(player, "", "This isn't your bed.", 0);
             } else if (s.minute < Schedule.AFTER_SCHOOL && !(s.devoted && !Schedule.isSchoolDay(s.day))) {
                 announce(player, "", "You're not tired yet. Maybe after school.", 0);
+            } else if (Kept.drugged(s)) {
+                announce(player, "", "She's out cold. Tonight's the only night.", 0);
             } else if (s.status == RunState.Status.PLAYING) {
                 intoBed(player, s);
             }
@@ -1293,6 +1301,7 @@ public final class RunManager {
             }
             return;
         }
+        LastLook.tick(server);
         if (s.status != RunState.Status.PLAYING) return;
         ticks++;
         Peeker.tick();
@@ -2427,7 +2436,8 @@ public final class RunManager {
             Runnable walk = () -> {
                 if (called[0]) return;
                 called[0] = true;
-                if (!fromWard && !DEV_NO_WALK && !transitioning && Schedule.isSchoolDay(s.day) && s.day <= Schedule.DAYS) callDownstairs(p, s);
+                // Woken at a friend's: nobody's calling up the stairs of a house across town.
+                if (!fromWard && !awayLastNight && !DEV_NO_WALK && !transitioning && Schedule.isSchoolDay(s.day) && s.day <= Schedule.DAYS) callDownstairs(p, s);
             };
             String note = Living.active(s) ? null : Whispers.morningNote(s);
             if (s.devoted && !s.bonk) {
@@ -2466,6 +2476,9 @@ public final class RunManager {
             if (!dropHint.isEmpty()) announce(p, "", dropHint, 0);
             if (!s.found.contains(0) && !Living.active(s)) announce(p, "", "Something's waiting in shoe locker " + s.lockers[slot(s, p)] + " at school.", 0);
             else if (s.lockerDue || s.mystery().clues.stream().anyMatch(c -> c.kind() == Kind.NOTE && c.day() == s.day)) announce(p, "", "You get the feeling you should check your locker.", 0);
+            if (!devStaged && System.getenv("KOKUHAKU_STAGE") != null && (System.getenv("KOKUHAKU_CAR") != null || System.getenv("KOKUHAKU_ASK") != null || System.getenv("KOKUHAKU_SLEEPOVER") != null)) {
+                Kokuhaku.LOG.warn("Dev: KOKUHAKU_STAGE={} skipped: KOKUHAKU_CAR, ASK or SLEEPOVER is set and goes first", System.getenv("KOKUHAKU_STAGE"));
+            }
             if (!devStaged && System.getenv("KOKUHAKU_CAR") != null) {
                 devStaged = true;
                 later(60, () -> Traffic.devRoad(p));
@@ -2618,7 +2631,7 @@ public final class RunManager {
         Clue held = s.mystery().clues.stream().filter(c -> c.witness() == victim && !s.found.contains(c.id()) && !s.burned.contains(c.id())).findFirst().orElse(null);
         ServerWorld world = server.getOverworld();
         if (held != null) {
-            BlockPos at = s.difficulty.ordinal() < 2 ? scene : town.graph.pos(home.inside()).add(1, 0, 1);
+            BlockPos at = s.difficulty.ordinal() < 2 ? scene : Spots.evidence(world, home, town.graph.pos(home.inside()));
             world.setBlockState(at, ModBlocks.EVIDENCE.getDefaultState());
             evidence.put(at, held.id());
             s.evidence.put(at, held.id());
@@ -2797,10 +2810,11 @@ public final class RunManager {
             found(p);
             if (p.getServerWorld().isSkyVisible(p.getBlockPos().up())) {
                 sendCutscene(p, 4, homeOf(s, p), p.getPos(), p.getPos(), NIGHT_TICKS, "");
-                NightScenes.caughtInTheOpen(p, NIGHT_TICKS);
+                Deaths.night(p, s, stillOutThere(s, p), Deaths.Cause.NIGHT);
                 later(NIGHT_TICKS - 4, () -> taken(p, s));
             } else {
                 batScene(p, s);
+                Deaths.bat(p, s, stillOutThere(s, p), Deaths.Cause.CURFEW);
                 later(BAT_TICKS - 4, () -> taken(p, s));
             }
         }
@@ -2830,6 +2844,7 @@ public final class RunManager {
         if (s.difficulty.ordinal() >= 2) {
             gone.add(id);
             nightNews.add(p.getGameProfile().getName() + " was hit by a " + what + ".");
+            Deaths.road(p);
             later(CAR_TICKS - 2, () -> killedOnTheRoad(p, s, what));
         } else {
             Whispers.hurt(what);
@@ -3039,6 +3054,8 @@ public final class RunManager {
             if (Accomplice.is(p)) continue;
             found(p);
             batScene(p, s);
+            // Everyone at once: there's nobody left out there to keep her face from.
+            Deaths.bat(p, s, false, Deaths.Cause.DAY_31);
             later(BAT_TICKS - 4, () -> taken(p, s));
         }
     }
@@ -3048,7 +3065,6 @@ public final class RunManager {
         ServerWorld world = p.getServerWorld();
         Vec3d her = behind(p);
         sendCutscene(p, 3, homeOf(s, p), p.getPos(), her, BAT_TICKS, "");
-        NightScenes.bat(p, BAT_TICKS);
         later(BAT_HIT_TICK, () -> {
             StudentEntity e = Kokuhaku.STUDENT.create(world);
             if (e == null) return;
@@ -3140,6 +3156,7 @@ public final class RunManager {
         if (transitioning) return;
         found(p);
         batScene(p, s);
+        Deaths.bat(p, s, stillOutThere(s, p), Deaths.Cause.THIRD_STRIKE);
         later(BAT_TICKS - 4, () -> toTheRoom(p, s, 2, "FINAL:" + manner(s)));
     }
 
@@ -3151,6 +3168,11 @@ public final class RunManager {
         nightNews.removeIf(line -> line.startsWith(p.getGameProfile().getName() + " "));
         Living.begin(p, s);
         if (s.status == RunState.Status.PLAYING) newDay(p.server, s);
+    }
+
+    /** It's over, and not in your favour: no her to show, just the words. */
+    static void endLost(MinecraftServer server, RunState s, String text) {
+        end(server, s, 0, text);
     }
 
     /** It's over one way or another: a secret ending, and back to the menu. */
@@ -3203,10 +3225,20 @@ public final class RunManager {
 
     /** kind: 0 you lost, 1 you won, 2 the room and the jumpscare. */
     private static void end(MinecraftServer server, RunState s, int kind, String text) {
+        settle(s, kind);
+        sendEnd(server, s, kind, text);
+    }
+
+    /** The result, written down before anyone's shown it: nothing can catch anyone, or be saved, after this. */
+    static void settle(RunState s, int kind) {
         s.status = kind == 1 ? RunState.Status.WON : RunState.Status.LOST;
         // Finished, either way: the slot's free for the next one.
         SaveSlot.delete();
         s.markDirty();
+    }
+
+    /** The end card, to everyone here now. */
+    static void sendEnd(MinecraftServer server, RunState s, int kind, String text) {
         String names = String.join(" and ", s.mystery().yanderes.stream().map(y -> Roster.get(y).name()).toList());
         for (ServerPlayerEntity p : players(server)) {
             Shadow.send(p, s, false);
@@ -3676,7 +3708,7 @@ public final class RunManager {
 
     public static void accuse(ServerPlayerEntity player, int girl) {
         RunState s = state(player.server);
-        if (s.status != RunState.Status.PLAYING || girl < 0 || girl >= Roster.girlsFor(s.party.size()) || s.accused.contains(girl)) return;
+        if (s.status != RunState.Status.PLAYING || LastLook.busy() || girl < 0 || girl >= Roster.girlsFor(s.party.size()) || s.accused.contains(girl)) return;
         if (isGhost(player)) {
             announce(player, "", "Nobody can hear you. Tell one of the others.", 0);
             return;
@@ -3712,7 +3744,7 @@ public final class RunManager {
                     toTheRoom(player, s, 5, manner + "\n" + ending);
                     return;
                 }
-                end(player.server, s, 1, ending);
+                LastLook.party(player.server, s, girl, ending);
                 return;
             }
             for (StudentEntity e : students(player.server)) if (e.getSkin() == girl) e.discard();
@@ -4232,6 +4264,11 @@ public final class RunManager {
                 Jealousy.devAfterNight(p, s, Jealousy.FIRST_BODY_BY + 1);
             }
             case "sounds" -> later(60, () -> Sfx.dev(p));
+            case "v2deaths" -> later(60, () -> Deaths.dev(p, s));
+            case "v2caught" -> whenFree(p, s, () -> caughtOutside(p, s));
+            case "v2taken" -> whenFree(p, s, () -> takenInTheNight(p, s));
+            case "v2win" -> whenFree(p, s, () -> s.mystery().yanderes.forEach(y -> accuse(p, y)));
+            case "v2ending" -> later(60, () -> Endings.dev(p.server, s, System.getenv("KOKUHAKU_ENDING")));
             case "years" -> later(60, () -> Homeroom.dev(p, s));
             case "kouhai" -> whenFree(p, s, () -> YearsStory.dev(p, s));
             case "tunnel" -> whenFree(p, s, () -> TunnelWalk.dev(p, s));
@@ -4250,7 +4287,8 @@ public final class RunManager {
                 later(WAKE_TICKS + 120, () -> devJealous(p, s));
             }
             case "liveend" -> {
-                s.day = Schedule.DAYS;
+                // Staying from day 30 is too late now: from the day before, and the night of day 30 ends the month.
+                s.day = Schedule.DAYS - 1;
                 gone.add(p.getUuid());
                 stay(p);
                 later(WAKE_TICKS + 120, () -> {
