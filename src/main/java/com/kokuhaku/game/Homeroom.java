@@ -906,7 +906,7 @@ public final class Homeroom {
         if (e == null) return;
         String words = String.join(" ", java.util.Collections.nCopies(9, name)).replaceAll("[^A-Za-z0-9_ ]", "");
         try {
-            e.readNbt(StringNbtReader.parse("{text:'{\"text\":\"" + words + "\",\"color\":\"#3a2416\"}',background:0,line_width:68,"
+            e.readNbt(StringNbtReader.parse("{text:'{\"text\":\"" + words + "\",\"color\":\"#3a2416\"}',alignment:\"center\",background:0,line_width:68,"
                     + "transformation:{translation:[0f,0f,0f],left_rotation:[-0.7071068f,0f,0f,0.7071068f],right_rotation:[0f,0f,0f,1f],scale:[0.5f,0.5f,0.5f]}}"));
         } catch (com.mojang.brigadier.exceptions.CommandSyntaxException ex) {
             return;
