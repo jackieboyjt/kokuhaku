@@ -430,7 +430,12 @@ public final class KokuhakuMac extends JPanel {
             }
             busy = false;
             say("", -1f);
-            VERSIONS[0][3] = "Couldn't update just now. This version still plays.\n\n" + VERSIONS[0][3];
+            // On the version being played, not the newest: by now the list is GitHub's, newest first.
+            SwingUtilities.invokeLater(() -> {
+                String[] mine = VERSIONS[0];
+                for (String[] v : VERSIONS) if (v[1].endsWith("this one")) mine = v;
+                mine[3] = "Couldn't update just now. This version still plays.\n\n" + mine[3];
+            });
         }
     }
 
@@ -735,20 +740,50 @@ public final class KokuhakuMac extends JPanel {
         }
     }
 
+    /** How long a download can go without a byte before it's given up on, so a stalled one can't hold Launch for good. */
+    private static final long STALL_NANOS = 60_000_000_000L;
+
     private void fetch(String url, Path target, String what) throws IOException, InterruptedException {
-        HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.ALWAYS).build();
-        HttpResponse<InputStream> response = client.send(HttpRequest.newBuilder(URI.create(url)).header("User-Agent", "Kokuhaku launcher").build(), HttpResponse.BodyHandlers.ofInputStream());
-        if (response.statusCode() != 200) throw new IOException(what + ": " + response.statusCode());
+        HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.ALWAYS).connectTimeout(java.time.Duration.ofSeconds(15)).build();
+        HttpResponse<InputStream> response = client.send(HttpRequest.newBuilder(URI.create(url)).header("User-Agent", "Kokuhaku launcher").timeout(java.time.Duration.ofSeconds(30)).build(), HttpResponse.BodyHandlers.ofInputStream());
+        if (response.statusCode() != 200) {
+            response.body().close();
+            throw new IOException(what + ": " + response.statusCode());
+        }
         long length = response.headers().firstValueAsLong("Content-Length").orElse(-1), got = 0;
-        try (InputStream in = response.body(); OutputStream out = Files.newOutputStream(target)) {
+        InputStream body = response.body();
+        // The request timeout only covers the wait for headers: this closes the body if it stops coming.
+        java.util.concurrent.atomic.AtomicLong last = new java.util.concurrent.atomic.AtomicLong(System.nanoTime());
+        java.util.concurrent.atomic.AtomicBoolean stalled = new java.util.concurrent.atomic.AtomicBoolean();
+        java.util.concurrent.ScheduledExecutorService watch = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "Kokuhaku download watch");
+            t.setDaemon(true);
+            return t;
+        });
+        watch.scheduleAtFixedRate(() -> {
+            if (System.nanoTime() - last.get() < STALL_NANOS || stalled.getAndSet(true)) return;
+            try {
+                body.close();
+            } catch (IOException ignored) {
+            }
+        }, 5, 5, java.util.concurrent.TimeUnit.SECONDS);
+        try (InputStream in = body; OutputStream out = Files.newOutputStream(target)) {
             byte[] buffer = new byte[1 << 16];
             int read;
             while ((read = in.read(buffer)) > 0) {
+                last.set(System.nanoTime());
                 out.write(buffer, 0, read);
                 got += read;
                 say(what + (length > 0 ? "  " + got / (1024 * 1024) + " of " + length / (1024 * 1024) + " MB" : ""), length > 0 ? got / (float) length : -1f);
             }
+        } catch (IOException e) {
+            if (stalled.get()) throw new IOException(what + ": the download stopped.", e);
+            throw e;
+        } finally {
+            watch.shutdownNow();
         }
+        // A closed stream just ends, so a stalled or cut-off download is caught here, not passed off as finished.
+        if (stalled.get() || length > 0 && got != length) throw new IOException(what + ": the download stopped partway.");
     }
 
     private static String sha1(Path file) throws IOException {
@@ -872,13 +907,32 @@ public final class KokuhakuMac extends JPanel {
         }
     }
 
+    /** That java, if it starts: a folder left half unpacked by an older launcher has one that doesn't. */
+    private static Path runs(Path bin) {
+        if (bin == null) return null;
+        try {
+            Process p = new ProcessBuilder(bin.toString(), "-version").redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+            // Slow to answer isn't broken: a Mac can take its time the first time anything new runs.
+            if (!p.waitFor(20, java.util.concurrent.TimeUnit.SECONDS)) return bin;
+            return p.exitValue() == 0 ? bin : null;
+        } catch (IOException e) {
+            return null;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return bin;
+        }
+    }
+
     /** Java 21 and a heap that fits this Mac, written into the instance. If Java 21 can't be had, Prism's own Java runs it, as before. */
     private void ensureJava() {
         Path java = null;
         try {
             boolean arm = System.getProperty("os.arch", "").contains("aarch64");
             Path folder = data().resolve("java").resolve("kokuhaku-java-" + JAVA_VERSION + (arm ? "-arm" : "-intel"));
-            java = javaIn(folder);
+            // Unpacked beside it first, and only moved into place whole, so a cut-off unpack is never taken for Java.
+            Path fresh = folder.resolveSibling(folder.getFileName() + ".new");
+            deleteAll(fresh);
+            java = runs(javaIn(folder));
             if (java == null) {
                 Files.createDirectories(folder.getParent());
                 Path part = folder.getParent().resolve(folder.getFileName() + ".tar.gz.part");
@@ -887,10 +941,16 @@ public final class KokuhakuMac extends JPanel {
                     Files.delete(part);
                 } else {
                     say("Unpacking Java", -1f);
-                    Files.createDirectories(folder);
-                    Process tar = new ProcessBuilder("/usr/bin/tar", "-xzf", part.toString(), "-C", folder.toString()).redirectErrorStream(true).start();
+                    Files.createDirectories(fresh);
+                    Process tar = new ProcessBuilder("/usr/bin/tar", "-xzf", part.toString(), "-C", fresh.toString()).redirectErrorStream(true).start();
                     tar.getInputStream().readAllBytes();
-                    if (tar.waitFor() == 0) java = javaIn(folder);
+                    if (tar.waitFor() == 0 && runs(javaIn(fresh)) != null) {
+                        deleteAll(folder);
+                        Files.move(fresh, folder);
+                        java = javaIn(folder);
+                    } else {
+                        deleteAll(fresh);
+                    }
                     Files.delete(part);
                 }
             }
