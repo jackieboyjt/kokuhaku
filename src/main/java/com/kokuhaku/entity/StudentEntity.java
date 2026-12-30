@@ -532,7 +532,7 @@ public class StudentEntity extends PathAwareEntity {
     private void tickFacing() {
         if (facingFor == null) return;
         PlayerEntity p = facingFor;
-        if (--facingLeft <= 0 || p.isRemoved() || p.getWorld() != getWorld() || hasRoute() && !held || isSittingDown() || hasVehicle() || getPeek() != 0 || isTalking()
+        if (--facingLeft <= 0 || p.isRemoved() || p.getWorld() != getWorld() || hasRoute() && !held || getNavigation().isFollowingPath() || isSittingDown() || hasVehicle() || getPeek() != 0 || isTalking()
                 || squaredDistanceTo(p) > 32 * 32) {
             stopFacing();
             return;
@@ -622,30 +622,30 @@ public class StudentEntity extends PathAwareEntity {
         goalSelector.add(4, new LookAtEntityGoal(this, StudentEntity.class, 5f, 0.4f) {
             @Override
             public boolean canStart() {
-                return !isChatting() && !inLine() && super.canStart();
+                return !isChatting() && !inLine() && !isFacing() && super.canStart();
             }
 
             @Override
             public boolean shouldContinue() {
-                return !isChatting() && !inLine() && super.shouldContinue();
+                return !isChatting() && !inLine() && !isFacing() && super.shouldContinue();
             }
         });
         goalSelector.add(5, new WanderAroundGoal(this, 0.5, 300) {
             @Override
             public boolean canStart() {
                 // Indoors only: outside, nobody just wanders off the pavement.
-                return !hasRoute() && !isSittingDown() && !isCatchingUp() && !keptClose && !isChatting() && !inLine() && !getWorld().isSkyVisible(getBlockPos()) && super.canStart();
+                return !hasRoute() && !isSittingDown() && !isCatchingUp() && !keptClose && !isChatting() && !inLine() && !isFacing() && !getWorld().isSkyVisible(getBlockPos()) && super.canStart();
             }
         });
         goalSelector.add(6, new LookAroundGoal(this) {
             @Override
             public boolean canStart() {
-                return !isChatting() && !inLine() && super.canStart();
+                return !isChatting() && !inLine() && !isFacing() && super.canStart();
             }
 
             @Override
             public boolean shouldContinue() {
-                return !isChatting() && !inLine() && super.shouldContinue();
+                return !isChatting() && !inLine() && !isFacing() && super.shouldContinue();
             }
         });
     }

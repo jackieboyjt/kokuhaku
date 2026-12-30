@@ -699,7 +699,8 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
             matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(Mannerisms.lean(entity, age, limbPos, limbSpeed, sitting)));
         }
         if (umbrella) umbrella(entity, matrices, consumers, light, umbrellaUp);
-        float ghostBy = shape && !glitch ? shapeJitter(entity, matrices) : 0f;
+        // Not her, masked, hauling you down the hall: that's a scene of its own, held steady.
+        float ghostBy = shape && peek != StudentEntity.HAULING && !glitch ? shapeJitter(entity, matrices) : 0f;
         matrices.scale(-1f, -1f, 1f);
         matrices.scale(0.9375f, 0.9375f, 0.9375f);
         matrices.translate(0.0, -1.501, 0.0);
@@ -758,7 +759,7 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
             heldItems.renderItem(entity, held, ModelTransformationMode.THIRD_PERSON_RIGHT_HAND, false, matrices, consumers, light);
             matrices.pop();
         }
-        float glow = youItself || glitch ? 0f : eyeGlow(entity, shape, inTown || shape, exactly, age);
+        float glow = youItself || glitch ? 0f : eyeGlow(entity, shape, inTown || shape && peek != StudentEntity.HAULING, exactly, age);
         if (glow > 0.003f) eyesInTheDark(matrices, consumers, skinTexture, glow);
         matrices.pop();
         if (endRoom && JumpscareScreen.hearts) renderHearts(entity, matrices, consumers, age);

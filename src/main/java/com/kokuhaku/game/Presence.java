@@ -120,6 +120,8 @@ public final class Presence {
         List<StudentEntity> flagged = new ArrayList<>();
         for (StudentEntity e : server.getOverworld().getEntitiesByType(Kokuhaku.STUDENT, e -> e.getPeek() == 0 && !com.kokuhaku.world.MenuRoom.holds(e) && !Townsfolk.isOne(e))) {
             int mine = dev && devGirls.contains(e.getSkin()) ? flags(devWeek, true) : who.contains(e.getSkin()) ? flags : 0;
+            // Out with you after dark, on a date, she's only a girl you're seeing.
+            if (!dev && e.getSkin() == s.dating) mine &= ~StudentEntity.EYES;
             e.setPresence(mine);
             if (mine != 0) flagged.add(e);
         }
@@ -129,7 +131,7 @@ public final class Presence {
     /** Free to turn round to you: standing about, doing nothing in particular, and nothing else has her. */
     private static boolean free(StudentEntity e) {
         return !e.hasRoute() && !e.isSittingDown() && !e.isChatting() && !e.isSpeaking() && !e.isTalking() && !e.isHeld() && !e.isKeptClose()
-                && !e.isStaring() && !e.isFacing() && e.doing() == StudentEntity.NOTHING && !e.isAiDisabled() && !e.hasVehicle() && !e.isCatchingUp();
+                && !e.isStaring() && !e.isFacing() && !e.inLine() && e.doing() == StudentEntity.NOTHING && !e.isAiDisabled() && !e.hasVehicle() && !e.isCatchingUp();
     }
 
     private static boolean behind(ServerPlayerEntity p, StudentEntity e) {

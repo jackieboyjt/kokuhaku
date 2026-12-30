@@ -960,7 +960,7 @@ public final class Mannerisms {
     }
 
     /** An ordinary look at you: how often there's a chance of one, one in how many, how long, how near you are, and how far a neck turns. */
-    private static final int GLANCE_YOU_SLOT = 330, GLANCE_YOU_ONE_IN = 6, GLANCE_YOU_LENGTH = 34;
+    private static final int GLANCE_YOU_SLOT = 330, GLANCE_YOU_ONE_IN = 8, GLANCE_YOU_LENGTH = 34;
     private static final double GLANCE_YOU_REACH = 10;
     private static final float NECK_LIMIT = 75f;
     /**
@@ -968,7 +968,7 @@ public final class Mannerisms {
      * it, how much longer she does, and how quickly it's dropped. Then how far her head goes over, past where a neck
      * goes, how long that takes, and how far round she'll turn her head to keep you in it.
      */
-    private static final int LINGER_SLOT = 280, LINGER_ONE_IN = 3, LINGER_IN = 14, LINGER_NORMAL = 26, LINGER_OVER = 64, LINGER_DROP = 3;
+    private static final int LINGER_SLOT = 280, LINGER_ONE_IN = 4, LINGER_IN = 14, LINGER_NORMAL = 26, LINGER_OVER = 64, LINGER_DROP = 3;
     private static final double LINGER_REACH = 16;
     private static final float BENT = 1.2f, BEND_TICKS = 55f, LINGER_NECK = 98f;
 
