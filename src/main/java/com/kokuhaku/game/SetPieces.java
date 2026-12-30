@@ -14,13 +14,17 @@ import net.minecraft.network.PacketByteBuf;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.PersistentState;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Consumer;
 
 /**
@@ -43,6 +47,26 @@ public final class SetPieces {
     static final Random RANDOM = new Random();
 
     private SetPieces() {
+    }
+
+    /** Called once, from ScareDirector.init: the client's answers (Net.SET_PIECE_BACK). */
+    static void init() {
+        ServerPlayNetworking.registerGlobalReceiver(Net.SET_PIECE_BACK, (server, player, handler, buf, sender) -> {
+            int kind = buf.readVarInt();
+            server.execute(() -> back(player, kind));
+        });
+    }
+
+    /** The client's answer: the crash couldn't be shown (a menu was open), or the photo's been found in the bag. */
+    private static void back(ServerPlayerEntity p, int kind) {
+        RunState s = RunManager.state(p.server);
+        if (s == null || !s.started) return;
+        switch (kind) {
+            case CRASH -> FakeCrash.couldNot(p, s);
+            case PHOTO_ARM -> SleepPhoto.found(p, s);
+            default -> {
+            }
+        }
     }
 
     /** A new run, or the same one loaded again. */
@@ -148,6 +172,9 @@ public final class SetPieces {
         for (StudentEntity e : world.getEntitiesByType(Kokuhaku.STUDENT, e -> e.getCommandTags().contains(TAG))) {
             if (!WindowFace.owns(e)) e.discard();
         }
+        // And any light left out by one: a crash, or the server stopping in the middle of it.
+        Memory m = memory(server);
+        if (m.lights.removeIf(pos -> !WindowFace.lit(BlockPos.fromLong(pos)) && WindowFace.unlight(world, BlockPos.fromLong(pos)))) m.markDirty();
     }
 
     // ------------------------------------------------------------------------------------------ once a run
@@ -156,12 +183,27 @@ public final class SetPieces {
     static final class Memory extends PersistentState {
         long seed;
         final Set<String> done = new HashSet<>();
+        /** The scare director's books (ScareDirector): day, points spent that day, world time of the last scare. */
+        final Map<UUID, long[]> books = new HashMap<>();
+        /** Light blocks put out for a set piece and not yet taken away (WindowFace), whatever run they were from. */
+        final Set<Long> lights = new HashSet<>();
 
         static Memory read(NbtCompound nbt) {
             Memory m = new Memory();
             m.seed = nbt.getLong("Seed");
             NbtList list = nbt.getList("Done", NbtElement.STRING_TYPE);
             for (int i = 0; i < list.size(); i++) m.done.add(list.getString(i));
+            // Older saves have neither of these: nothing kept, nothing left out.
+            NbtCompound books = nbt.getCompound("Books");
+            for (String key : books.getKeys()) {
+                long[] b = books.getLongArray(key);
+                if (b.length != 3) continue;
+                try {
+                    m.books.put(UUID.fromString(key), b);
+                } catch (IllegalArgumentException ignored) {
+                }
+            }
+            for (long pos : nbt.getLongArray("Lights")) m.lights.add(pos);
             return m;
         }
 
@@ -171,8 +213,20 @@ public final class SetPieces {
             NbtList list = new NbtList();
             for (String d : done) list.add(NbtString.of(d));
             nbt.put("Done", list);
+            NbtCompound books = new NbtCompound();
+            for (Map.Entry<UUID, long[]> e : this.books.entrySet()) books.putLongArray(e.getKey().toString(), e.getValue());
+            nbt.put("Books", books);
+            long[] lit = new long[lights.size()];
+            int i = 0;
+            for (long pos : lights) lit[i++] = pos;
+            nbt.putLongArray("Lights", lit);
             return nbt;
         }
+    }
+
+    /** The memory without asking which run it's for: only for what outlasts a run, like the lights. */
+    static Memory memory(MinecraftServer server) {
+        return server.getOverworld().getPersistentStateManager().getOrCreate(Memory::read, Memory::new, "kokuhaku_set_pieces");
     }
 
     static Memory memory(MinecraftServer server, RunState s) {
@@ -181,6 +235,7 @@ public final class SetPieces {
             // Another run in the same world: none of the last one's counts.
             m.seed = s.seed;
             m.done.clear();
+            m.books.clear();
             m.markDirty();
         }
         return m;
@@ -200,6 +255,11 @@ public final class SetPieces {
         int n = 0;
         while (done(p, s, n == 0 ? what : what + (n + 1))) n++;
         return n;
+    }
+
+    static void unmark(ServerPlayerEntity p, RunState s, String what) {
+        Memory m = memory(p.server, s);
+        if (m.done.remove(what + ":" + p.getUuid())) m.markDirty();
     }
 
     static void markCount(ServerPlayerEntity p, RunState s, String what) {

@@ -13,6 +13,7 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.ChunkSectionPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
@@ -29,6 +30,9 @@ import java.util.Set;
  * few ticks later the glass is empty. If you never look, she's gone anyway, and you never knew.
  *
  * Not in the first week (but from day four on Insane), never more than once a night, a few times a month at most.
+ *
+ * She's a real figure in the shared world, so she's only for you: never while anyone else is near enough or can see
+ * that window, and she's gone the moment someone else comes close or looks her way.
  */
 final class WindowFace {
     /** How near and far the window can be, and how far round from where you're looking it has to be to start. */
@@ -44,6 +48,8 @@ final class WindowFace {
     /** A second's chance of it, at home at night, before the director's rate. */
     private static final float CHANCE = 1f / 400f;
     private static final int LIGHT = 4;
+    /** Anyone else this near the spot, or able to see it from further off, and she isn't there. */
+    private static final double OTHERS_NEAR = 16, OTHERS_SEE = 48;
 
     private static final class Watch {
         final ServerPlayerEntity p;
@@ -98,6 +104,10 @@ final class WindowFace {
             return false;
         }
         Vec3d at = spot.at();
+        if (othersAround(p, at.add(0, eyeHeight, 0))) {
+            her.discard();
+            return false;
+        }
         Vec3d to = p.getEyePos().subtract(at.add(0, eyeHeight, 0));
         float yaw = (float) (Math.toDegrees(Math.atan2(to.z, to.x)) - 90);
         float pitch = (float) -Math.toDegrees(Math.atan2(to.y, to.horizontalLength()));
@@ -118,6 +128,9 @@ final class WindowFace {
         if (world.getBlockState(light).isAir()) {
             world.setBlockState(light, Blocks.LIGHT.getDefaultState().with(LightBlock.LEVEL_15, LIGHT));
             watch.light = light;
+            // Written down with the world, so a crash or a stop in the middle can't leave it out there for good.
+            SetPieces.Memory m = SetPieces.memory(p.server);
+            if (m.lights.add(light.asLong())) m.markDirty();
         }
         nights.add(p.getUuid() + ":" + s.day);
         SetPieces.markCount(p, s, "window");
@@ -126,6 +139,33 @@ final class WindowFace {
     }
 
     private record Spot(BlockPos glass, Vec3d at) {
+    }
+
+    /** Anyone but you near enough to the spot to notice her, or with a clear line to her from further off. */
+    private static boolean othersAround(ServerPlayerEntity p, Vec3d face) {
+        ServerWorld world = p.getServerWorld();
+        for (ServerPlayerEntity o : world.getPlayers()) {
+            if (o == p || o.isRemoved()) continue;
+            double d = o.getEyePos().distanceTo(face);
+            if (d < OTHERS_NEAR) return true;
+            if (d > OTHERS_SEE) continue;
+            // Straight at her, or only the glass (or something right by her) in the way.
+            BlockHitResult hit = world.raycast(new RaycastContext(o.getEyePos(), face, RaycastContext.ShapeType.VISUAL, RaycastContext.FluidHandling.NONE, o));
+            if (hit.getType() == HitResult.Type.MISS || hit.getPos().squaredDistanceTo(face) < 4.0) return true;
+        }
+        return false;
+    }
+
+    /** This light is the one out now, for the watch that's on. */
+    static boolean lit(BlockPos pos) {
+        return watch != null && pos.equals(watch.light);
+    }
+
+    /** Takes a light left out by a set piece away. False if its chunk isn't loaded, so it's tried again later. */
+    static boolean unlight(ServerWorld world, BlockPos pos) {
+        if (!world.isChunkLoaded(ChunkSectionPos.getSectionCoord(pos.getX()), ChunkSectionPos.getSectionCoord(pos.getZ()))) return false;
+        if (world.getBlockState(pos).isOf(Blocks.LIGHT)) world.setBlockState(pos, Blocks.AIR.getDefaultState());
+        return true;
     }
 
     /** A pane of glass in this house, in sight, off to one side of where you're looking, with room outside it for her. */
@@ -200,8 +240,9 @@ final class WindowFace {
             if (w.age - w.seenAt >= STAYS[ScareDirector.level(p).ordinal()]) vanish();
             return;
         }
-        // Left the house, a scene started, or she's waited long enough: gone without ever being seen.
-        if (w.age > WAITS || RunManager.inOwnScene(p) || w.age % 20 == 0 && !RunManager.isHomeNow(p, s)) {
+        // Left the house, a scene started, someone else came by, or she's waited long enough: gone without ever being seen.
+        if (w.age > WAITS || RunManager.inOwnScene(p) || w.age % 10 == 0 && othersAround(p, w.her.getEyePos())
+                || w.age % 20 == 0 && !RunManager.isHomeNow(p, s)) {
             vanish();
             return;
         }
@@ -234,6 +275,8 @@ final class WindowFace {
         if (w.light != null) {
             ServerWorld world = (ServerWorld) w.her.getWorld();
             if (world.getBlockState(w.light).isOf(Blocks.LIGHT)) world.setBlockState(w.light, Blocks.AIR.getDefaultState());
+            SetPieces.Memory m = SetPieces.memory(world.getServer());
+            if (m.lights.remove(w.light.asLong())) m.markDirty();
         }
     }
 }

@@ -33,6 +33,9 @@ import java.util.UUID;
  * <li>A budget for the day: points by week, plus more on harder difficulties, doubled on Insane and halved on Calm.
  *     SCARE costs 1, JUMPSCARE 2, SET_PIECE 3. AMBIENT is free.</li>
  * </ul>
+ * The day's spending and the time of the last scare are kept with the world (SetPieces.Memory), on the world's own
+ * clock, so saving and loading again, or leaving and rejoining, doesn't give anyone a fresh budget or skip the gap.
+ *
  * mayFire never spends anything; fired does. Call fired only when the scare really played. {@link #rate} is a
  * multiplier (about 0.2 to 4.5) for your own chance rolls, so they scale the same way the budget does.
  *
@@ -103,6 +106,7 @@ public final class ScareDirector {
 
     /** Called once, from Kokuhaku.onInitialize. */
     public static void init() {
+        SetPieces.init();
         ServerPlayNetworking.registerGlobalReceiver(Net.SCARES, (server, player, handler, buf, sender) -> {
             int level = buf.readVarInt();
             UUID id = player.getUuid();
@@ -170,7 +174,7 @@ public final class ScareDirector {
         Level level = level(p);
         if (RunManager.hushed(p) && !(kind == Kind.AMBIENT && level == Level.INSANE)) return false;
         Book b = book(p, s);
-        long now = p.server.getTicks();
+        long now = now(p);
         if (kind == Kind.AMBIENT) {
             long last = b.lastOf.getOrDefault(Kind.AMBIENT, Long.MIN_VALUE / 2);
             return now - last >= (long) (kind.gapSeconds * 20 * level.gap);
@@ -185,11 +189,14 @@ public final class ScareDirector {
         if (p == null || p.server == null) return;
         RunState s = RunManager.state(p.server);
         Book b = book(p, s);
-        long now = p.server.getTicks();
+        long now = now(p);
         b.lastOf.put(kind, now);
         if (kind != Kind.AMBIENT) {
             b.last = now;
             b.spent += kind.cost;
+            SetPieces.Memory m = SetPieces.memory(p.server, s);
+            m.books.put(p.getUuid(), new long[]{b.day, b.spent, b.last});
+            m.markDirty();
         }
         if (kind.big()) RunManager.hush(p, 0);
         Kokuhaku.LOG.info("Scare director: {} on {} (day {}, {} of {} spent, {})", kind, p.getGameProfile().getName(), s.day, b.spent, budget(p, s), level(p));
@@ -197,8 +204,25 @@ public final class ScareDirector {
         if (kind.big()) FakeCrash.afterBigScare(p, s);
     }
 
+    /** The world's own clock: saved with it, so it carries on from where it was after a reload. */
+    private static long now(ServerPlayerEntity p) {
+        return p.server.getOverworld().getTime();
+    }
+
     private static Book book(ServerPlayerEntity p, RunState s) {
-        Book b = books.computeIfAbsent(p.getUuid(), k -> new Book());
+        Book b = books.get(p.getUuid());
+        if (b == null) {
+            b = new Book();
+            // What was kept with the world, from before a reload or a rejoin.
+            long[] kept = SetPieces.memory(p.server, s).books.get(p.getUuid());
+            if (kept != null && kept.length == 3) {
+                b.day = (int) kept[0];
+                b.spent = (int) kept[1];
+                // Never in the future: a world time that went backwards (an edited save) mustn't stop everything.
+                b.last = Math.min(kept[2], now(p));
+            }
+            books.put(p.getUuid(), b);
+        }
         if (b.day != s.day) {
             b.day = s.day;
             b.spent = 0;
