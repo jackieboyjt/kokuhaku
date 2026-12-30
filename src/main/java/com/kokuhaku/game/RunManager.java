@@ -248,6 +248,7 @@ public final class RunManager {
         HomeChanges.clear();
         Keepsakes.clear();
         Fixation.clear();
+        Presence.clear();
         Living.clear();
         Gossip.clear();
         Investigation.clear();
@@ -1292,6 +1293,7 @@ public final class RunManager {
         Keepsakes.tick(s, living(server), !transitioning, ticks);
         Weekends.tick(server, s, living(server), ticks);
         Fixation.tick(s, living(server), !transitioning, ticks);
+        Presence.tick(server, s, living(server), !transitioning, ticks);
         // Only the living keep you company: a watcher or a ghost at your shoulder doesn't count.
         Grab.tick(s, living(server), living(server), !transitioning, ticks);
         Storm.tick(s, living(server), !transitioning, ticks);
@@ -4110,6 +4112,8 @@ public final class RunManager {
         switch (System.getenv("KOKUHAKU_STAGE")) {
             case "railmap" -> later(60, () -> RailSurvey.run(p.getServerWorld(), town));
             case "fx" -> later(60, () -> Fx.dev(p, s));
+            case "v2presence" -> later(100, () -> Presence.dev(p, s));
+            case "v2figure" -> later(100, () -> Presence.devFigure(p, s));
             case "rides" -> later(60, () -> Stations.devRides(p, s));
             case "weekend" -> later(60, () -> Weekends.dev(p, s));
             case "clues" -> later(60, () -> Clues.dev(p, s));
