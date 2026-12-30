@@ -63,6 +63,16 @@ public final class Endings {
                 "Your arm has almost stopped shaking.");
     }
 
+    /** You said you'd stay, on the last day of the month, with the bat still in her hand. Not a month in her house: a minute. */
+    static String tooLate(RunState s) {
+        String name = Roster.get(s.livingWith >= 0 ? s.livingWith : s.freeYandere()).firstName();
+        return "Stay\n\n"
+                + "You said it on the last day of the month, on the floor, with your hands tied.\n"
+                + name + " didn't need a month. She'd had you since the note.\n"
+                + "\"Tomorrow,\" she says, \"we'll tell everyone.\"\n"
+                + "There's nobody left to tell.";
+    }
+
     /** You got out. It took everything. */
     static String escaped(RunState s) {
         return secret(7, "Trapped",

@@ -184,6 +184,8 @@ public final class RunManager {
         curfewLastAt.clear();
         hushUntil.clear();
         // A run before this one in the same game: none of it carries over.
+        devStaged = false;
+        devRoomSeen = false;
         friendCameToday = false;
         peekedOn = 0;
         peekTries = 0;
@@ -985,6 +987,8 @@ public final class RunManager {
                 announce(player, "", "This isn't your bed.", 0);
             } else if (s.minute < Schedule.AFTER_SCHOOL && !(s.devoted && !Schedule.isSchoolDay(s.day))) {
                 announce(player, "", "You're not tired yet. Maybe after school.", 0);
+            } else if (Kept.drugged(s)) {
+                announce(player, "", "She's out cold. Tonight's the only night.", 0);
             } else if (s.status == RunState.Status.PLAYING) {
                 intoBed(player, s);
             }
@@ -2349,7 +2353,8 @@ public final class RunManager {
             Runnable walk = () -> {
                 if (called[0]) return;
                 called[0] = true;
-                if (!fromWard && !DEV_NO_WALK && !transitioning && Schedule.isSchoolDay(s.day) && s.day <= Schedule.DAYS) callDownstairs(p, s);
+                // Woken at a friend's: nobody's calling up the stairs of a house across town.
+                if (!fromWard && !awayLastNight && !DEV_NO_WALK && !transitioning && Schedule.isSchoolDay(s.day) && s.day <= Schedule.DAYS) callDownstairs(p, s);
             };
             String note = Living.active(s) ? null : Whispers.morningNote(s);
             if (s.devoted && !s.bonk) {
@@ -2388,6 +2393,9 @@ public final class RunManager {
             if (!dropHint.isEmpty()) announce(p, "", dropHint, 0);
             if (!s.found.contains(0) && !Living.active(s)) announce(p, "", "Something's waiting in shoe locker " + s.lockers[slot(s, p)] + " at school.", 0);
             else if (s.lockerDue || s.mystery().clues.stream().anyMatch(c -> c.kind() == Kind.NOTE && c.day() == s.day)) announce(p, "", "You get the feeling you should check your locker.", 0);
+            if (!devStaged && System.getenv("KOKUHAKU_STAGE") != null && (System.getenv("KOKUHAKU_CAR") != null || System.getenv("KOKUHAKU_ASK") != null || System.getenv("KOKUHAKU_SLEEPOVER") != null)) {
+                Kokuhaku.LOG.warn("Dev: KOKUHAKU_STAGE={} skipped: KOKUHAKU_CAR, ASK or SLEEPOVER is set and goes first", System.getenv("KOKUHAKU_STAGE"));
+            }
             if (!devStaged && System.getenv("KOKUHAKU_CAR") != null) {
                 devStaged = true;
                 later(60, () -> Traffic.devRoad(p));
@@ -2540,7 +2548,7 @@ public final class RunManager {
         Clue held = s.mystery().clues.stream().filter(c -> c.witness() == victim && !s.found.contains(c.id()) && !s.burned.contains(c.id())).findFirst().orElse(null);
         ServerWorld world = server.getOverworld();
         if (held != null) {
-            BlockPos at = s.difficulty.ordinal() < 2 ? scene : town.graph.pos(home.inside()).add(1, 0, 1);
+            BlockPos at = s.difficulty.ordinal() < 2 ? scene : Spots.evidence(world, home, town.graph.pos(home.inside()));
             world.setBlockState(at, ModBlocks.EVIDENCE.getDefaultState());
             evidence.put(at, held.id());
             s.evidence.put(at, held.id());
@@ -3071,6 +3079,11 @@ public final class RunManager {
         nightNews.removeIf(line -> line.startsWith(p.getGameProfile().getName() + " "));
         Living.begin(p, s);
         if (s.status == RunState.Status.PLAYING) newDay(p.server, s);
+    }
+
+    /** It's over, and not in your favour: no her to show, just the words. */
+    static void endLost(MinecraftServer server, RunState s, String text) {
+        end(server, s, 0, text);
     }
 
     /** It's over one way or another: a secret ending, and back to the menu. */
