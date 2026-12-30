@@ -133,6 +133,10 @@ public class KokuhakuClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(com.kokuhaku.client.Mannerisms::tick);
         ClientTickEvents.END_CLIENT_TICK.register(com.kokuhaku.client.SkiParty::tick);
         ClientTickEvents.END_CLIENT_TICK.register(com.kokuhaku.client.VoicePlayer::tick);
+        // Photosensitive mode: no sky flashing white with the lightning (the storm's bolts are real ones).
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (com.kokuhaku.client.GameSettings.photosafe && client.world != null && client.world.getLightningTicksLeft() > 0) client.world.setLightningTicksLeft(0);
+        });
         WorldRenderEvents.END.register(context -> com.kokuhaku.client.PhotoAlbum.frameDrawn());
         WorldRenderEvents.END.register(context -> com.kokuhaku.client.FilmLook.worldDrawn());
         // The film look's shaders come from resources, so a reload (F3+T, a pack switched) builds them again.
