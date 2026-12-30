@@ -56,7 +56,7 @@ final class TunnelWalk {
         Vec3d lastStep, lastPos;
         int ticks, still, phase, lookedAt, runFrom = -1;
         double closer = BEHIND;
-        boolean entered;
+        boolean entered, whispered;
         final boolean[] said = new boolean[8];
 
         Scare(ServerPlayerEntity p, boolean momo, boolean south) {
@@ -89,6 +89,18 @@ final class TunnelWalk {
     static boolean active() {
         for (Scare sc : scares.values()) if (sc.momo) return true;
         return false;
+    }
+
+    /**
+     * How bad it is in the tunnel for this player, 0 to 1, for the drone (see Atmosphere): the steps closing in, and
+     * worst of all once they run. -1 if nothing's in there with them.
+     */
+    static float dread(ServerPlayerEntity p) {
+        Scare sc = scares.get(p.getUuid());
+        if (sc == null || sc.momo || !sc.entered) return -1;
+        if (sc.runFrom >= 0) return 1f;
+        float steps = (float) MathHelper.clamp((BEHIND - sc.closer) / (BEHIND - CLOSE), 0, 1);
+        return MathHelper.clamp(0.15f + dark.size() * 0.04f + steps * 0.5f + (sc.figure != null ? 0.2f : 0f), 0f, 0.9f);
     }
 
     static boolean in(Vec3d at) {
@@ -156,7 +168,8 @@ final class TunnelWalk {
             if (last != null && last == night) continue;
             tonight.put(p.getUuid(), night);
             boolean forced = "tunnel".equals(System.getenv("KOKUHAKU_STAGE"));
-            if (!forced && firstDone && RANDOM.nextFloat() > CHANCE) continue;
+            // More often as the month wears on.
+            if (!forced && firstDone && RANDOM.nextFloat() > CHANCE + 0.08f * Atmosphere.week(s)) continue;
             firstDone = true;
             boolean south = p.getZ() < (NORTH + SOUTH) / 2.0;
             Kokuhaku.LOG.info("Tunnel: something's in the tunnel with {} on day {} going {}", p.getGameProfile().getName(), s.day, south ? "south" : "north");
@@ -197,6 +210,12 @@ final class TunnelWalk {
             end(sc, false);
             return;
         }
+        // Something else has you now (a grab under the roof, a chase, someone talking to you): this lets go.
+        // Momo's walk keeps you busy itself, so only the scare on your own gives way.
+        if (!sc.momo && otherwiseTaken(p)) {
+            end(sc, false);
+            return;
+        }
         double at = along(sc);
         boolean out = !in(p.getPos());
         if (!out) sc.entered = true;
@@ -234,10 +253,16 @@ final class TunnelWalk {
         }
         lines(sc, s, at);
         figure(sc, s, at);
+        // Running, with them running behind you: your heart, the whole way out.
+        if (sc.runFrom >= 0 && (sc.ticks - sc.runFrom) % 90 == 0) Sfx.heartbeat(p, true);
         // Stood still long enough with them right behind you.
         if (sc.still >= STILL_CAUGHT && sc.closer <= CLOSE) {
             caught(sc, s);
         }
+    }
+
+    private static boolean otherwiseTaken(ServerPlayerEntity p) {
+        return RunManager.inOwnScene(p) || Talk.waiting(p) || Chase.active(p);
     }
 
     /** Back along the tunnel the way you came, not behind wherever you happen to be looking. */
@@ -266,13 +291,22 @@ final class TunnelWalk {
         if (at > 0.3 && dark.size() >= 2) say(sc, 0, "Behind you the lights are going out, one at a time.");
         if (at > 0.45) say(sc, 1, "Your footsteps come back off the tiles a beat late. Then there are more of them than yours.");
         if (sc.still > STILL_CLOSER + 20) say(sc, 2, "You stopped. The steps behind you didn't, quite. They're closer now.");
-        if (sc.still > STILL_CAUGHT / 2 && sc.closer <= CLOSE + 0.5) say(sc, 3, "Breathing, just behind your ear. Move.");
+        if (sc.still > STILL_CAUGHT / 2 && sc.closer <= CLOSE + 0.5 && !sc.said[3]) {
+            say(sc, 3, "Breathing, just behind your ear. Move.");
+            Sfx.behind(sc.p, com.kokuhaku.ModSounds.BREATH_CLOSE, CLOSE * 0.6, 0.9f);
+            Frights.closing(sc.p, s, 0.9f, STILL_CAUGHT / 2 + 20);
+        }
     }
 
     /** At the end you came in by, under the last light: someone, facing your way. Look at her, and that light goes too. */
     private static void figure(Scare sc, RunState s, double at) {
         ServerPlayerEntity p = sc.p;
         ServerWorld world = p.getServerWorld();
+        // Before there's anyone there: something said, right behind you, from the end you came in by.
+        if (!sc.whispered && sc.phase < 2 && at > (sc.momo ? 0.47 : 0.52) && !s.mystery().yanderes.isEmpty()) {
+            sc.whispered = true;
+            Frights.whisper(p);
+        }
         if (sc.figure == null && sc.phase < 2 && at > (sc.momo ? 0.55 : 0.6) && !s.mystery().yanderes.isEmpty()) {
             double z = sc.south ? NORTH + 3.5 : SOUTH - 2.5;
             StudentEntity her = Kokuhaku.STUDENT.create(world);
@@ -303,10 +337,13 @@ final class TunnelWalk {
         Vec3d to = sc.figure.getEyePos().subtract(p.getEyePos());
         boolean looking = p.getRotationVector().dotProduct(to.normalize()) > 0.97;
         sc.lookedAt = looking ? sc.lookedAt + CHECK : 0;
+        // Looking straight at her, the picture starts to go.
+        if (looking && sc.lookedAt % 10 == 5) Frights.crackle(p, s, 0.35f + sc.lookedAt / 30f);
         if (sc.lookedAt >= 12 || sc.ticks > 20 * 40 && sc.phase == 2) {
             // The light over her goes out, and when it does there's nobody under it. Then they're coming.
             for (BlockPos lamp : lamps(world)) if (Math.abs(lamp.getZ() - sc.figure.getZ()) < 3) out(world, lamp);
             world.playSound(null, sc.figure.getBlockPos(), SoundEvents.BLOCK_STONE_STEP, SoundCategory.HOSTILE, 1f, 1.3f);
+            Fx.to(p).sound(com.kokuhaku.ModSounds.STING_SHORT, 0.8f, 0.9f).glitch(0.35f * Frights.strength(s), 6).noise(0.4f, 8).shake(0.35f, 8).send();
             sc.figure.discard();
             sc.figure = null;
             sc.phase = 3;
@@ -320,17 +357,20 @@ final class TunnelWalk {
     private static void caught(Scare sc, RunState s) {
         ServerPlayerEntity p = sc.p;
         end(sc, false);
+        if (!sc.momo && otherwiseTaken(p)) return;
         if (sc.momo) {
+            Fx.to(p).sound(com.kokuhaku.ModSounds.STING_SHORT, 1f, 1f).shake(0.7f, 12).vignette(0.6f, 40).send();
             Zones.murmur(p, "A hand on your shoulder, cold through your blazer. Momo screams, and drags you by the sleeve, and you run.");
             return;
         }
         if (!Grab.rested(s) || "tunnel".equals(System.getenv("KOKUHAKU_STAGE")) && System.getenv("KOKUHAKU_ZONE_GRAB") == null) {
-            Zones.murmur(p, "A hand on your shoulder, light as anything. When you spin round, the tunnel's empty, all the way back.");
+            // The hand, the breath at your ear, and when you spin round she's right there. Then she isn't.
+            Frights.spunRound(p, s, "A hand on your shoulder, light as anything. When you spin round, the tunnel's empty, all the way back.");
             Kokuhaku.LOG.info("Tunnel: she'd have had {} now", p.getGameProfile().getName());
             return;
         }
         Kokuhaku.LOG.info("Tunnel: she caught {} in the tunnel", p.getGameProfile().getName());
-        Grab.start(p, s);
+        Frights.faceThenGrab(p, s);
     }
 
     private static void end(Scare sc, boolean through) {

@@ -11,7 +11,6 @@ import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
@@ -47,7 +46,7 @@ final class NightTrail {
     /** The scene, in ticks from its start: you start walking, stop, see her, turn, and come back into your own eyes. */
     private static final int WALK_FROM = 20, SEE_AFTER = 24, SHE_APPEARS = 12, LOOK = 48, TURN_BEFORE_FLY = 16, FLY = 32;
     /** Then the race: a moment before she moves, how fast she comes by difficulty, and how close is too close. */
-    private static final int GRACE = 22, LONGEST_CHASE = 20 * 80, HEARTBEAT_EVERY = 14;
+    private static final int GRACE = 22, LONGEST_CHASE = 20 * 80, HEARTBEAT_EVERY = 80;
     private static final double[] HER_SPEED = {0.21, 0.225, 0.24, 0.255};
     private static final double CAUGHT = 1.3, KEEPS_UP = 18, CATCHING_UP = 1.6, HER_STEP = 1.1;
     /** In-game minutes before curfew it can still start: the whole of it, run included, takes most of an hour. */
@@ -162,6 +161,8 @@ final class NightTrail {
             }
             if (run.age == run.end) {
                 RunManager.setBusy(p, false);
+                // Yours again, and she's coming: the dread, all at once.
+                Sfx.drone(p, "drone_dread", 0.8f, 12);
                 // "Run." goes up on the screen the moment it's yours again: TrailScene puts it there itself, ahead of anything waiting.
                 run.lastStep = run.her == null ? null : run.her.getPos();
                 Shadow.saw(s, "At the ski ground after dark you followed small footprints out past the lamps. She was standing where they stopped.");
@@ -190,9 +191,15 @@ final class NightTrail {
                 run.her = her;
             }
         }
-        if (run.age == run.seen) Zones.sound(world, run.plan.her(), SoundEvents.BLOCK_SNOW_STEP, 0.5f, 0.7f);
-        if (run.age == run.turn) p.playSound(SoundEvents.ENTITY_WARDEN_HEARTBEAT, SoundCategory.MASTER, 1f, 0.8f);
-        if (run.age == run.fly + FLY / 2) p.playSound(SoundEvents.ENTITY_WARDEN_HEARTBEAT, SoundCategory.MASTER, 1f, 0.9f);
+        // Where the prints stop, a word behind you. Then she's there, further on, where there aren't any prints.
+        if (run.age == run.stop + 2) Frights.whisper(p);
+        if (run.age == run.seen) {
+            Zones.sound(world, run.plan.her(), SoundEvents.BLOCK_SNOW_STEP, 0.5f, 0.7f);
+            Sfx.drone(p, "static_loop", 0.22f, 30);
+            Frights.crackle(p, s, 0.3f);
+        }
+        if (run.age == run.turn) Sfx.heartbeat(p, false);
+        if (run.age == run.fly + FLY / 2) Sfx.heartbeat(p, true);
         if (run.testing && (run.age - WALK_FROM) % 20 == 0 && run.age >= WALK_FROM) shot(p);
         if (run.testing && (run.age == run.turn + 8 || run.age == run.fly + 10 || run.age == run.fly + 22 || run.age == run.end - 1)) shot(p);
     }
@@ -218,10 +225,17 @@ final class NightTrail {
             Kokuhaku.LOG.info("Night trail: she caught {} in the snow", p.getGameProfile().getName());
             end(run);
             if (run.testing && System.getenv("KOKUHAKU_ZONE_GRAB") == null) {
-                Zones.murmur(p, "A hand on your shoulder. (Testing: let go.)");
+                Frights.spunRound(p, s, "A hand on your shoulder. (Testing: let go.)");
                 return;
             }
-            RunManager.caughtOutside(p, s);
+            // Her face, right up against yours, and then the dark.
+            RunManager.setBusy(p, true);
+            Frights.face(p, s, 16);
+            RunManager.later(16, () -> {
+                RunManager.setBusy(p, false);
+                if (p.isDisconnected() || p.isRemoved() || RunManager.isOut(p) || s.status != RunState.Status.PLAYING) return;
+                RunManager.caughtOutside(p, s);
+            });
             return;
         }
         if (since >= GRACE && gap > 0.01) {
@@ -239,8 +253,10 @@ final class NightTrail {
             run.lastStep = from;
             Zones.sound(p.getServerWorld(), from, SoundEvents.BLOCK_SNOW_STEP, 0.9f, 0.85f + Zones.RANDOM.nextFloat() * 0.1f);
         }
-        int every = gap < 6 ? HEARTBEAT_EVERY / 2 : HEARTBEAT_EVERY;
-        if (since % every == 0) p.playSound(SoundEvents.ENTITY_WARDEN_HEARTBEAT, SoundCategory.MASTER, 1f, gap < 6 ? 1.15f : 0.95f);
+        // Your heart, a beat at a time: the sound's a few seconds long, so not too often.
+        if (since % HEARTBEAT_EVERY == 0) Sfx.heartbeat(p, gap < 9);
+        // Closing on you: the picture breaks up, worse the nearer she is.
+        if (gap < 7 && since % 16 == 0) Frights.crackle(p, s, (float) (1 - gap / 7));
     }
 
     private static void end(Run run) {

@@ -19,10 +19,8 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.Heightmap;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -42,8 +40,10 @@ final class WorldEdge {
     /** The middle of town, to head for once you're back over the map. */
     private static final double TOWN_X = -712, TOWN_Z = -120;
     private static final Map<UUID, Integer> said = new HashMap<>();
-    /** Players a wave's already coming for, so it only comes once. */
-    private static final Set<UUID> underTheWave = new HashSet<>();
+    /** Players a wave's already coming for, and the tick it came, so it only comes once. */
+    private static final Map<UUID, Integer> underTheWave = new HashMap<>();
+    /** Longer than any wave and coming round after it: past this, whatever was meant to let them go never ran. */
+    private static final int WAVE_FORGOTTEN = WAVE_TICKS + ASHORE_TICKS + 40;
     private static int ticks = 0;
 
     private WorldEdge() {
@@ -51,9 +51,11 @@ final class WorldEdge {
 
     static void tick(RunState s, List<ServerPlayerEntity> players) {
         if (++ticks % EVERY != 0) return;
+        // A wave whose ending was lost (a Save & Quit halfway through, say) doesn't keep its hold on you for good.
+        underTheWave.values().removeIf(since -> ticks - since > WAVE_FORGOTTEN);
         for (ServerPlayerEntity p : players) {
             LandShape land = Zones.land(p.getServerWorld());
-            if (land == null || p.isSpectator() || RunManager.isGhost(p) || underTheWave.contains(p.getUuid())) continue;
+            if (land == null || p.isSpectator() || RunManager.isGhost(p) || underTheWave.containsKey(p.getUuid())) continue;
             int x = p.getBlockX(), z = p.getBlockZ();
             TownMask mask = TownMask.current();
             double d = mask.distance(x, z);
@@ -90,11 +92,13 @@ final class WorldEdge {
      */
     private static void wave(RunState s, ServerPlayerEntity p, Vec3d outward) {
         UUID id = p.getUuid();
-        underTheWave.add(id);
+        underTheWave.put(id, ticks);
         ServerWorld world = p.getServerWorld();
         Kokuhaku.LOG.info("World's edge: a wave took {} at {} {}", p.getGameProfile().getName(), p.getBlockX(), p.getBlockZ());
         Vec3d from = p.getPos().add(outward.multiply(22)).add(0, 3, 0);
         RunManager.sendSceneAt(p, WAVE_SCENE, p.getEyePos(), from, WAVE_TICKS);
+        // You hear it coming before anything: the low rumble out of the dark, growing.
+        Sfx.at(p, com.kokuhaku.ModSounds.RUMBLE_SUB, from, 1f, 0.6f);
         world.playSound(null, p.getBlockPos(), SoundEvents.WEATHER_RAIN_ABOVE, SoundCategory.WEATHER, 2.5f, 0.5f);
         // It comes in from further out, a wall of spray rolling towards you, higher as it comes.
         for (int t = 0; t <= HIT; t += 2) {
@@ -120,6 +124,8 @@ final class WorldEdge {
         RunManager.later(HIT, () -> {
             if (p.isRemoved()) return;
             world.playSound(null, p.getBlockPos(), SoundEvents.ENTITY_PLAYER_SPLASH_HIGH_SPEED, SoundCategory.WEATHER, 3f, 0.5f);
+            // It hits like a wall: the whole world lurches, and the deep roar of it under everything.
+            Fx.to(p).shake(0.9f, 18, 9f).sound(com.kokuhaku.ModSounds.RUMBLE_SUB, 1f, 0.8f).send();
             // Over you and all round you, not in your eyes.
             Vec3d over = p.getPos().add(outward.multiply(1.5));
             world.spawnParticles(ParticleTypes.SPLASH, over.x, p.getY() + 2.6, over.z, 160, 2.2, 0.8, 2.2, 0.3);

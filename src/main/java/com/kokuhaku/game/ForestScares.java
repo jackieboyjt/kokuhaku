@@ -63,6 +63,12 @@ final class ForestScares {
         ticks = 0;
     }
 
+    /** Among the trees lately: time in there wears off slowly, so a gap in them doesn't count as leaving. */
+    static boolean inTrees(ServerPlayerEntity p) {
+        Visit v = visits.get(p.getUuid());
+        return v != null && v.inside > 0;
+    }
+
     /** In the box, and with trees all round, not just near the edge of it. */
     private static boolean inTheTrees(ServerPlayerEntity p) {
         if (p.getX() < WEST || p.getX() > EAST || p.getZ() < NORTH || p.getZ() > SOUTH) return false;
@@ -110,7 +116,23 @@ final class ForestScares {
     }
 
     static void tick(RunState s, List<ServerPlayerEntity> living) {
-        if (++ticks % CHECK_EVERY != 0 || !SkiSlope.mountains() || Living.active(s)) return;
+        if (++ticks % CHECK_EVERY != 0) return;
+        // Whoever's been taken, or has gone: their figure goes with them, not left standing in the trees for the rest.
+        if (!visits.isEmpty()) {
+            java.util.Set<UUID> here = new java.util.HashSet<>();
+            for (ServerPlayerEntity p : living) here.add(p.getUuid());
+            visits.entrySet().removeIf(e -> {
+                if (here.contains(e.getKey())) return false;
+                Visit v = e.getValue();
+                if (v.figure != null) v.figure.discard();
+                v.figure = null;
+                return true;
+            });
+        }
+        if (!SkiSlope.mountains() || Living.active(s)) {
+            for (Visit v : visits.values()) vanish(v, false);
+            return;
+        }
         for (ServerPlayerEntity p : living) {
             Visit v = visits.computeIfAbsent(p.getUuid(), k -> {
                 Visit fresh = new Visit();
@@ -129,14 +151,14 @@ final class ForestScares {
                 continue;
             }
             v.inside += CHECK_EVERY;
-            footsteps(p, v);
+            footsteps(p, s, v);
             figure(p, s, v);
             clearing(p, s, v);
         }
     }
 
     /** Your steps, a moment late and from behind you. When you stop, there's one more. */
-    private static void footsteps(ServerPlayerEntity p, Visit v) {
+    private static void footsteps(ServerPlayerEntity p, RunState s, Visit v) {
         Vec3d now = p.getPos();
         boolean moving = v.lastPos != null && v.lastPos.squaredDistanceTo(now) > 0.04;
         v.lastPos = now;
@@ -159,10 +181,13 @@ final class ForestScares {
                 step(p);
             }
         } else if ((v.stoppedFor += CHECK_EVERY) >= STOPPED_TICKS || ticks > v.echoUntil) {
-            // You stopped. So did they. Nearly.
+            // You stopped. So did they. Nearly. And later in the month, whoever it is is breathing.
             step(p);
+            if (Frights.late(s) && RANDOM.nextInt(2) == 0) RunManager.later(ECHO_DELAY + 24, () -> {
+                if (!p.isDisconnected()) Sfx.behind(p, com.kokuhaku.ModSounds.BREATH_CLOSE, BEHIND * 0.6, 0.55f);
+            });
             v.echoUntil = 0;
-            v.nextSteps = ticks + STEPS_FROM + RANDOM.nextInt(STEPS_MORE);
+            v.nextSteps = ticks + (int) ((STEPS_FROM + RANDOM.nextInt(STEPS_MORE)) * (1 - 0.12 * Atmosphere.week(s)));
         }
     }
 
@@ -177,7 +202,8 @@ final class ForestScares {
         if (v.figure == null) {
             boolean dusk = s.minute >= Schedule.EVENING || s.minute < 5 * 60;
             if (ticks < v.nextFigure || s.mystery().yanderes.isEmpty()) return;
-            if (!dusk && !TESTING && RANDOM.nextInt(3) != 0) {
+            // In daylight she mostly doesn't; by the end of the month she mostly does.
+            if (!dusk && !TESTING && RANDOM.nextInt(6) >= 2 + Atmosphere.week(s)) {
                 // Not this time. In daylight she mostly doesn't, so wait a while before asking again.
                 v.nextFigure = ticks + FIGURE_FROM / 2 + RANDOM.nextInt(FIGURE_MORE / 2);
                 return;
@@ -203,6 +229,8 @@ final class ForestScares {
             v.figureSince = ticks;
             v.lookedFor = 0;
             Shadow.saw(s, "She followed you into the trees, and stood where you'd see her if you didn't look straight at her.");
+            // A word behind you, before you've seen her ahead.
+            Frights.whisper(p);
             Kokuhaku.LOG.info("Someone between the trees at {} {} {}", (int) x, y, (int) z);
             return;
         }
@@ -214,6 +242,7 @@ final class ForestScares {
         float facing = (float) (Math.toDegrees(Math.atan2(p.getZ() - v.figure.getZ(), p.getX() - v.figure.getX())) - 90);
         v.figure.setHeadYaw(facing);
         v.figure.setBodyYaw(facing);
+        if (v.lookedFor >= 10 || distance < FIGURE_NEAR) Frights.crackle(p, s, distance < FIGURE_NEAR ? 0.8f : 0.45f);
         if (v.lookedFor >= 10 || distance < FIGURE_NEAR || ticks - v.figureSince > FIGURE_LASTS) vanish(v, true);
     }
 
@@ -261,6 +290,8 @@ final class ForestScares {
         if (clearingAt == null || s.clearingSeen || p.getPos().squaredDistanceTo(Vec3d.ofBottomCenter(clearingAt)) > CLEARING_REACH * CLEARING_REACH) return;
         s.clearingSeen = true;
         s.markDirty();
+        Frights.closing(p, s, 0.6f, 160);
+        Sfx.near(p, com.kokuhaku.ModSounds.TINNITUS, 0.3f, 0.9f);
         Shadow.saw(s, "She comes to the clearing most nights. She keeps the candles going.");
         Talk.say(p, "In the clearing", "A ring of candles, still burning. On the stump, photos, a lot of them. Every one of them is you. The newest is from today, from behind, on this path.",
                 Talk.option("Take one.", q -> {

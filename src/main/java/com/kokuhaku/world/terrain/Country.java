@@ -505,21 +505,24 @@ public final class Country {
         Direction along = heading(w, i);
         Direction side = along.rotateYClockwise();
         int x = (int) Math.floor(w.xs[i] + side.getOffsetX() * 2.6), z = (int) Math.floor(w.zs[i] + side.getOffsetZ() * 2.6);
-        if (!plot.in(x, z) || hamlet(x, z) != null || mask.kept(x >> 4, z >> 4)) return;
+        // Its boards stand a block either side of the post along the path, and either can be over a chunk's edge:
+        // each chunk the post or a board is in puts in its own pieces, and the plot drops the rest.
+        Direction toward = start ? along : along.getOpposite();
+        Direction face = toward.getOpposite();
+        boolean mine = plot.in(x, z) || plot.in(x + face.getOffsetX(), z + face.getOffsetZ()) || plot.in(x + toward.getOffsetX(), z + toward.getOffsetZ());
+        if (!mine || hamlet(x, z) != null || mask.kept(x >> 4, z >> 4)) return;
         int y = land.top(x, z) + 1;
         plot.set(x, y, z, Blocks.STRIPPED_DARK_OAK_LOG.getDefaultState());
         plot.set(x, y + 1, z, Blocks.DARK_OAK_FENCE.getDefaultState());
         plot.set(x, y + 2, z, Blocks.DARK_OAK_FENCE.getDefaultState());
         // Read facing back down the path toward whoever's coming: where it goes on to, and where it came from.
-        Direction toward = start ? along : along.getOpposite();
         String[] ahead = (start ? w.toSign : w.fromSign).split("\\|"), behind = (start ? w.fromSign : w.toSign).split("\\|");
         // Pale boards: the kana come out thin and small, and dark wood swallowed them.
         BlockState board = Blocks.BIRCH_WALL_SIGN.getDefaultState();
-        Direction face = toward.getOpposite();
         plot.sign(x + face.getOffsetX(), y + 2, z + face.getOffsetZ(), face, board, arrow(face, toward) + " " + ahead[0], ahead.length > 1 ? ahead[1] : "");
         plot.sign(x + toward.getOffsetX(), y + 2, z + toward.getOffsetZ(), toward, board, arrow(toward, face) + " " + behind[0], behind.length > 1 ? behind[1] : "");
         plot.set(x, y + 3, z, Blocks.DARK_OAK_SLAB.getDefaultState());
-        LOG.info("Country: signpost for {} at {} {} {}", w.name, x, y, z);
+        if (plot.in(x, z)) LOG.info("Country: signpost for {} at {} {} {}", w.name, x, y, z);
     }
 
     /** The arrow on a board read from the side it faces, for a way that goes off in the given direction. */

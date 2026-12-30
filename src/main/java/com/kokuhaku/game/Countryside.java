@@ -116,6 +116,11 @@ public final class Countryside {
         ServerEntityEvents.ENTITY_LOAD.register((e, world) -> {
             if (ours(e) && !mine.contains(e.getUuid())) stray.add(e);
         });
+        // Gone with its chunk (or any other way): forget it now, not when its place next thinks, so if the chunk
+        // comes straight back the copy saved in it is swept up as a stray rather than standing beside its replacement.
+        ServerEntityEvents.ENTITY_UNLOAD.register((e, world) -> {
+            if (ours(e)) mine.remove(e.getUuid());
+        });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             live.clear();
             mine.clear();
@@ -555,6 +560,21 @@ public final class Countryside {
         }
     }
 
+    /**
+     * One of ours that's gone from the world without us: unloaded with its chunk, most likely, and saved to disk.
+     * It's no longer ours, so if that chunk comes back with it in, it's swept up as a stray rather than standing
+     * there beside whoever we make in its place.
+     */
+    private static <T extends Entity> T forget(T e) {
+        mine.remove(e.getUuid());
+        return null;
+    }
+
+    /** Somewhere loaded, so a new arrival isn't put down in a chunk that's about to be saved with them in it. */
+    private static boolean loaded(ServerWorld world, Vec3d at) {
+        return world.getChunkManager().isChunkLoaded(MathHelper.floor(at.x) >> 4, MathHelper.floor(at.z) >> 4);
+    }
+
     // ================================================================== everyone
 
     private abstract static class Actor {
@@ -605,7 +625,7 @@ public final class Countryside {
 
         @Override
         void think(RunState s, int minute) {
-            if (e != null && e.isRemoved()) e = null;
+            if (e != null && e.isRemoved()) e = forget(e);
             Shift sh = r.now(minute);
             Act act = sh == null ? Act.INSIDE : sh.act();
             if (sh != was) {
@@ -682,7 +702,7 @@ public final class Countryside {
             } else {
                 at = live.spot(where);
             }
-            if (at == null) return false;
+            if (at == null || !loaded(live.world, at)) return false;
             e = Kokuhaku.STUDENT.create(live.world);
             if (e == null) return false;
             e.setSkin(FIRST_SKIN + r.look);
@@ -852,13 +872,14 @@ public final class Countryside {
         }
 
         void think(int minute) {
-            if (e != null && e.isRemoved()) e = null;
+            if (e != null && e.isRemoved()) e = forget(e);
             Vec3d moor = live.spot(def.mooring());
             if (moor == null) return;
             Person c = crewman();
             Shift sh = c == null ? null : c.r.now(minute);
             boolean trip = sh != null && sh.act() == Act.BOAT;
             if (e == null) {
+                if (!loaded(live.world, moor)) return;
                 e = new BoatEntity(live.world, moor.x, moor.y, moor.z);
                 e.setVariant(BoatEntity.Type.SPRUCE);
                 e.setYaw(live.yaw(def.mooring()));
@@ -998,7 +1019,7 @@ public final class Countryside {
 
         @Override
         void think(RunState s, int minute) {
-            if (e != null && e.isRemoved()) e = null;
+            if (e != null && e.isRemoved()) e = forget(e);
             Shift sh = r.now(minute);
             if (sh == null) {
                 if (e != null && !watched(live.world, e.getPos(), 24)) remove();
@@ -1023,7 +1044,7 @@ public final class Countryside {
             }
             if (e == null) {
                 // Cats don't pop out of nowhere in front of you: they were somewhere you weren't looking.
-                if (!live.waking && watched(live.world, to, 24)) return;
+                if (!live.waking && watched(live.world, to, 24) || !loaded(live.world, to)) return;
                 e = r.kind == Kind.DOG ? dog() : r.kind == Kind.FOX ? fox() : cat();
                 if (e == null) return;
                 e.refreshPositionAndAngles(to.x, to.y, to.z, live.yaw(want), 0f);
@@ -1221,7 +1242,7 @@ public final class Countryside {
 
         @Override
         void think(RunState s, int minute) {
-            if (e != null && e.isRemoved()) e = null;
+            if (e != null && e.isRemoved()) e = forget(e);
             Shift sh = r.now(minute);
             Act act = sh == null ? Act.AWAY : sh.act();
             Vec3d exit = r.away == null ? null : live.spot(r.away);
