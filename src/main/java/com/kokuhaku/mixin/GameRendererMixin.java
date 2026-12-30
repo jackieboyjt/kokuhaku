@@ -33,6 +33,8 @@ public class GameRendererMixin {
     @Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/WorldRenderer;drawEntityOutlinesFramebuffer()V", shift = At.Shift.AFTER))
     private void kokuhaku$filmLook(float tickDelta, long startTime, boolean tick, CallbackInfo ci) {
         FilmLook.render(tickDelta);
+        // Her photo of you asleep, if this was the frame for it: before anything else goes over the world.
+        com.kokuhaku.client.insane.PhotoOfYou.worldDrawn();
         // Behind the menu, now and then, the picture breaks up for a second over her real wall.
         com.kokuhaku.client.HerWall.screen();
         // A scare breaking the picture up, draining it or turning it negative.
