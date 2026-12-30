@@ -209,7 +209,12 @@ final class Zones {
     static void tick(RunState s, List<ServerPlayerEntity> players) {
         if (++ticks % STEP != 0) return;
         living = players;
-        if (Living.active(s) || Kept.on(s)) return;
+        forgetTheGone(players);
+        if (Living.active(s) || Kept.on(s)) {
+            // Nothing out here while she has you: and nothing left standing about, frozen, while she does.
+            for (Visit v : visits.values()) vanish(v, false);
+            return;
+        }
         for (int i = 0; i < players.size(); i++) {
             ServerPlayerEntity p = players.get(i);
             Visit v = visits.computeIfAbsent(p.getUuid(), k -> new Visit());
@@ -231,6 +236,24 @@ final class Zones {
         }
         finds(s, players);
         if (ticks % SWEEP == 0) sweep(players);
+    }
+
+    /**
+     * Anyone no longer among the living (taken, or gone from the game): whatever was out there for them goes too,
+     * or it would stand there for the rest of the session where everyone else can see it.
+     */
+    private static void forgetTheGone(List<ServerPlayerEntity> players) {
+        if (visits.isEmpty()) return;
+        Set<UUID> here = new HashSet<>();
+        for (ServerPlayerEntity p : players) here.add(p.getUuid());
+        visits.entrySet().removeIf(e -> {
+            if (here.contains(e.getKey())) return false;
+            Visit v = e.getValue();
+            vanish(v, false);
+            v.hunt = 0;
+            v.echoUntil = 0;
+            return true;
+        });
     }
 
     /** Where you are now, and what changes if that's somewhere new. */

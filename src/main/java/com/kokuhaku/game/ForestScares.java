@@ -110,7 +110,23 @@ final class ForestScares {
     }
 
     static void tick(RunState s, List<ServerPlayerEntity> living) {
-        if (++ticks % CHECK_EVERY != 0 || !SkiSlope.mountains() || Living.active(s)) return;
+        if (++ticks % CHECK_EVERY != 0) return;
+        // Whoever's been taken, or has gone: their figure goes with them, not left standing in the trees for the rest.
+        if (!visits.isEmpty()) {
+            java.util.Set<UUID> here = new java.util.HashSet<>();
+            for (ServerPlayerEntity p : living) here.add(p.getUuid());
+            visits.entrySet().removeIf(e -> {
+                if (here.contains(e.getKey())) return false;
+                Visit v = e.getValue();
+                if (v.figure != null) v.figure.discard();
+                v.figure = null;
+                return true;
+            });
+        }
+        if (!SkiSlope.mountains() || Living.active(s)) {
+            for (Visit v : visits.values()) vanish(v, false);
+            return;
+        }
         for (ServerPlayerEntity p : living) {
             Visit v = visits.computeIfAbsent(p.getUuid(), k -> {
                 Visit fresh = new Visit();
