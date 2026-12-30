@@ -22,7 +22,8 @@ import java.util.Random;
  * taken. Alone only: nobody else can be left waiting for you to decide.
  */
 final class Nightmares {
-    private static final int FIRST_DAY = 2, WAKE_TICKS = 90, SEEN_OFFSET = 100;
+    /** Clear of the keepsakes' numbers in RunState.scenarios: see ScenarioIds. */
+    private static final int FIRST_DAY = 2, WAKE_TICKS = 90, SEEN_OFFSET = ScenarioIds.NIGHTMARES;
     private static final float CHANCE = 0.3f, EXTRA_DANGER = 2f;
     private static final Random RANDOM = new Random();
     private static final String TIME = "3:12";

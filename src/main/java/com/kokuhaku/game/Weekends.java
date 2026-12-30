@@ -38,7 +38,7 @@ import java.util.UUID;
  * lighthouse.
  *
  * Who's on a plan, and where, is down to the seed and how the girls feel about you; what came of each plan is kept
- * in RunState.scenarios (from 700 up, clear of everyone else's), so a Continue doesn't do it twice.
+ * in RunState.scenarios (from 700 up, and plans from 3000, clear of everyone else's), so a Continue doesn't do it twice.
  */
 final class Weekends {
     /** Where you meet: the spot she waits at (a rough y: the ground's found when she gets there), and the hours. */
@@ -134,8 +134,8 @@ final class Weekends {
             new Bus("Bus · Lighthouse", "つばきざき", "Tsubakizaki", "Tsubakizaki Lighthouse", 4, 300, 18, 4.5, 69, 187.5, -90f));
     static final int FIRST_BUS = 7 * 60, LAST_BUS = 18 * 60 + 30;
 
-    /** RunState.scenarios: a plan dealt with (700 + day * 4 + plan); a souvenir in your bag (770 + slot); the keeper's log read; a charm for tonight (800 + day * 8 + slot). */
-    private static final int PLAN_DONE = 700, SOUVENIR = 770, LOG_READ = 769, CHARM = 800;
+    /** RunState.scenarios: a plan dealt with (3000 + day * 4 + plan, clear of the rest); a souvenir in your bag (770 + slot); the keeper's log read; a charm for tonight (800 + day * 8 + slot). */
+    private static final int PLAN_DONE = ScenarioIds.PLAN_DONE, SOUVENIR = 770, LOG_READ = 769, CHARM = 800;
     private static final int FIRST_TEXT = Schedule.WAKE + 55, SECOND_TEXT = Schedule.WAKE + 72;
     /** How near someone has to be before she's there, and how far they go before she gives up and goes home. */
     private static final double PLACE_NEAR = 90, GONE_FAR = 140, GREET_NEAR = 22, LOOK_NEAR = 18;
