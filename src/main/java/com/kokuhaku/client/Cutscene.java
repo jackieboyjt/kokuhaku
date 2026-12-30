@@ -450,7 +450,10 @@ public final class Cutscene {
     public static float flash() {
         if (type != Type.BAT && type != Type.CAR) return 0f;
         float since = progress() - (type == Type.CAR ? CAR_HIT : BAT_HIT);
-        return since < 0f ? 0f : MathHelper.clamp(1f - since / 0.05f, 0f, 1f);
+        if (since < 0f) return 0f;
+        // Photosensitive mode: a soft fade up and down, never the full white.
+        if (GameSettings.photosafe) return 0.3f * MathHelper.clamp(1f - Math.abs(since * durationMs / 1000f - 0.4f) / 0.4f, 0f, 1f);
+        return MathHelper.clamp(1f - since / 0.05f, 0f, 1f);
     }
 
     /** The red that stays after you're hit. */
@@ -459,6 +462,8 @@ public final class Cutscene {
         float since = (progress() - (type == Type.CAR ? CAR_HIT : BAT_HIT)) * durationMs;
         if (since < 0f) return 0f;
         // It floods in with the hit, ebbs to an ache, and the ache beats with your heart.
+        // Photosensitive mode: it seeps in instead of flooding, and the heartbeat's gentler.
+        if (GameSettings.photosafe) return MathHelper.clamp(since / 900f, 0f, 1f) * (0.3f + 0.04f * (float) Math.pow(Math.max(0.0, Math.sin(since / 1000.0 * Math.PI * 1.3)), 2));
         float flood = MathHelper.clamp(since / 120f, 0f, 1f);
         float ebb = 1f - MathHelper.clamp(since / 1100f, 0f, 1f);
         float beat = (float) Math.pow(Math.max(0.0, Math.sin(since / 1000.0 * Math.PI * 1.3)), 6);

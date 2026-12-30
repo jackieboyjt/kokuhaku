@@ -347,7 +347,8 @@ public final class HerWall {
     public static void screen() {
         MinecraftClient client = MinecraftClient.getInstance();
         long now = System.currentTimeMillis();
-        if (!MenuScene.isActive() || !glitching()) return;
+        // Photosensitive mode: the walls still change, but the picture never flickers and tears between them.
+        if (!MenuScene.isActive() || !glitching() || GameSettings.photosafe) return;
         float g = tear(now);
         if (g <= 0f) return;
         Framebuffer main = client.getFramebuffer();

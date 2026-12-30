@@ -4109,6 +4109,7 @@ public final class RunManager {
     private static void devStage(ServerPlayerEntity p, RunState s) {
         switch (System.getenv("KOKUHAKU_STAGE")) {
             case "railmap" -> later(60, () -> RailSurvey.run(p.getServerWorld(), town));
+            case "fx" -> later(60, () -> Fx.dev(p, s));
             case "rides" -> later(60, () -> Stations.devRides(p, s));
             case "weekend" -> later(60, () -> Weekends.dev(p, s));
             case "clues" -> later(60, () -> Clues.dev(p, s));
