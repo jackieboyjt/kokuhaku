@@ -93,6 +93,7 @@ public class WalkScreen extends CutsceneScreen {
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         int black = (int) (Cutscene.blackness() * 255);
         if (black > 0) context.fill(0, 0, width, height, black << 24);
+        renderBars(context);
         renderTray(context);
         if (com.kokuhaku.client.ClientRun.tray == null && Cutscene.skippable()) context.drawTextWithShadow(textRenderer, KokuhakuClient.menuText("Space: skip"), width - 72, 8, 0x80FFFFFF);
         long since = System.currentTimeMillis() - shown;
