@@ -226,6 +226,7 @@ final class LunchScene {
         Scene c = new Scene();
         c.player = p;
         c.seat = LunchHall.yours(s, town);
+        DayDread.letGoAll();
         for (int id : LunchHall.yourTable(s, town)) {
             for (StudentEntity e : RunManager.studentsOf(p.server)) if (e.getSkin() == id) c.girls.add(e);
         }

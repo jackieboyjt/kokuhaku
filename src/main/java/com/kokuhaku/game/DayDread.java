@@ -213,7 +213,8 @@ final class DayDread {
         while (it.hasNext()) {
             Turner t = it.next();
             // A scene's taken her over (homeroom, your table at lunch): she's theirs now.
-            if (t.e.isRemoved() || t.p.isRemoved() || !t.e.isSittingDown() || t.e.isTalking() || Homeroom.holding(t.e) || LunchScene.holding(t.e)) {
+            if (t.e.isRemoved() || t.p.isRemoved() || !t.e.isSittingDown() || t.e.isTalking() || Homeroom.holding(t.e) || LunchScene.holding(t.e)
+                    || Homeroom.active(t.p) || LunchScene.active(t.p)) {
                 release(t);
                 it.remove();
                 // Its edges darkening on you mustn't run on into whatever's taken over.
@@ -245,6 +246,20 @@ final class DayDread {
                 release(t);
                 it.remove();
             }
+        }
+    }
+
+    /**
+     * A scene's about to gather the class (homeroom, your table at lunch): every head that's following someone lets
+     * go first. A turner has her AI off, and the scenes only look for students whose AI is on, so she'd be left out.
+     */
+    static void letGoAll() {
+        Iterator<Turner> it = turners.iterator();
+        while (it.hasNext()) {
+            Turner t = it.next();
+            release(t);
+            it.remove();
+            unsettle(t.p);
         }
     }
 

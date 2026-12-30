@@ -866,7 +866,7 @@ public final class Mannerisms {
         float bow = ease(s.act[StudentEntity.BOWING]) * still;
         if (bow > 0.001f) bow(m, bow);
         // Still, her head stays where it was when it took her, whatever she was looking at. Turned to you, it stays on you.
-        if (s.freeze > 0.001f && !e.hasPresence(StudentEntity.FACING)) {
+        if (s.freeze > 0.001f && !e.hasPresence(StudentEntity.FACING) && !headHeld(e)) {
             if (!s.headCaught) {
                 s.headCaught = true;
                 s.frozenYaw = m.head.yaw;
@@ -983,10 +983,18 @@ public final class Mannerisms {
      * she's done it's dropped all at once, as if she'd been caught. Later in the month her head goes over while she
      * looks, slowly, further than a neck goes.
      */
+    /**
+     * The server's turning her head itself (a head that follows you round at her desk, the whole class turning round
+     * in homeroom): sat with nothing of her own running. Nothing here pulls it anywhere else.
+     */
+    private static boolean headHeld(StudentEntity e) {
+        return e.isAiDisabled() && e.isSittingDown();
+    }
+
     private static void eyeing(PlayerEntityModel<StudentEntity> m, StudentEntity e, Easing s, float clock, boolean sitting, float seconds) {
         s.eyeing = 0f;
         s.overdue = 0f;
-        if (s.freeze > 0.5f || s.fix > 0.05f || e.isSpeaking() || e.isChatting() || e.isTalking() || e.isFlustered() || e.isStaring()) return;
+        if (s.freeze > 0.5f || s.fix > 0.05f || e.isSpeaking() || e.isChatting() || e.isTalking() || e.isFlustered() || e.isStaring() || headHeld(e)) return;
         var p = you();
         if (p == null) return;
         double d2 = p.squaredDistanceTo(e);

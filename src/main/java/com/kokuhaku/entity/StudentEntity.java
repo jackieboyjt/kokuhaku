@@ -298,6 +298,8 @@ public class StudentEntity extends PathAwareEntity {
     }
 
     public void startChat(StudentEntity with, int ticks) {
+        // Turned round to stand facing someone and not moving: she isn't about to chat, and her head can't be in two places.
+        if (isFacing() || with.isFacing()) return;
         chatPartner = with;
         with.chatPartner = this;
         chatLeft = with.chatLeft = ticks;

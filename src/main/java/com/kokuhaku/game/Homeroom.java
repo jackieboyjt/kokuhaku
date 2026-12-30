@@ -253,6 +253,7 @@ public final class Homeroom {
         if (!closing && s.minute < Schedule.HOMEROOM) RunManager.skipMinutes(server, s, Schedule.HOMEROOM - s.minute);
         // Whoever's still out of sight on the way in is at their desk by the bell. Anyone you can see walks in.
         RunManager.later(3, () -> {
+            DayDread.letGoAll();
             for (StudentEntity e : RunManager.studentsOf(server)) {
                 if (e.getSkin() < Roster.TOTAL && Roster.get(e.getSkin()).homeroom() == Traits.Homeroom.A && e.getSkin() != s.livingWith) Routines.settle(e, s, town);
             }
@@ -322,6 +323,7 @@ public final class Homeroom {
         c.gathered++;
         if (c.teacher == null || c.teacher.isRemoved()) c.teacher = teacher(server);
         List<Student> form = form(Traits.Homeroom.A, s.party.size());
+        DayDread.letGoAll();
         int due = 0, sat = 0;
         for (StudentEntity e : RunManager.studentsOf(server)) {
             if (e.getSkin() >= Roster.TOTAL || Roster.get(e.getSkin()).homeroom() != Traits.Homeroom.A) continue;
