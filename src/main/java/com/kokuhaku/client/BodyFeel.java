@@ -35,6 +35,9 @@ public final class BodyFeel {
     private static final float LAND_FROM = 1.3f, LAND_DIP = 0.16f, LAND_PITCH = 2.4f, LAND_RATE = 4.5f;
     /** How quickly each feeling comes on and wears off, per tick, so nothing starts or stops with a snap. */
     private static final float SETTLE = 0.04f;
+    /** A run: Speed that lasts no longer than this many ticks (a flight's, not a drink's), and more ground than this a tick. */
+    private static final int RUN_BURST = 80;
+    private static final double RUN_PACE = 0.235;
 
     private static float limp = 0f, weak = 0f, cold = 0f, puff = 0f, breath = 0f, landing = 0f, falling = 0f;
     private static long landedAt = 0L;
@@ -54,16 +57,29 @@ public final class BodyFeel {
         joltSide = Math.random() < 0.5 ? -1f : 1f;
     }
 
+    /** Where you were last tick, to tell a run from a walk by how far you actually went. */
+    private static double lastX = Double.NaN, lastZ = Double.NaN;
+    private static boolean running = false;
+
     /**
-     * Trying to run. Nobody can actually sprint (NoSprintMixin keeps the flag off for every
-     * player), so this is the sprint key held while pushing forward and actually moving.
-     * Toggle-sprint doesn't count: it would leave you winded every time you walked anywhere.
+     * Running for it. Nobody can sprint here (NoSprintMixin keeps the flag off and the sprint key
+     * is unbound), so a run is what a flight gives you: the short burst of Speed the game hands you
+     * when something's after you (refreshed every second, so never long), with your feet covering
+     * more ground than a walk. Green tea's long, gentle Speed is only a brisk walk, and doesn't count.
      */
     public static boolean running(MinecraftClient client) {
-        ClientPlayerEntity p = client.player;
-        if (p == null || p.input == null || client.currentScreen != null || client.options.getSprintToggled().getValue()) return false;
-        return client.options.sprintKey.isPressed() && p.input.movementForward > 0f && !p.isSneaking()
-            && p.getVelocity().horizontalLengthSquared() > 0.003;
+        return running && client.player != null;
+    }
+
+    private static void pace(ClientPlayerEntity p) {
+        double x = p.getX(), z = p.getZ();
+        double moved = Double.isNaN(lastX) ? 0 : Math.sqrt((x - lastX) * (x - lastX) + (z - lastZ) * (z - lastZ));
+        lastX = x;
+        lastZ = z;
+        StatusEffectInstance speed = p.getStatusEffect(StatusEffects.SPEED);
+        // A walk covers about 0.22 blocks a tick; anything over a block is a teleport, not a run.
+        running = speed != null && speed.getDuration() <= RUN_BURST && !p.hasVehicle() && !p.isSneaking()
+                && moved > RUN_PACE && moved < 1.0;
     }
 
     private static float joltLeft(long now) {
@@ -82,6 +98,11 @@ public final class BodyFeel {
         boolean on = p != null && client.world != null && ClientRun.active && !ClientRun.ghost && !MenuScene.isActive();
         // Turning round to find her right behind you.
         if (on && ClientRun.chase >= 0 && lastChase < 0) startle(1f);
+        if (on) pace(p);
+        else {
+            running = false;
+            lastX = lastZ = Double.NaN;
+        }
         lastChase = on ? ClientRun.chase : -1;
         float wantLimp = 0f, wantWeak = 0f, wantCold = 0f;
         if (on) {

@@ -187,7 +187,12 @@ public final class Ui {
 
     /** The backdrop for a menu screen, fading in the first time that screen's drawn. */
     public static void backdrop(DrawContext context, net.minecraft.client.gui.screen.Screen screen) {
+        // A screen that's still rising (Motion) is drawn a little low; the dark behind it isn't.
+        float off = Motion.offset(screen);
+        context.getMatrices().push();
+        context.getMatrices().translate(0, -off, 0);
         backdrop(context, screen.width, screen.height, opening(screen));
+        context.getMatrices().pop();
     }
 
     /**
