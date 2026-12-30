@@ -398,7 +398,7 @@ public final class Homeroom {
     private static List<Object> duty(RunState s, List<Object> register) {
         List<Object> could = new ArrayList<>();
         for (Object o : register) {
-            if (o instanceof Student st && (s.dead.contains(st.id()) || People.notInFirstThing(s, st.id()))) continue;
+            if (o instanceof Student st && (s.dead.contains(st.id()) || s.caught.contains(st.id()) || People.notInFirstThing(s, st.id()))) continue;
             could.add(o);
         }
         if (could.size() < 2) return could;
@@ -527,6 +527,24 @@ public final class Homeroom {
                 c.beats.add(b);
                 Beat after = narration("Nobody answers. She looks at the desk with the flowers on it for a long moment. Then she goes on to the next name, and her voice is different.");
                 after.pause = 120;
+                c.beats.add(after);
+                continue;
+            }
+            if (s.caught.contains(st.id())) {
+                // Taken away. The first morning she gets as far as the name; after that it isn't on the list.
+                if (s.registered.contains(st.id())) {
+                    skipped = true;
+                    continue;
+                }
+                Beat b = say("The register", called, c.teacher);
+                b.pause = 60;
+                b.first = () -> {
+                    s.registered.add(st.id());
+                    s.markDirty();
+                };
+                c.beats.add(b);
+                Beat after = narration("She stops, and draws a line through it. Nobody looks at the empty desk. Everybody knows why it's empty.");
+                after.pause = 90;
                 c.beats.add(after);
                 continue;
             }

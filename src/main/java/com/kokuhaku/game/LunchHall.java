@@ -106,7 +106,7 @@ final class LunchHall {
     }
 
     private static boolean here(RunState s, int id) {
-        return !s.dead.contains(id) && !People.stayingHome(s, id);
+        return !s.dead.contains(id) && !s.caught.contains(id) && !People.stayingHome(s, id);
     }
 
     private static void plan(RunState s, Town town) {
