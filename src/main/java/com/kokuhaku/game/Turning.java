@@ -76,11 +76,14 @@ final class Turning {
         return ordinary(s) && first > 0 && s.day == first + 1 && Schedule.isSchoolDay(s.day) && Schedule.weekday(s.day) != 0 && !SkiTrip.today(s);
     }
 
+    /** Ticks the head's words take in {@link #assembled}: the card waits for them, so the two don't sit on top of each other. */
+    static final int SPEECH_TICKS = 510;
+
     /** What the head says at it, as you'd see it from the lines. Says it; doesn't write anything down. */
     static String assemblyLine(RunState s) {
         int g = firstDead(s);
         String name = g < 0 ? "a girl in the second year" : Roster.get(g).name();
-        String said = "The head reads out " + name + "'s name, and then doesn't say anything for a long time. A policeman stands by the podium with his cap under his arm.";
+        String said = "The head reads out " + name + "'s name. A policeman stands by the podium with his cap under his arm.";
         int w = witness(s);
         if (w < 0) return said;
         return said + " " + Roster.get(w).firstName() + " keeps looking round at you.";
@@ -133,8 +136,10 @@ final class Turning {
             }
         }
         String line = assemblyLine(s);
-        RunManager.tell(p, "Special Assembly", line);
         assembled(p, s, p.getEyePos().add(p.getRotationVec(1f).multiply(12)));
+        RunManager.later(SPEECH_TICKS, () -> {
+            if (!p.isDisconnected()) RunManager.tell(p, "Special Assembly", line);
+        });
         assemblyNote(s);
         Kokuhaku.LOG.info("Assembly (dev): {}", line);
     }
