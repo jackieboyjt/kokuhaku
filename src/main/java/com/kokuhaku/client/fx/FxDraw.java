@@ -112,6 +112,7 @@ final class FxDraw {
         }
         vignette.upload();
         vignette.setFilter(true, false);
+        vignetteId = client.getTextureManager().registerDynamicTexture("kokuhaku_fx_vignette", vignette);
         reroll();
     }
 }

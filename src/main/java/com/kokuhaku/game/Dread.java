@@ -64,7 +64,11 @@ final class Dread {
         if (gone(p)) return;
         Long was = last.get(p.getUuid());
         // Only once a scare: a mark made in the middle of one that's still running (a later stage of it) isn't a new one.
-        if (was == null || was <= now(p)) ScareDirector.note(p, kind);
+        if (was == null || was <= now(p)) {
+            ScareDirector.note(p, kind);
+            RunState s = RunManager.state(p.server);
+            com.kokuhaku.Kokuhaku.LOG.info("Night scare: {} on {} (day {})", kind, p.getGameProfile().getName(), s == null ? -1 : s.day);
+        }
         last.put(p.getUuid(), now(p) + Math.max(0, forTicks));
         RunManager.hush(p, forTicks);
     }
