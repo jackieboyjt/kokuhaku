@@ -62,6 +62,12 @@ public final class Interior {
         return in.contains(at) || in.contains(at.up()) || in.contains(at.up(2));
     }
 
+    /** Every open cell of this home (air a person could be in), or nothing if it hasn't been worked out. */
+    static Set<BlockPos> cells(Town.Home home) {
+        Set<BlockPos> in = homes.get(home.index());
+        return in == null ? Set.of() : java.util.Collections.unmodifiableSet(in);
+    }
+
     /** Developer testing only: how big a home came out, and over which floors. */
     static String describe(Town.Home home) {
         Set<BlockPos> in = homes.get(home.index());

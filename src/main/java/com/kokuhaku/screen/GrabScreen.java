@@ -1,6 +1,9 @@
 package com.kokuhaku.screen;
 
 import com.kokuhaku.KokuhakuClient;
+import com.kokuhaku.ModSounds;
+import com.kokuhaku.client.GameSettings;
+import com.kokuhaku.client.fx.ScreenFx;
 import com.kokuhaku.client.ArmView;
 import com.kokuhaku.client.Cutscene;
 import com.kokuhaku.client.StudentSkins;
@@ -10,9 +13,11 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.sound.PositionedSoundInstance;
+import net.minecraft.client.sound.SoundInstance;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
+import net.minecraft.util.math.MathHelper;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
@@ -23,6 +28,8 @@ import java.util.Random;
  * Held from behind. Two black sleeves round your chest and a hand coming up
  * over your mouth, and that's all you ever see of her. The letters come up one
  * at a time; every right one buys you air, every wrong one costs you it.
+ * Your heart in your ears, faster as the air goes, the picture shaking and
+ * the snow coming in from nowhere.
  */
 public class GrabScreen extends CutsceneScreen {
     private static final int[] KEYS = {GLFW.GLFW_KEY_W, GLFW.GLFW_KEY_A, GLFW.GLFW_KEY_S, GLFW.GLFW_KEY_D, GLFW.GLFW_KEY_Q, GLFW.GLFW_KEY_E, GLFW.GLFW_KEY_F};
@@ -39,6 +46,8 @@ public class GrabScreen extends CutsceneScreen {
     private static final float WEAKER_EVERY_TIME = 0.65f;
 
     private final Random random = new Random();
+    /** Reseeded for the snow each frame, so the same instant always draws the same specks. */
+    private final Random snowRandom = new Random();
     private final int keysNeeded;
     private final float drainPerMs;
     private final long opened = System.currentTimeMillis();
@@ -46,7 +55,7 @@ public class GrabScreen extends CutsceneScreen {
     /** Where the bar was a moment ago, trailing down after it. */
     private float lostAir = 1f;
     private int done = 0, letter;
-    private long last = opened, flash = 0, nextGasp = 0, nextAuto = 0;
+    private long last = opened, flash = 0, nextAuto = 0;
     private boolean over = false, wrong = false;
     /** The one you can't win. */
     private final boolean hopeless;
@@ -56,6 +65,14 @@ public class GrabScreen extends CutsceneScreen {
     private int shots = 0;
     /** What each key says on this keyboard, so AZERTY players are asked for the key they can see. */
     private final String[] labels = new String[KEYS.length];
+    /** Your heart, playing now, and when it goes round again; whether it's the fast one; the jolt of a wrong key. */
+    private SoundInstance heart;
+    private long nextHeart = 0, jolt = 0;
+    private boolean heartFast = false, breathed = false, snowHeard = false;
+    /** How long a heartbeat sound lasts before it's played again, at normal pitch. */
+    private static final long SLOW_HEART_MS = 5_100, FAST_HEART_MS = 4_400;
+    /** Where the snow starts to come in, and how much of the screen it can take. */
+    private static final float SNOW_FROM = 0.35f, SNOW_MOST = 0.6f;
 
     public GrabScreen(int keysNeeded, float seconds) {
         this.hopeless = keysNeeded <= 0;
@@ -97,6 +114,7 @@ public class GrabScreen extends CutsceneScreen {
             letter = next;
         } else {
             air -= WRONG_TAKES;
+            jolt = System.currentTimeMillis();
             client.getSoundManager().play(PositionedSoundInstance.master(SoundEvents.ENTITY_PLAYER_HURT, 0.6f, 0.5f));
         }
     }
@@ -137,9 +155,15 @@ public class GrabScreen extends CutsceneScreen {
         last = now;
         // You can slow her down. You can't stop her: the most you can have keeps shrinking.
         if (hopeless) air = Math.min(air, 1f - (now - opened) / (float) LONGEST_FIGHT_MS);
-        if (now > nextGasp) {
-            nextGasp = now + 420 + (long) (air * 500);
-            client.getSoundManager().play(PositionedSoundInstance.master(SoundEvents.ENTITY_WARDEN_HEARTBEAT, 1f + (1f - air) * 0.4f, 0.9f));
+        if (!breathed && now - opened > 120) {
+            // Her breath at your ear, the moment she has you.
+            breathed = true;
+            client.getSoundManager().play(PositionedSoundInstance.master(ModSounds.BREATH_CLOSE, 1f, 0.8f));
+        }
+        heartbeat(now);
+        if (!snowHeard && air < SNOW_FROM) {
+            snowHeard = true;
+            client.getSoundManager().play(PositionedSoundInstance.master(ModSounds.STATIC_BURST, 0.8f, 0.45f));
         }
         if (air <= 0f) {
             if (!hopeless) {
@@ -153,6 +177,59 @@ public class GrabScreen extends CutsceneScreen {
         }
     }
 
+    /** Your own heart, louder and quicker the less air there is: the slow one, then the fast one, pitched up as you go. */
+    private void heartbeat(long now) {
+        boolean fast = air < 0.55f;
+        if (now < nextHeart && fast == heartFast) return;
+        float pitch = 1f + (1f - Math.max(0f, air)) * 0.22f;
+        if (heart != null) client.getSoundManager().stop(heart);
+        heart = PositionedSoundInstance.master(fast ? ModSounds.HEARTBEAT_FAST : ModSounds.HEARTBEAT_SLOW, pitch, 1f);
+        client.getSoundManager().play(heart);
+        heartFast = fast;
+        nextHeart = now + (long) ((fast ? FAST_HEART_MS : SLOW_HEART_MS) / pitch);
+    }
+
+    @Override
+    public void removed() {
+        if (heart != null && client != null) client.getSoundManager().stop(heart);
+        heart = null;
+        super.removed();
+    }
+
+    /**
+     * Snow, coming in over everything as the air goes: a few specks at first, then the picture drowning in it.
+     * Photosensitive mode keeps it faint and changes it slowly.
+     */
+    private void snow(DrawContext context, long now) {
+        float amount = MathHelper.clamp((SNOW_FROM - Math.max(0f, air)) / SNOW_FROM, 0f, 1f);
+        // As your eyes close, it goes with everything else.
+        if (eyesClosing > 0) amount *= 1f - MathHelper.clamp((now - eyesClosing) / (float) EYES_CLOSE_MS, 0f, 1f);
+        if (amount <= 0.01f) return;
+        boolean safe = GameSettings.photosafe;
+        float strength = amount * SNOW_MOST * (safe ? 0.4f : 1f) * Math.min(1.3f, ScreenFx.intensity());
+        // Photosensitive mode: the pattern changes no more than twice a second, as everywhere else.
+        Random r = snowRandom;
+        r.setSeed(safe ? now / 500 : now / 45);
+        int dots = (int) (strength * 2400), a = (int) (Math.min(1f, strength * 1.6f) * 230);
+        int line = (int) (strength * 70);
+        // One batch for the lot, not a draw call per speck.
+        context.draw(() -> {
+            for (int i = 0; i < dots; i++) {
+                int x = r.nextInt(Math.max(1, width)), y = r.nextInt(Math.max(1, height)), v = 110 + r.nextInt(146);
+                context.fill(x, y, x + 1 + r.nextInt(2), y + 1, a << 24 | v << 16 | v << 8 | v);
+            }
+            for (int y = 0; y < height; y += 3) context.fill(0, y, width, y + 1, line << 24);
+        });
+    }
+
+    /** How far the whole picture's thrown about: more as the air goes, and a jolt for every wrong key. */
+    private float shake(long now) {
+        float gone = 1f - Math.max(0f, air);
+        float kick = jolt > 0 ? Math.max(0f, 1f - (now - jolt) / 260f) : 0f;
+        float grabbed = Math.max(0f, 1f - (now - opened) / 500f);
+        return (gone * gone * 2.6f + kick * 4f + grabbed * 5f) * Math.min(1.5f, ScreenFx.intensity());
+    }
+
     /** A real arm, gone black: you can see how she's holding you, and nothing about who she is. */
     private void arm(DrawContext context, float tipX, float tipY, float degrees, float jitter) {
         float x = tipX + (random.nextFloat() - 0.5f) * jitter, y = tipY + (random.nextFloat() - 0.5f) * jitter;
@@ -162,6 +239,16 @@ public class GrabScreen extends CutsceneScreen {
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         long now = System.currentTimeMillis();
+        float shake = shake(now);
+        var matrices = context.getMatrices();
+        matrices.push();
+        if (shake > 0.05f) matrices.translate((random.nextFloat() - 0.5f) * shake * 2f, (random.nextFloat() - 0.5f) * shake * 2f, 0f);
+        draw(context, now);
+        matrices.pop();
+        snow(context, now);
+    }
+
+    private void draw(DrawContext context, long now) {
         float gone = 1f - Math.max(0f, air);
         float jitter = 2f + gone * 6f;
         int edge = (int) (Math.min(1f, gone * 1.1f) * 225);

@@ -2,6 +2,7 @@ package com.kokuhaku.game;
 
 import com.kokuhaku.Difficulty;
 import com.kokuhaku.Kokuhaku;
+import com.kokuhaku.ModSounds;
 import com.kokuhaku.game.Roster.Student;
 import com.kokuhaku.world.town.Town;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -12,14 +13,20 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.math.Vec3d;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
+import java.util.UUID;
 
 /**
  * You wake at 3:12. You're in bed, it's dark, and something's wrong. Each of
  * these only happens once, you choose what to do, and the brave choice is the
  * one that can find out something true about her, and the one that can get you
  * taken. Alone only: nobody else can be left waiting for you to decide.
+ *
+ * Each has its own sounds in the dark, some of them her song, played wrong,
+ * and none of them ends quietly: when you think it's over, it isn't.
  */
 final class Nightmares {
     /** Clear of the keepsakes' numbers in RunState.scenarios: see ScenarioIds. */
@@ -27,6 +34,13 @@ final class Nightmares {
     private static final float CHANCE = 0.3f, EXTRA_DANGER = 2f;
     private static final Random RANDOM = new Random();
     private static final String TIME = "3:12";
+
+    /** Each player's dream still in its dark, by number: the sounds in it stop the moment they wake. */
+    private static final Map<UUID, Integer> DREAMING = new HashMap<>();
+    private static int dreams;
+
+    /** Developer testing only: a nightmare tonight, whatever the odds. */
+    static boolean devForce;
 
     private enum Terror { HANDLE, WINDOW, UNDER_BED, BESIDE_YOU, FRONT_DOOR, BREATHING, TUNNEL }
 
@@ -39,10 +53,12 @@ final class Nightmares {
         // Developer testing only: the death-morning stage wants the night itself, not a dream before it.
         if ("deathmorning".equals(System.getenv("KOKUHAKU_STAGE")) || "tells".equals(System.getenv("KOKUHAKU_STAGE")) || "walkhome".equals(System.getenv("KOKUHAKU_STAGE"))) return false;
         String wanted = System.getenv("KOKUHAKU_TERROR");
-        if (wanted == null && RANDOM.nextFloat() > CHANCE) return false;
+        // No dream tonight: you lie awake instead, now and then, and you aren't alone in the bed.
+        if (UnderCovers.forced()) return UnderCovers.night(p, s, home, morning);
+        if (wanted == null && !devForce && RANDOM.nextFloat() > CHANCE) return UnderCovers.night(p, s, home, morning);
         List<Terror> left = new ArrayList<>();
         for (Terror t : Terror.values()) if (!s.scenarios.contains(SEEN_OFFSET + t.ordinal())) left.add(t);
-        if (left.isEmpty()) return false;
+        if (left.isEmpty()) return UnderCovers.night(p, s, home, morning);
         Terror terror = left.get(RANDOM.nextInt(left.size()));
         if (wanted != null) terror = Terror.valueOf(wanted);
         s.scenarios.add(SEEN_OFFSET + terror.ordinal());
@@ -53,7 +69,77 @@ final class Nightmares {
         RunManager.sendDark(p, home, look, WAKE_TICKS);
         RunManager.later(WAKE_TICKS / 2, () -> sound(p, soundOf(chosen)));
         RunManager.later(WAKE_TICKS, () -> scene(p, s, chosen, morning));
+        waking(p, home, chosen);
         return true;
+    }
+
+    /** Some of them come with her song, played wrong, somewhere in the dark of the room. */
+    private static boolean lullaby(Terror t) {
+        return t == Terror.BESIDE_YOU || t == Terror.BREATHING || t == Terror.UNDER_BED || t == Terror.TUNNEL;
+    }
+
+    /** Coming awake: the dark closing in at the edges, your heart, the house too quiet, and whatever it is. */
+    private static void waking(ServerPlayerEntity p, Town.Home home, Terror t) {
+        Fx f = Fx.to(p).vignette(0.75f, WAKE_TICKS + 240).desaturate(0.5f, WAKE_TICKS + 240, 40)
+                .at(20).sound(ModSounds.RUMBLE_SUB, 0.5f, 0.9f)
+                .at(WAKE_TICKS / 2 + 10).sound(ModSounds.HEARTBEAT_SLOW, 0.65f, 0.95f);
+        if (t == Terror.TUNNEL) f.at(WAKE_TICKS - 20).noise(0.2f, 80);
+        f.send();
+        Vec3d bed = home.bedCenter();
+        int dream = ++dreams;
+        DREAMING.put(p.getUuid(), dream);
+        switch (t) {
+            case WINDOW -> {
+                // Fingernails on the glass, slow and even.
+                for (int i = 0; i < 6; i++) inDream(p, dream, WAKE_TICKS - 10 + i * 24, () -> Sfx.at(p, SoundEvents.BLOCK_GLASS_HIT, bed.add(0, 1.2, 0), 0.4f, 1.4f));
+            }
+            case UNDER_BED -> inDream(p, dream, WAKE_TICKS + 10, () -> Sfx.at(p, ModSounds.BREATH_CLOSE, bed.add(0, -0.6, 0), 0.7f, 0.75f));
+            case BESIDE_YOU, BREATHING -> inDream(p, dream, WAKE_TICKS + 20, () -> Sfx.at(p, ModSounds.BREATH_CLOSE, bed.add(0, 0.4, 0), 0.8f, 0.85f));
+            case HANDLE, FRONT_DOOR -> inDream(p, dream, WAKE_TICKS + 30, () -> Sfx.at(p, SoundEvents.BLOCK_WOODEN_DOOR_CLOSE, bed.add(0, 1, 0), 0.25f, 0.5f));
+            default -> {
+            }
+        }
+        if (lullaby(t)) inDream(p, dream, WAKE_TICKS + 40, () -> Sfx.at(p, ModSounds.HER_LULLABY_BROKEN, bed.add(0, 1.5, 0), 0.45f, 1f));
+    }
+
+    /** A sound in the dark, only if they're still in that dark when it comes: once they've woken, it never plays. */
+    private static void inDream(ServerPlayerEntity p, int dream, int delay, Runnable sound) {
+        RunManager.later(delay, () -> {
+            Integer still = DREAMING.get(p.getUuid());
+            if (still != null && still == dream) sound.run();
+        });
+    }
+
+    /**
+     * The end of every one. You think it's over; the song stops dead, there's a breath at your ear, and her face.
+     * Then the dark, and the morning.
+     */
+    private static void wake(ServerPlayerEntity p, RunState s, Terror t, Runnable morning) {
+        endDream(p);
+        Fx.Face style = switch (t) {
+            case UNDER_BED, BREATHING, TUNNEL -> Fx.Face.MOUTH;
+            case WINDOW, FRONT_DOOR -> Fx.Face.SILHOUETTE;
+            default -> Fx.Face.PLAIN;
+        };
+        int face = 34;
+        Fx f = Fx.to(p).vignette(0.9f, face + 20);
+        if (t == Terror.WINDOW) f.at(face - 4).sound(ModSounds.GLASS_CRACK, 1f, 0.9f);
+        else if (t == Terror.HANDLE || t == Terror.FRONT_DOOR) f.at(face - 4).sound(ModSounds.DOOR_SLAM, 1f, 0.9f);
+        f.at(face).sound(ModSounds.STING_SLAM, 1f, 1f)
+                .face(s.freeYandere(), 16, style)
+                .shake(1.1f, 14).glitch(0.7f, 6).flash(0xFFB00010, 4).pulse(0.7f, 30)
+                .at(face + 16).fadeOut(1)
+                .hold(40).fadeIn(30)
+                .send();
+        Dread.later(p, 8, () -> Sfx.behind(p, ModSounds.BREATH_CLOSE, 0.5, 1f));
+        Dread.mark(p, face + 60);
+        RunManager.later(face + 24, morning);
+    }
+
+    /** Out of the dark, one way or the other: nothing still waiting in it plays, and the song stops dead. */
+    private static void endDream(ServerPlayerEntity p) {
+        DREAMING.remove(p.getUuid());
+        Sfx.stop(p, ModSounds.HER_LULLABY_BROKEN);
     }
 
     private static SoundEvent soundOf(Terror t) {
@@ -78,7 +164,9 @@ final class Nightmares {
 
     /** The door was open and you drew attention to yourself. She doesn't need asking twice. */
     private static boolean takenBy(ServerPlayerEntity p, RunState s) {
-        return !RunManager.doorHolds(s, p) && RANDOM.nextFloat() < RunManager.abductChance(s) * EXTRA_DANGER;
+        boolean taken = !RunManager.doorHolds(s, p) && RANDOM.nextFloat() < RunManager.abductChance(s) * EXTRA_DANGER;
+        if (taken) endDream(p);
+        return taken;
     }
 
     /** On Easy, what you saw is the first; harder, whichever fits more than her. */
@@ -89,7 +177,7 @@ final class Nightmares {
     private static void scene(ServerPlayerEntity p, RunState s, Terror t, Runnable morning) {
         Student her = Roster.get(s.freeYandere());
         String name = TIME;
-        java.util.function.Consumer<ServerPlayerEntity> goOn = q -> morning.run();
+        java.util.function.Consumer<ServerPlayerEntity> goOn = q -> wake(q, s, t, morning);
         switch (t) {
             case HANDLE -> Talk.say(p, name, "You're awake and you don't know why. Then you hear it. Your door handle is turning, very slowly, all the way down. It stops. It stays there.",
                     Talk.option("Hold your breath.", q -> Talk.say(q, name, "It stays there for a long time. Then, just as slowly, it comes back up. The floorboards don't creak. Whoever it is knows which ones to miss.", Talk.option("...", goOn))),

@@ -1,6 +1,7 @@
 package com.kokuhaku.game;
 
 import com.kokuhaku.Kokuhaku;
+import com.kokuhaku.ModSounds;
 import com.kokuhaku.entity.StudentEntity;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -116,6 +117,7 @@ public final class Peeker {
         age = 0;
         retreating = 0;
         Kokuhaku.LOG.info("A figure at a corner: {} ", hidden);
+        unsettle(player);
         return true;
     }
 
@@ -143,6 +145,19 @@ public final class Peeker {
         float t = Math.min(1f, age / (float) LEAN_TICKS);
         place(hidden.lerp(out, t * t * (3f - 2f * t)));
         if (age >= RUN_AT) run();
+    }
+
+    /**
+     * What goes with it: the edges of things darkening as your head turns to her, your heart, and as she
+     * bolts, a jolt. Later in the month, her voice too, right behind you, though she's over there.
+     */
+    private static void unsettle(ServerPlayerEntity player) {
+        RunState s = RunManager.state(player.server);
+        Fx f = Fx.to(player).vignette(0.45f + Dread.week(s) * 0.08f, RUN_AT + 30)
+                .at(LEAN_TICKS).sound(ModSounds.HEARTBEAT_SLOW, 0.6f, 1f)
+                .at(RUN_AT).sound(ModSounds.STING_SHORT, 0.5f, 1.1f).shake(0.3f, 6);
+        if (Dread.week(s) >= 3) f.at(RUN_AT - 30).sound(ModSounds.WHISPER, 0.5f, 1f);
+        f.send();
     }
 
     /** She turns her back on you and goes. */

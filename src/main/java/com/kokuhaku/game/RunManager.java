@@ -865,6 +865,12 @@ public final class RunManager {
         else busy.remove(p.getUuid());
     }
 
+    /** The same, by id, for someone who may not be here any more. */
+    static void setBusy(UUID id, boolean scene) {
+        if (scene) busy.add(id);
+        else busy.remove(id);
+    }
+
     static boolean scenePlaying() {
         return transitioning;
     }
@@ -1323,6 +1329,7 @@ public final class RunManager {
         }
         Living.tick(server, s, living(server), ticks);
         Stalker.tick(s, living(server), town, !transitioning, ticks);
+        InTheHouse.tick(s, living(server), !transitioning, ticks);
         if (!transitioning) Investigation.tick(server, s, living(server), ticks);
         Keepsakes.tick(s, living(server), !transitioning, ticks);
         Weekends.tick(server, s, living(server), ticks);
@@ -1563,6 +1570,7 @@ public final class RunManager {
                     soundFor(p, SoundEvents.BLOCK_STONE_STEP, at, 0.5f, 0.7f);
                 });
             }
+            NightScenes.curfewStep(p, s, left);
         }
     }
 
@@ -2065,7 +2073,10 @@ public final class RunManager {
         asleep.clear();
         Stalker.vanish();
         // Each scene runs a little past the start of the next, so there's never a gap showing you stood by the bed.
-        for (ServerPlayerEntity p : living(server)) sendCutscene(p, 0, homeOf(s, p), SLEEP_TICKS + SCENE_OVERLAP, "");
+        for (ServerPlayerEntity p : living(server)) {
+            UnderCovers.interrupt(p);
+            sendCutscene(p, 0, homeOf(s, p), SLEEP_TICKS + SCENE_OVERLAP, "");
+        }
         later(SLEEP_TICKS, () -> {
             List<ServerPlayerEntity> all = living(server);
             // No bad dreams with somebody asleep across the room: you sleep, for once.
@@ -2081,6 +2092,7 @@ public final class RunManager {
             w[0] += 160;
             if (w[0] < 300 || w[1] >= 2 || RANDOM.nextFloat() >= 0.3f) continue;
             w[1]++;
+            if (UnderCovers.awake(p, s)) continue;
             ServerWorld world = p.getServerWorld();
             Town.Home home = homeOf(s, p);
             BlockPos door = frontDoor(world, home);
@@ -2780,6 +2792,7 @@ public final class RunManager {
             found(p);
             if (p.getServerWorld().isSkyVisible(p.getBlockPos().up())) {
                 sendCutscene(p, 4, homeOf(s, p), p.getPos(), p.getPos(), NIGHT_TICKS, "");
+                NightScenes.caughtInTheOpen(p, NIGHT_TICKS);
                 later(NIGHT_TICKS - 4, () -> taken(p, s));
             } else {
                 batScene(p, s);
@@ -3030,6 +3043,7 @@ public final class RunManager {
         ServerWorld world = p.getServerWorld();
         Vec3d her = behind(p);
         sendCutscene(p, 3, homeOf(s, p), p.getPos(), her, BAT_TICKS, "");
+        NightScenes.bat(p, BAT_TICKS);
         later(BAT_HIT_TICK, () -> {
             StudentEntity e = Kokuhaku.STUDENT.create(world);
             if (e == null) return;
@@ -4191,6 +4205,7 @@ public final class RunManager {
         switch (System.getenv("KOKUHAKU_STAGE")) {
             case "railmap" -> later(60, () -> RailSurvey.run(p.getServerWorld(), town));
             case "fx" -> later(60, () -> Fx.dev(p, s));
+            case "v2stalk", "v2lookback", "v2house", "v2hall", "v2covers", "v2awake", "v2bat", "v2caught", "v2knock", "v2phone", "v2window", "v2grab", "v2chase", "v2nightmare", "v2blackout", "v2storm" -> NightDev.stage(p, s, System.getenv("KOKUHAKU_STAGE"));
             case "rides" -> later(60, () -> Stations.devRides(p, s));
             case "weekend" -> later(60, () -> Weekends.dev(p, s));
             case "clues" -> later(60, () -> Clues.dev(p, s));

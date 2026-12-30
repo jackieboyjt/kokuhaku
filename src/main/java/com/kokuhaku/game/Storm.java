@@ -1,6 +1,7 @@
 package com.kokuhaku.game;
 
 import com.kokuhaku.Kokuhaku;
+import com.kokuhaku.ModSounds;
 import com.kokuhaku.entity.StudentEntity;
 import com.kokuhaku.world.town.Town;
 import net.minecraft.block.BlockState;
@@ -198,6 +199,10 @@ final class Storm {
         Kokuhaku.LOG.info("The lights flicker for {}", p.getGameProfile().getName());
         p.addStatusEffect(new StatusEffectInstance(StatusEffects.BLINDNESS, DARK_TICKS, 0, false, false));
         RunManager.soundFor(p, SoundEvents.BLOCK_BEACON_DEACTIVATE, p.getEyePos(), 0.5f, 1.4f);
+        // The dark comes down in a stutter, and in it, your own heart. Then the lights, not all at once.
+        Fx.to(p).fadeTo(2, 0x90000000, Fx.Ease.LINEAR).hold(3).fadeIn(3).fadeTo(2, 0xD0000000, Fx.Ease.LINEAR).hold(DARK_TICKS)
+                .fadeTo(4, 0x60000000, Fx.Ease.LINEAR).hold(3).fadeIn(12)
+                .at(8).sound(ModSounds.HEARTBEAT_SLOW, 0.5f, 1f).send();
         Radio.silence(p);
         if (!w.toldFlicker) {
             w.toldFlicker = true;
@@ -246,6 +251,10 @@ final class Storm {
             else RunManager.soundFor(p, SoundEvents.ENTITY_LIGHTNING_BOLT_THUNDER, at.add(0, 10, 0), 0.9f, 0.8f);
             RunManager.later(lasts, her::discard);
             RunManager.hush(p, lasts);
+            // A jolt and a sting. In the last week, when the dark comes back, the shape of her comes at you out of it.
+            Fx f = Fx.to(p).sound(ModSounds.STING_SHORT, 0.7f, 0.9f).shake(0.4f, 8).vignette(0.6f, lasts + 60);
+            if (Dread.week(s) >= 4) f.hold(lasts).face(s.freeYandere(), 16, Fx.Face.SILHOUETTE);
+            f.send();
             Shadow.saw(s, "In the storm she stood out in the rain, where the lightning would show you her. She wanted you to know she was there.");
             Kokuhaku.LOG.info("Someone in the lightning, {} blocks from {}", (int) distance, p.getGameProfile().getName());
             return true;
