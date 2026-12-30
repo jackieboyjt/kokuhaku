@@ -56,6 +56,10 @@ public final class MenuScene {
         double x = Math.sin(t * 0.13 + 2.0) * 0.05;
         double y = Math.sin(t * 0.31) * 0.025;
         double z = Math.sin(t * 0.11 + 0.7) * 0.05;
+        // The mouse leans the view a little, as if you'd moved your head; not once it's turned to the posters.
+        float lean = 1f - PosterWall.look();
+        yaw += com.kokuhaku.client.ui.Parallax.x() * 1.6 * lean;
+        pitch += com.kokuhaku.client.ui.Parallax.y() * 0.9 * lean;
         return new double[] {x, y, z, yaw, pitch};
     }
 
