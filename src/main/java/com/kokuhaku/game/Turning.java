@@ -76,17 +76,72 @@ final class Turning {
         return ordinary(s) && first > 0 && s.day == first + 1 && Schedule.isSchoolDay(s.day) && Schedule.weekday(s.day) != 0 && !SkiTrip.today(s);
     }
 
-    /** What the head says at it. */
+    /** Ticks the head's words take in {@link #assembled}: the card waits for them, so the two don't sit on top of each other. */
+    static final int SPEECH_TICKS = 510;
+
+    /** What the head says at it, as you'd see it from the lines. Says it; doesn't write anything down. */
     static String assemblyLine(RunState s) {
         int g = firstDead(s);
         String name = g < 0 ? "a girl in the second year" : Roster.get(g).name();
-        String said = "The head reads out " + name + "'s name, and then doesn't say anything for a long time. A policeman stands by the podium with his cap under his arm.";
+        String said = "The head reads out " + name + "'s name. A policeman stands by the podium with his cap under his arm.";
         int w = witness(s);
         if (w < 0) return said;
-        String who = Roster.get(w).firstName();
-        s.notes.add("At the assembly for " + Roster.get(Math.max(0, g)).firstName() + ", " + who + " kept looking round at you, as if there was something to say.");
+        return said + " " + Roster.get(w).firstName() + " keeps looking round at you.";
+    }
+
+    /** Somebody was out there to see it: whoever kept looking round goes in the bag. Once. */
+    static void assemblyNote(RunState s) {
+        int w = witness(s), g = firstDead(s);
+        if (w < 0) return;
+        String note = "At the assembly for " + Roster.get(Math.max(0, g)).firstName() + ", " + Roster.get(w).firstName() + " kept looking round at you, as if there was something to say.";
+        if (s.notes.contains(note)) return;
+        s.notes.add(note);
         s.markDirty();
-        return said + " " + who + " keeps looking round at you.";
+    }
+
+    /**
+     * Out on the field with everyone, as the head speaks: the colour goes out of the morning, something low starts
+     * under it, and what the head says comes a word at a time. Your eyes go to the podium. Then it all comes back.
+     */
+    static void assembled(ServerPlayerEntity p, RunState s, Vec3d podium) {
+        int g = firstDead(s);
+        String name = g < 0 ? "one of our second years" : Roster.get(g).name();
+        boolean she = g < 0 || Roster.get(g).female();
+        String found = switch (s.difficulty) {
+            case EASY, MEDIUM -> "\"" + name + " was found at home this morning. " + (she ? "She" : "He") + " died in the night.\"";
+            case HARD -> "\"" + name + " didn't come home last night. The police are looking for " + (she ? "her" : "him") + ".\"";
+            case IMPOSSIBLE -> "\"" + name + " won't be coming back to school.\"";
+        };
+        Fx.to(p).lookAt(podium, 50, Fx.Ease.SMOOTH)
+                .desaturate(0.6f, 520, 90).vignette(0.3f, 520)
+                .at(70).subtitle("\"I'm afraid I have some very sad news.\"", 100, 0xFFD8D4D6)
+                .at(180).subtitle(found, 150, 0xFFD8D4D6)
+                .at(345).subtitle("\"If anyone saw anything, or knows anything at all, you come to me. Or to the officer here.\"", 160, 0xFFD8D4D6)
+                .send();
+        Sfx.drone(p, "drone_dread", 0.35f, 100);
+        RunManager.later(520, () -> {
+            if (!p.isDisconnected()) Sfx.drone(p, null, 0f, 140);
+        });
+    }
+
+    /** Developer testing only (KOKUHAKU_STAGE=v2assembly): a first death last night, and the head's words where you stand. */
+    static void devAssembly(ServerPlayerEntity p, RunState s) {
+        if (firstDead(s) < 0) {
+            int victim = -1;
+            for (int g : Roster.active(Math.max(1, s.party.size()))) if (victim < 0 && g < Roster.GIRLS && !s.mystery().isYandere(g)) victim = g;
+            if (victim >= 0) {
+                s.dead.add(victim);
+                s.diedOn[victim] = Math.max(1, s.day - 1);
+                s.markDirty();
+            }
+        }
+        String line = assemblyLine(s);
+        assembled(p, s, p.getEyePos().add(p.getRotationVec(1f).multiply(12)));
+        RunManager.later(SPEECH_TICKS, () -> {
+            if (!p.isDisconnected()) RunManager.tell(p, "Special Assembly", line);
+        });
+        assemblyNote(s);
+        Kokuhaku.LOG.info("Assembly (dev): {}", line);
     }
 
     /** A school day or two after the first body: candles by the front doors, and the year stays behind. */

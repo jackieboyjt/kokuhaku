@@ -257,6 +257,7 @@ public final class RunManager {
         HomeChanges.clear();
         Keepsakes.clear();
         Fixation.clear();
+        DayDread.clear();
         Living.clear();
         Gossip.clear();
         Investigation.clear();
@@ -1348,6 +1349,7 @@ public final class RunManager {
         Keepsakes.tick(s, living(server), !transitioning, ticks);
         Weekends.tick(server, s, living(server), ticks);
         Fixation.tick(s, living(server), !transitioning, ticks);
+        DayDread.tick(s, living(server), !transitioning, ticks);
         // Only the living keep you company: a watcher or a ghost at your shoulder doesn't count.
         Grab.tick(s, living(server), living(server), !transitioning, ticks);
         Storm.tick(s, living(server), !transitioning, ticks);
@@ -1760,6 +1762,11 @@ public final class RunManager {
 
     static boolean isGhost(ServerPlayerEntity p) {
         return ghosts.contains(p.getUuid());
+    }
+
+    /** In bed, waiting for the rest of the party to turn in. */
+    static boolean isAsleep(ServerPlayerEntity p) {
+        return asleep.contains(p.getUuid());
     }
 
     /** Not playing any more, or never was: the taken, the dead, ghosts and anyone only watching. */
@@ -4243,6 +4250,7 @@ public final class RunManager {
             case "railmap" -> later(60, () -> RailSurvey.run(p.getServerWorld(), town));
             case "fx" -> later(60, () -> Fx.dev(p, s));
             case "v2stalk", "v2lookback", "v2house", "v2hall", "v2covers", "v2awake", "v2bat", "v2caught", "v2knock", "v2phone", "v2window", "v2grab", "v2chase", "v2nightmare", "v2blackout", "v2storm" -> NightDev.stage(p, s, System.getenv("KOKUHAKU_STAGE"));
+            case "v2head", "v2headfar", "v2pa", "v2lights", "v2stare", "v2register", "v2desk", "v2texts", "v2assembly" -> later(60, () -> DayDread.dev(p, s, System.getenv("KOKUHAKU_STAGE")));
             case "rides" -> later(60, () -> Stations.devRides(p, s));
             case "weekend" -> later(60, () -> Weekends.dev(p, s));
             case "clues" -> later(60, () -> Clues.dev(p, s));

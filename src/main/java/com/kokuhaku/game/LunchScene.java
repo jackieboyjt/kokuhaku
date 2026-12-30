@@ -116,6 +116,11 @@ final class LunchScene {
         return scene != null && scene.player == p;
     }
 
+    /** One of the girls at your table, held there for the scene. */
+    static boolean holding(StudentEntity e) {
+        return scene != null && scene.girls.contains(e);
+    }
+
     private static boolean inHall(Vec3d at) {
         return at.x >= WEST && at.x <= EAST + 1 && at.z >= NORTH && at.z <= SOUTH + 1 && at.y >= FLOOR && at.y <= CEILING;
     }

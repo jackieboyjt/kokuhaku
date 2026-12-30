@@ -95,6 +95,21 @@ public final class Phone {
     private static final List<String> LATE_DAYS = List.of(
             "There are fewer people for you to worry about now.", "I've tidied everything up. You'll see.", "Do you still have my note? Don't lie. I can see the corner of it.",
             "Why do you keep looking behind you? I'm not behind you.", "who was she");
+    /**
+     * The number you don't know, getting closer week by week: what she's seen of you, then what she's heard, then what
+     * she knows of the inside of your house, then nothing left to hide. %s is your name, where it's there.
+     */
+    private static final List<List<String>> PERSONAL = List.of(
+            List.of("Sorry. I only wanted to check it was really your number.", "You sit by the window. The light's nice on you there.",
+                    "You were the last one out of the shoe lockers today. I waited."),
+            List.of("Goodnight, %s. I like typing it.", "You take the long way home past the shrine. I've started taking it too.",
+                    "You left your umbrella in the stand. Don't worry, it's with me. It smells of you.", "Your family call you something different at home, don't they. I heard."),
+            List.of("Your bedroom window doesn't shut properly. You should get that looked at. Or don't.", "I know which stair creaks in your house now. The fourth one.",
+                    "You talk in your sleep, %s. You said a name. It wasn't mine.", "There's a spare toothbrush in your bathroom now. Pink. You hadn't noticed."),
+            List.of("I've stopped pretending I'm not outside.", "Everybody else has had their turn with you, %s.", "I wrote your name on everything today. My hands hurt.",
+                    "Open the curtains. I want to wave.", "%s %s %s %s %s"));
+    /** From this day her messages come wrong: a ring that isn't a ring, and the screen going for a moment. */
+    private static final int WRONG_FROM = 22;
     private static final List<String> AT_HOME = List.of(
             "Your light's on.", "That's a nice shirt. Is it new?", "You should close your curtains properly. Other people might look in.");
     private static final List<String> HER_ROOM = List.of(
@@ -135,7 +150,7 @@ public final class Phone {
     private static final int[] CLUES_FROM = {5, 8, 15, 20}, MOST_SLIPS = {3, 2, 1, 1};
     private static final int CALL_TEXT = LATE_TEXT + 25, VOICE_TEXT = AFTER_TEXT + 80, LOCATION_TEXT = Schedule.EVENING + 20;
     /** Rings before it gives up, and ticks between them. */
-    private static final int RINGS = 6, RING_EVERY = 50;
+    private static final int RINGS = 6, RING_EVERY = 50, WRONG_RING_TICKS = 160;
     /** How close she has to be, in blocks, to show as online. */
     private static final int ONLINE_WITHIN = 48;
     /**
@@ -303,12 +318,40 @@ public final class Phone {
         ping.writeBoolean(photo >= 0);
         ping.writeVarInt(kind);
         ping.writeBoolean(from.equals(herName(s)));
+        boolean wrong = from.equals(herName(s)) && s.day >= WRONG_FROM && !Living.active(s) && !s.devoted;
         for (ServerPlayerEntity p : server.getPlayerManager().getPlayerList()) {
             p.playSound(SoundEvents.BLOCK_NOTE_BLOCK_BIT.value(), SoundCategory.MASTER, 0.5f, 0.6f);
             RunManager.later(6, () -> p.playSound(SoundEvents.BLOCK_NOTE_BLOCK_BIT.value(), SoundCategory.MASTER, 0.5f, 0.6f));
             ServerPlayNetworking.send(p, Net.PHONE_PING, new PacketByteBuf(ping.copy()));
+            if (wrong) wrongRing(p);
         }
         return m;
+    }
+
+    /** The last week: her message comes in under a ring that's gone wrong, and the screen tears for a moment. */
+    private static void wrongRing(ServerPlayerEntity p) {
+        if (p.isDisconnected() || RunManager.isGhost(p)) return;
+        // Not over a scene, a dialogue, the ward or someone asleep: then it's only the ping, like any other message.
+        if (RunManager.inScene(p) || RunManager.isOut(p) || RunManager.isAsleep(p) || Ward.isAdmitted(p)
+                || Homeroom.active(p) || LunchScene.active(p) || Talk.waiting(p)) return;
+        // And never over her call: that ring is already wrong, and stopping this one would cut it off.
+        if (ringing) return;
+        Sfx.near(p, com.kokuhaku.ModSounds.PHONE_RING_WRONG, 0.45f, 1f);
+        Fx.to(p).hold(4).glitch(0.35f, 5).noise(0.12f, 8).send();
+        // One ring of it, then it stops as if it was never there, unless her call has started ringing since.
+        RunManager.later(46, () -> {
+            if (!p.isDisconnected() && !ringing) Sfx.stop(p, com.kokuhaku.ModSounds.PHONE_RING_WRONG);
+        });
+    }
+
+    /** Something she knows about you, by the week, with your name in it where it fits. */
+    private static String personal(RunState s, ServerPlayerEntity p) {
+        int week = Math.max(0, Math.min(3, (s.day - 1) / 7));
+        List<String> lines = PERSONAL.get(week);
+        // Everyone's phone gets it: in a party, nobody else's name, so nobody reads a line that was meant for someone else.
+        if (s.party.size() > 1) lines = lines.stream().filter(l -> !l.contains("%s")).toList();
+        String line = pick(lines);
+        return line.replace("%s", p.getGameProfile().getName());
     }
 
     /** Someone other than her, or her with something to say at a particular moment. */
@@ -425,7 +468,17 @@ public final class Phone {
             ringing = true;
             answered = false;
             ringEnd = server.getTicks() + RINGS * RING_EVERY;
-            for (int r = 0; r < RINGS; r++) {
+            // From the third week her calls don't ring like a phone any more.
+            boolean wrong = s.day >= LATE_FROM && !Living.active(s);
+            if (wrong) {
+                for (int r = 0; r < RINGS * RING_EVERY; r += WRONG_RING_TICKS) {
+                    RunManager.later(r, () -> {
+                        if (answered) return;
+                        for (ServerPlayerEntity p : living) if (!p.isRemoved()) Sfx.near(p, com.kokuhaku.ModSounds.PHONE_RING_WRONG, 0.7f, 1f);
+                    });
+                }
+            }
+            for (int r = 0; r < RINGS && !wrong; r++) {
                 RunManager.later(r * RING_EVERY, () -> {
                     if (answered) return;
                     for (ServerPlayerEntity p : living) {
@@ -441,6 +494,7 @@ public final class Phone {
         RunManager.later(ring ? RINGS * RING_EVERY : 0, () -> {
             if (answered) return;
             ringing = false;
+            if (ring) for (ServerPlayerEntity p : living) if (!p.isDisconnected()) Sfx.stop(p, com.kokuhaku.ModSounds.PHONE_RING_WRONG);
             receive(server, s, herName(s), "Missed voice call", "", false, -1, CALL, 0);
         });
     }
@@ -452,6 +506,7 @@ public final class Phone {
     private static void answer(ServerPlayerEntity p, RunState s) {
         answered = true;
         ringing = false;
+        for (ServerPlayerEntity q : p.server.getPlayerManager().getPlayerList()) Sfx.stop(q, com.kokuhaku.ModSounds.PHONE_RING_WRONG);
         int seconds = 6 + RANDOM.nextInt(7), ticks = seconds * 20;
         boolean step = RANDOM.nextInt(3) == 0;
         Kokuhaku.LOG.info("Phone: {} picked up ({}s)", p.getGameProfile().getName(), seconds);
@@ -627,6 +682,10 @@ public final class Phone {
         if (talked != null) open.add("You talked to " + talked + " today. What did she want?");
         if (RunManager.isHomeNow(p, s)) open.addAll(AT_HOME);
         else open.add(pick(s.day >= LATE_FROM ? LATE_DAYS : ANY_DAY));
+        // And more often than not, something only someone very close could know. Closer every week.
+        String close = personal(s, p);
+        open.add(close);
+        open.add(close);
         // Now and then, something true about her that she shouldn't have said.
         // Fewer and later the harder it is. On Hard and up, never her club or where she lives:
         // everyone tells you those, and the two together are nearly her name.
@@ -712,6 +771,11 @@ public final class Phone {
                 // The same for any girlfriend, her too. Two weeks in, she wants to know more.
                 Random r = new Random(s.seed ^ s.day * 0x474EL);
                 text(server, s, Roster.get(s.dating).firstName(), pick(s.day >= LATE_FROM ? GOODNIGHT_LATE : GOODNIGHT, r));
+            } else if (s.day == UNKNOWN_FROM - 1 && stranger && !s.devoted) {
+                // The first she's ever sent: nothing, really. Then a little more than nothing.
+                fromHer(server, s, "Is this your number?", () -> RunManager.later(20 * 40, () -> {
+                    if (s.status == RunState.Status.PLAYING && s.day == UNKNOWN_FROM - 1) fromHer(server, s, "Sorry. I know it is. Goodnight.");
+                }));
             } else if (s.day >= 4 && RANDOM.nextInt(3) == 0) {
                 hers(server, s, p, town);
             }
@@ -757,6 +821,28 @@ public final class Phone {
 
     private static Random friendRandom(RunState s, int g) {
         return new Random(s.seed ^ s.day * 0x51ED27L ^ (g + 1) * 0x9E3779B97F4A7C15L);
+    }
+
+    /**
+     * Developer testing only (KOKUHAKU_STAGE=v2phone): one of her texts from each week, a little apart, the day moved
+     * on for each; from the third week a call that rings wrong, and in the fourth the screen going as each arrives.
+     */
+    static void devWeeks(MinecraftServer server, RunState s) {
+        int[] days = {3, 9, 16, 23};
+        for (int i = 0; i < days.length; i++) {
+            int d = days[i];
+            RunManager.later(i * 500, () -> {
+                List<ServerPlayerEntity> players = server.getPlayerManager().getPlayerList();
+                if (players.isEmpty() || s.status != RunState.Status.PLAYING) return;
+                s.day = d;
+                s.markDirty();
+                rename(s);
+                String line = personal(s, players.get(0));
+                Kokuhaku.LOG.info("Phone dev: day {}, \"{}\"", d, line);
+                fromHer(server, s, line);
+                if (d >= LATE_FROM) RunManager.later(260, () -> call(server, s, server.getPlayerManager().getPlayerList(), true));
+            });
+        }
     }
 
     /** Developer testing only: there's something to answer. */

@@ -44,7 +44,8 @@ public final class SuspectBoard {
     public static final int NONE = 0, FITS = 1, DOESNT = 2, UNKNOWN = 3, NAMED = 4;
     /** What sort of note it is: something someone noticed, something left lying about, something said about one girl. */
     public static final int NOTICED = 0, FOUND = 1, SAID = 2;
-    private static final Pattern INITIAL = Pattern.compile("first initial: (\\p{L})\\.");
+    /** "One letter: K." on the back of her photo; "first initial: K." is the older wording. */
+    private static final Pattern INITIAL = Pattern.compile("(?:first initial|one letter): (\\p{L})\\.");
 
     /** Homes whose board is up this session. */
     private static final Set<Integer> hung = new HashSet<>();
@@ -258,15 +259,26 @@ public final class SuspectBoard {
                 Traits.Homeroom.values(), Traits.Club.values(), Traits.District.values());
         for (Phrased[] values : all) {
             for (Phrased v : values) {
-                for (int level = 0; level < 4; level++) {
-                    if (text.contains(v.phrase(level))) {
-                        out.add(v);
-                        break;
-                    }
-                }
+                boolean says = false;
+                for (int level = 0; level < 4 && !says; level++) says = text.contains(v.phrase(level));
+                if (says || saysPlainly(text, v)) out.add(v);
             }
         }
         return out;
+    }
+
+    /**
+     * The way a thing left lying about says it, rather than the way somebody tells you: "Whoever lost it has red
+     * hair.", "It came from 2-B." The same trait, in other words.
+     */
+    private static boolean saysPlainly(String text, Phrased v) {
+        String lower = v.label().toLowerCase();
+        if (v instanceof Traits.Hair) return text.contains("Whoever") && text.contains(" has " + lower + " hair.");
+        if (v instanceof Traits.Length) return text.contains("Whoever reads this has " + lower + " hair.");
+        if (v == Traits.Glasses.YES) return text.contains("Whoever it was wears glasses.");
+        if (v instanceof Traits.Homeroom) return text.contains("It came from " + v.label() + ".");
+        if (v instanceof Traits.Club) return text.contains("Whoever dropped it is in the " + lower + " club.");
+        return false;
     }
 
     /** Whether what a note says is true of her, as far as you could know. */
@@ -351,6 +363,8 @@ public final class SuspectBoard {
         for (int n = 0; n < s.notes.size(); n++) {
             String text = s.notes.get(n);
             if (Gossip.isFact(s, text)) continue;
+            // Where the girl you followed lives says nothing about her.
+            if (text.contains(": you followed ")) continue;
             List<Phrased> said = traitsIn(text);
             Matcher initial = INITIAL.matcher(text);
             Character letter = initial.find() ? initial.group(1).charAt(0) : null;
