@@ -269,7 +269,7 @@ public final class SuspectBoard {
 
     /**
      * The way a thing left lying about says it, rather than the way somebody tells you: "Whoever lost it has red
-     * hair.", "It came from 2-B.", "She lives up on North Hill." The same trait, in other words.
+     * hair.", "It came from 2-B." The same trait, in other words.
      */
     private static boolean saysPlainly(String text, Phrased v) {
         String lower = v.label().toLowerCase();
@@ -278,7 +278,6 @@ public final class SuspectBoard {
         if (v == Traits.Glasses.YES) return text.contains("Whoever it was wears glasses.");
         if (v instanceof Traits.Homeroom) return text.contains("It came from " + v.label() + ".");
         if (v instanceof Traits.Club) return text.contains("Whoever dropped it is in the " + lower + " club.");
-        if (v instanceof Traits.District d) return text.contains("She lives " + d.livesPhrase + ".");
         return false;
     }
 
@@ -364,6 +363,8 @@ public final class SuspectBoard {
         for (int n = 0; n < s.notes.size(); n++) {
             String text = s.notes.get(n);
             if (Gossip.isFact(s, text)) continue;
+            // Where the girl you followed lives says nothing about her.
+            if (text.contains(": you followed ")) continue;
             List<Phrased> said = traitsIn(text);
             Matcher initial = INITIAL.matcher(text);
             Character letter = initial.find() ? initial.group(1).charAt(0) : null;
