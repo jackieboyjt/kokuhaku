@@ -53,7 +53,8 @@ public final class Living {
     /** You said it. There's no room, no key and no door: you're just hers now. */
     static void begin(ServerPlayerEntity p, RunState s) {
         // Said on the last day, with the bat still in her hand: there's no month in her house to have lived through.
-        if (s.day > Schedule.DAYS) {
+        // Day 30 counts too: the morning after it is day 31, and that's the month over.
+        if (s.day >= Schedule.DAYS) {
             s.livingWith = s.freeYandere();
             s.markDirty();
             Kokuhaku.LOG.info("{} said they'd stay, on the last day", p.getGameProfile().getName());

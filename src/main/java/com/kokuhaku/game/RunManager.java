@@ -4186,7 +4186,8 @@ public final class RunManager {
                 later(WAKE_TICKS + 120, () -> devJealous(p, s));
             }
             case "liveend" -> {
-                s.day = Schedule.DAYS;
+                // Staying from day 30 is too late now: from the day before, and the night of day 30 ends the month.
+                s.day = Schedule.DAYS - 1;
                 gone.add(p.getUuid());
                 stay(p);
                 later(WAKE_TICKS + 120, () -> {
