@@ -116,6 +116,11 @@ public final class Countryside {
         ServerEntityEvents.ENTITY_LOAD.register((e, world) -> {
             if (ours(e) && !mine.contains(e.getUuid())) stray.add(e);
         });
+        // Gone with its chunk (or any other way): forget it now, not when its place next thinks, so if the chunk
+        // comes straight back the copy saved in it is swept up as a stray rather than standing beside its replacement.
+        ServerEntityEvents.ENTITY_UNLOAD.register((e, world) -> {
+            if (ours(e)) mine.remove(e.getUuid());
+        });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             live.clear();
             mine.clear();
