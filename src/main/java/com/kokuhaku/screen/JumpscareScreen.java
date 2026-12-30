@@ -35,7 +35,7 @@ import java.util.Random;
  * their world.
  */
 public class JumpscareScreen extends Screen {
-    private enum Stage { ROOM, GREETING, HEARTS, WINDUP, SWING, FALLING, FREED, DEAD, WAITING, UNMASKED }
+    private enum Stage { ROOM, GREETING, HEARTS, WINDUP, SWING, FALLING, FREED, DEAD, WAITING, UNMASKED, LAST_LOOK }
 
     /** Starts the text of the scene where you name her, alone: her manner, then a new line and how it ends. */
     public static final String UNMASK = "UNMASK:";
@@ -53,7 +53,7 @@ public class JumpscareScreen extends Screen {
     private static final int ESCAPE_ODDS = 100;
     private static final long HEARTS_MS = 4_000;
     private static final long STARE_MS = "wait".equals(System.getenv("KOKUHAKU_ROOMTEST")) ? 12_000 : 120_000;
-    private static final long SWING_MS = 1_300, DEAD_MS = 4_000, FADE_MS = 1_500, LINE_MS = 1_500, PER_CHAR_MS = 55, STAY_MS = 3_800;
+    private static final long SWING_MS = 1_300, DEAD_MS = 6_500, FADE_MS = 1_500, LINE_MS = 1_500, PER_CHAR_MS = 55, STAY_MS = 3_800;
     private static final long TILT_AFTER_MS = 10_000, TILT_TAKES_MS = 1_500, TILT_SWAP_MS = 9_000;
     private static final float TILT = 0.6f;
     private static final int ROUNDS = 3, HER_ROUND = 1, CHOICES = 3;
@@ -152,6 +152,16 @@ public class JumpscareScreen extends Screen {
     private long spokeAt = 0;
     private boolean greeted = false;
     private int devStep = 0;
+    /** Back from the desk with the bat, slower than she walked there. */
+    private static final float WINDUP_WALK = 0.5f;
+    /** Ticks into the swing that her face comes at you, and that the bat lands. */
+    private static final int SNAP_AT = 18, HIT_AT = 26;
+    /** Caught: she stops talking, and looks at you, and keeps looking. Then the dark, and one line. */
+    private static final long LAST_LOOK_MS = 9_000, LOOK_DARK_FROM_MS = 4_800, LOOK_DARK_MS = 1_800, LOOK_LINE_AT_MS = 6_000;
+    /** Whatever she's humming, so it can be cut off. */
+    private net.minecraft.client.sound.SoundInstance humming;
+    private com.kokuhaku.client.ui.Typewriter epitaph, lastWords;
+    private String epitaphText = "", lastWordsText = "";
     /** The red flashes and the shaking words, kept to the clock rather than the frame rate. */
     private long flashUntil = 0, nextFlash = 0, shakeAt = 0;
     private int[] shakeX = new int[0], shakeY = new int[0];
@@ -243,6 +253,8 @@ public class JumpscareScreen extends Screen {
     /** Developer testing only: back to the list, with the room put back how it was. */
     private void backToTheList() {
         closed = true;
+        stopHumming();
+        com.kokuhaku.client.fx.ScreenFx.clear();
         youFall = 0f;
         closeness = 0f;
         headTilt = 0f;
@@ -279,20 +291,78 @@ public class JumpscareScreen extends Screen {
         spoken++;
         spokeAt = System.currentTimeMillis();
         if (spoken >= speech.size()) {
-            if (gallery) {
-                backToTheList();
-                return;
-            }
-            closeness = 0f;
-            headTilt = 0f;
-            client.options.hudHidden = false;
-            client.setScreen(new EndScreen(true, ending));
+            lastLook();
             return;
         }
         said = speech.get(spoken);
         float tension = spoken / (float) speech.size();
         sound(SoundEvents.ENTITY_WARDEN_HEARTBEAT, 0.8f + tension * 0.5f);
         if (spoken == speech.size() - 1) sound(SoundEvents.ENTITY_ELDER_GUARDIAN_CURSE, 0.7f);
+    }
+
+    /** Nothing left to say. She looks at you as they come up the stairs for her, and she doesn't stop. */
+    private void lastLook() {
+        said = "";
+        lastWordsText = LOOK_LINES[random.nextInt(LOOK_LINES.length)];
+        lastWords = new com.kokuhaku.client.ui.Typewriter(lastWordsText).speed(52).caret(false)
+                .style(KokuhakuClient.menuText("").getStyle());
+        hum(com.kokuhaku.ModSounds.HER_LULLABY, 0.4f);
+        client.getSoundManager().play(PositionedSoundInstance.master(com.kokuhaku.ModSounds.HEARTBEAT_SLOW, 1f, 0.7f));
+        go(Stage.LAST_LOOK);
+    }
+
+    private static final String[] LOOK_LINES = {
+            "She looked at you the whole way down the stairs.",
+            "She never once looked at anyone else.",
+            "She was still smiling when the car door closed.",
+            "She mouthed something through the window. You didn't need to hear it."};
+
+    /** Off to the end card from her last look, or back to the list in the gallery. */
+    private void caughtHer() {
+        // The tune carries on into the card. She hasn't stopped.
+        if (gallery) {
+            backToTheList();
+            return;
+        }
+        closeness = 0f;
+        headTilt = 0f;
+        client.options.hudHidden = false;
+        client.setScreen(new EndScreen(true, ending, true));
+    }
+
+    /** She hums. Quietly, and not quite in tune. */
+    private void hum(net.minecraft.sound.SoundEvent tune, float volume) {
+        stopHumming();
+        humming = PositionedSoundInstance.master(tune, 1f, volume);
+        client.getSoundManager().play(humming);
+    }
+
+    private void stopHumming() {
+        if (humming != null) client.getSoundManager().stop(humming);
+        humming = null;
+    }
+
+    /** Her, in the room, for her face: the figure the server dressed in her skin. Null if she isn't there. */
+    private com.kokuhaku.entity.StudentEntity herInRoom() {
+        if (client.world == null || client.player == null) return null;
+        return client.world.getEntitiesByClass(com.kokuhaku.entity.StudentEntity.class, client.player.getBoundingBox().expand(16),
+                e -> MenuRoom.holds(e) && e.getPeek() < com.kokuhaku.entity.StudentEntity.DRAGGED).stream().findFirst().orElse(null);
+    }
+
+    /**
+     * The last second: the tune stops dead, her face is all there is, and the bat lands. Then the ringing. Masked
+     * while friends are still out there, so it's only her shape.
+     */
+    private void snap() {
+        stopHumming();
+        com.kokuhaku.game.Fx fx = com.kokuhaku.game.Fx.local().at(SNAP_AT).sound("kokuhaku:v2.sting_slam", 1f, 1f).shake(1f, 14);
+        com.kokuhaku.entity.StudentEntity her = herInRoom();
+        if (her != null) {
+            boolean masked = her.getPeek() == com.kokuhaku.entity.StudentEntity.SILHOUETTE;
+            fx.face(her.getSkin(), HIT_AT - SNAP_AT + 1, masked ? com.kokuhaku.game.Fx.Face.SILHOUETTE : finalBlow ? com.kokuhaku.game.Fx.Face.MOUTH : com.kokuhaku.game.Fx.Face.PLAIN);
+        }
+        fx.at(HIT_AT).glitch(0.5f, 5).sound("kokuhaku:v2.tinnitus", 0.7f, 1f);
+        com.kokuhaku.client.fx.ScreenFx.playHere(fx);
     }
 
     /** She answers with all of her, for a moment. */
@@ -374,6 +444,8 @@ public class JumpscareScreen extends Screen {
     }
 
     private void go(Stage next) {
+        // The card is its own dark: nothing from the room is left over it.
+        if (next == Stage.DEAD || next == Stage.FREED) com.kokuhaku.client.fx.ScreenFx.clear();
         stage = next;
         stageStart = System.currentTimeMillis();
         clearAndInit();
@@ -396,6 +468,9 @@ public class JumpscareScreen extends Screen {
         herGap = 1f;
         windup = 0;
         batRaise = 0f;
+        // She hums on her way to the desk, and all the way back.
+        hum(com.kokuhaku.ModSounds.HER_LULLABY, 0.55f);
+        com.kokuhaku.client.fx.ScreenFx.playHere(com.kokuhaku.game.Fx.local().desaturate(0.35f, 400, 100));
         go(Stage.WINDUP);
     }
 
@@ -537,7 +612,7 @@ public class JumpscareScreen extends Screen {
                     said = voice.iSee();
                     herScene = RIGHT_THERE;
                     herGap = 1f;
-                    herPace = SLOW_WALK;
+                    herPace = WINDUP_WALK;
                 }
                 if (windup == 2 && herGap <= THERE) {
                     windup = 3;
@@ -547,6 +622,7 @@ public class JumpscareScreen extends Screen {
                     if (now - windupAt > BEFORE_RAISE_MS + RAISE_MS + 200) {
                         said = "";
                         batSwing = 0f;
+                        snap();
                         go(Stage.SWING);
                     }
                 }
@@ -576,6 +652,8 @@ public class JumpscareScreen extends Screen {
                     herPace = SLOW_WALK;
                     overYouAt = now + OVER_YOU_AFTER_MS;
                     go(freed ? Stage.FREED : Stage.FALLING);
+                    // Over you, she starts the tune again. It doesn't come out right.
+                    if (!freed) hum(com.kokuhaku.ModSounds.HER_LULLABY_BROKEN, 0.45f);
                     if (!freed) {
                         // The renderer's chair takes over from the real one, so it can go over with you.
                         youFall = 0.001f;
@@ -597,6 +675,9 @@ public class JumpscareScreen extends Screen {
             case DEAD -> {
                 if (inStage > DEAD_MS) quit();
             }
+            case LAST_LOOK -> {
+                if (inStage > LAST_LOOK_MS) caughtHer();
+            }
 
         }
     }
@@ -617,6 +698,7 @@ public class JumpscareScreen extends Screen {
             return;
         }
         closed = true;
+        stopHumming();
         Cutscene.stop();
         com.kokuhaku.client.Profile.finished(false);
         client.options.hudHidden = false;
@@ -792,6 +874,7 @@ public class JumpscareScreen extends Screen {
     }
 
     private void updateTilt(long now) {
+        if (stage == Stage.LAST_LOOK) return; // she's put her head on one side, and that's where it stays
         long idle = now - lastAnswer;
         float target = 0f;
         if (stage == Stage.ROOM && idle > TILT_AFTER_MS) {
@@ -843,6 +926,7 @@ public class JumpscareScreen extends Screen {
                 renderRoom(context, mouseX, mouseY, delta, now, t);
             }
             case DEAD -> renderDead(context);
+            case LAST_LOOK -> renderLastLook(context, inStage);
             case FREED -> context.fill(0, 0, width, height, 0xFF000000);
             case WAITING -> {
                 renderDead(context);
@@ -1009,6 +1093,47 @@ public class JumpscareScreen extends Screen {
     }
 
     private long deadSince = 0;
+    private boolean lookLineStarted = false;
+
+    private static final String[] EPITAPHS = {
+            "She told everyone you'd moved away.",
+            "Your desk was empty by Monday. Nobody asked.",
+            "She kept the note. She keeps all of them.",
+            "The candles burned down. She stayed with you anyway.",
+            "She'll find someone else to write to.",
+            "Nobody will ever look in that room."};
+
+    /** What's left on the card, typed into the dark under the words. */
+    private String epitaphLine() {
+        if (personality.startsWith("ROAD")) return "You were hit by a " + personality.substring(5) + ".";
+        if (finalBlow) return "Three times. She did warn you.";
+        return EPITAPHS[random.nextInt(EPITAPHS.length)];
+    }
+
+    /** She's said everything. Now she only looks at you: still, close, her head on one side. Then the dark, and a line. */
+    private void renderLastLook(DrawContext context, long inStage) {
+        float settle = eased(inStage / 3_000f);
+        closeness = Math.max(closeness, 0.85f + 0.15f * settle);
+        headTilt = toward(headTilt, 0.38f, 1.2f, Math.max(0.001f, herDt));
+        // The red goes out of the room as her voice does.
+        int edge = (int) (Math.max(0f, 1f - inStage / 1_500f) * 170);
+        if (edge > 0) {
+            context.fillGradient(0, 0, width, height / 3, edge << 24 | 0x400008, 0x00400008);
+            context.fillGradient(0, height * 2 / 3, width, height, 0x00400008, edge << 24 | 0x400008);
+        }
+        Ui.vignette(context, width, height, 0.45f + 0.3f * settle);
+        float dark = Ui.easeInOut((inStage - LOOK_DARK_FROM_MS) / (float) LOOK_DARK_MS);
+        if (dark > 0f) context.fill(0, 0, width, height, (int) (Math.min(1f, dark) * 255) << 24);
+        if (inStage > LOOK_LINE_AT_MS && lastWords != null) {
+            if (!lookLineStarted) {
+                lookLineStarted = true;
+                lastWords.start(0);
+            }
+            float out = 1f - Ui.easeInOut((inStage - (LAST_LOOK_MS - 700)) / 700f);
+            int x = width / 2 - textRenderer.getWidth(KokuhakuClient.menuText(lastWordsText)) / 2;
+            lastWords.draw(context, textRenderer, x, height / 2 - 4, Ui.fade(0xFFE8D0D4, Math.max(0f, out)));
+        }
+    }
 
     /**
      * The last card. It doesn't slam up: the words surface out of the dark, a
@@ -1033,9 +1158,15 @@ public class JumpscareScreen extends Screen {
         // The line opens out from the middle.
         float reach = Ui.easeOut((since - 400) / 1200f) * out;
         if (reach > 0f) Ui.fadeLine(context, width / 2f - 90 * reach, width / 2f + 90 * reach, height / 2f + 6, Ui.fade(Ui.ACCENT, reach));
-        float under = Ui.easeOut((since - 900) / 1000f) * out;
-        if (personality.startsWith("ROAD") && under > 0.02f) {
-            context.drawCenteredTextWithShadow(textRenderer, KokuhakuClient.menuText("You were hit by a " + personality.substring(5) + "."), width / 2, height / 2 + 16, Ui.fade(Ui.MUTED, under));
+        // Then one line, typed into the dark under it, the way she'd have said it.
+        if (epitaph == null) {
+            epitaphText = epitaphLine();
+            epitaph = new com.kokuhaku.client.ui.Typewriter(epitaphText).speed(50).caret(false).style(KokuhakuClient.menuText("").getStyle()).start(1_600);
+            client.getSoundManager().play(PositionedSoundInstance.master(com.kokuhaku.ModSounds.TINNITUS, 1f, 0.35f));
+        }
+        if (out > 0.02f) {
+            int x = width / 2 - textRenderer.getWidth(KokuhakuClient.menuText(epitaphText)) / 2;
+            epitaph.draw(context, textRenderer, x, height / 2 + 16, Ui.fade(Ui.MUTED, out));
         }
     }
 }
