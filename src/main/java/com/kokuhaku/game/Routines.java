@@ -198,6 +198,37 @@ public final class Routines {
         e.setRoute(t.key() + "@" + t.node(), List.of(at), t.chair(), t.yaw());
     }
 
+    /**
+     * Developer testing only (KOKUHAKU_STAGE=v2assembly): the first Monday assembly, from 6:50 with everyone at home,
+     * and every few game minutes how many of your year are stood in their lines, so you can see they're there by 8:00.
+     */
+    static void devAssembly(net.minecraft.server.network.ServerPlayerEntity p, RunState s) {
+        s.day = Years.ASSEMBLY_FIRST_DAY;
+        while (Schedule.weekday(s.day) != 0) s.day++;
+        s.minute = 6 * 60 + 50;
+        s.markDirty();
+        p.getServerWorld().setTimeOfDay(Schedule.worldTime(s.day, s.minute));
+        RunManager.sendState(p, s);
+        Town town = RunManager.town();
+        for (StudentEntity e : RunManager.studentsOf(p.server)) if (e.getSkin() < Roster.TOTAL) e.placeAt("home", homePos(e.getSkin(), s, town));
+        com.kokuhaku.Kokuhaku.LOG.info("Assembly: day {}, everyone home at 6:50", s.day);
+        countLines(p, s, 0);
+    }
+
+    private static void countLines(net.minecraft.server.network.ServerPlayerEntity p, RunState s, int checks) {
+        RunManager.later(Schedule.TICKS_PER_MINUTE * 5, () -> {
+            if (p.isRemoved() || checks > 30) return;
+            int in = 0, out = 0;
+            for (StudentEntity e : RunManager.studentsOf(p.server)) {
+                if (e.getSkin() >= Roster.TOTAL) continue;
+                if (e.inLine()) in++;
+                else out++;
+            }
+            com.kokuhaku.Kokuhaku.LOG.info("Assembly: {}:{} {} of your year in line, {} not", s.minute / 60, String.format("%02d", s.minute % 60), in, in + out);
+            if (s.minute < Years.ASSEMBLY_TO) countLines(p, s, checks + 1);
+        });
+    }
+
     public static Vec3d homePos(int id, RunState s, Town town) {
         BlockPos p = town.graph.pos(town.homes.get(s.homes[id]).inside());
         return new Vec3d(p.getX() + 0.5, p.getY(), p.getZ() + 0.5);

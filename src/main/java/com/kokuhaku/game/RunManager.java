@@ -4114,6 +4114,7 @@ public final class RunManager {
             case "fx" -> later(60, () -> Fx.dev(p, s));
             case "v2presence" -> later(100, () -> Presence.dev(p, s));
             case "v2figure" -> later(100, () -> Presence.devFigure(p, s));
+            case "v2assembly" -> later(60, () -> Routines.devAssembly(p, s));
             case "rides" -> later(60, () -> Stations.devRides(p, s));
             case "weekend" -> later(60, () -> Weekends.dev(p, s));
             case "clues" -> later(60, () -> Clues.dev(p, s));
