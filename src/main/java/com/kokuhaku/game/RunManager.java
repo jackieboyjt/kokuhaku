@@ -4275,8 +4275,8 @@ public final class RunManager {
             }
             case "v2presence" -> later(100, () -> Presence.dev(p, s));
             case "v2figure" -> later(100, () -> Presence.devFigure(p, s));
-            case "v2assembly" -> later(60, () -> Routines.devAssembly(p, s));
-            case "v2director", "v2crash", "v2window", "v2safety", "v2fakejoin", "v2photo", "v2title" -> later(60, () -> SetPieces.dev(p, s, System.getenv("KOKUHAKU_STAGE")));
+            case "v2assemblyheads" -> later(60, () -> Routines.devAssembly(p, s));
+            case "v2director", "v2crash", "v2windowface", "v2safety", "v2fakejoin", "v2photo", "v2title" -> later(60, () -> SetPieces.dev(p, s, System.getenv("KOKUHAKU_STAGE")));
             case "rides" -> later(60, () -> Stations.devRides(p, s));
             case "weekend" -> later(60, () -> Weekends.dev(p, s));
             case "daylife" -> later(60, () -> DayLife.dev(p, s));
@@ -4301,7 +4301,7 @@ public final class RunManager {
             }
             case "sounds" -> later(60, () -> Sfx.dev(p));
             case "v2deaths" -> later(60, () -> Deaths.dev(p, s));
-            case "v2caught" -> whenFree(p, s, () -> caughtOutside(p, s));
+            case "v2caughtout" -> whenFree(p, s, () -> caughtOutside(p, s));
             case "v2taken" -> whenFree(p, s, () -> takenInTheNight(p, s));
             case "v2win" -> whenFree(p, s, () -> s.mystery().yanderes.forEach(y -> accuse(p, y)));
             case "v2ending" -> later(60, () -> Endings.dev(p.server, s, System.getenv("KOKUHAKU_ENDING")));

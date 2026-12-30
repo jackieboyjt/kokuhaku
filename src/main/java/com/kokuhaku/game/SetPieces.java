@@ -275,7 +275,7 @@ public final class SetPieces {
         switch (stage) {
             case "v2director" -> devDirector(p, s, 0);
             case "v2crash" -> RunManager.later(60, () -> FakeCrash.fire(p, s));
-            case "v2window" -> {
+            case "v2windowface" -> {
                 devNight(p, s, Math.max(s.day, 10), Schedule.EVENING + 150);
                 RunManager.later(40, () -> RunManager.devGoHome(p, s));
                 RunManager.later(100, () -> {
