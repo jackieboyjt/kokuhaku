@@ -793,19 +793,26 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
         model.head.rotate(matrices);
         Matrix4f m = matrices.peek().getPositionMatrix();
         Matrix3f n = matrices.peek().getNormalMatrix();
-        for (float x0 : new float[]{-3f, 1f}) {
+        for (float x0 : LID_X) {
             flat(vc, m, n, light, x0, -3f, x0 + 2f, -2f, LID_OUT, CHEEK_U, CHEEK_V, r, g, b, 1f);
             if (shut >= 0.67f) flat(vc, m, n, light, x0, -2f, x0 + 2f, -1f, LID_OUT, LASH_U, LASH_V, r, g, b, 1f);
         }
         matrices.pop();
     }
 
+    /** Where each eye's lid starts, and where each eye's light is centred, in head pixels. */
+    private static final float[] LID_X = {-3f, 1f}, EYE_X = {-1.5f, 1.5f};
+
     /** A flat square on the front of the head, in its pixels, all one pixel of the skin. */
     private static void flat(VertexConsumer vc, Matrix4f m, Matrix3f n, int light, float x0, float y0, float x1, float y1, float z, float u, float v, float r, float g, float b, float a) {
-        float[][] at = {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}};
-        for (float[] p : at) {
-            vc.vertex(m, p[0] * PX, p[1] * PX, z * PX).color(r, g, b, a).texture(u, v).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(n, 0, 0, -1).next();
-        }
+        corner(vc, m, n, light, x0, y0, z, u, v, r, g, b, a);
+        corner(vc, m, n, light, x1, y0, z, u, v, r, g, b, a);
+        corner(vc, m, n, light, x1, y1, z, u, v, r, g, b, a);
+        corner(vc, m, n, light, x0, y1, z, u, v, r, g, b, a);
+    }
+
+    private static void corner(VertexConsumer vc, Matrix4f m, Matrix3f n, int light, float x, float y, float z, float u, float v, float r, float g, float b, float a) {
+        vc.vertex(m, x * PX, y * PX, z * PX).color(r, g, b, a).texture(u, v).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(n, 0, 0, -1).next();
     }
 
     /** When it's dark enough for her eyes to show, and for the shapes', in the last week. */
@@ -844,7 +851,7 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
         Matrix3f n = matrices.peek().getNormalMatrix();
         VertexConsumer vc = consumers.getBuffer(RenderLayer.getEyes(skin));
         float r = glow, g = glow * 0.22f, b = glow * 0.26f;
-        for (float cx : new float[]{-1.5f, 1.5f}) {
+        for (float cx : EYE_X) {
             flatLit(vc, m, n, cx - 0.5f, -3f, cx + 0.5f, -1f, GLOW_OUT, r, g, b);
             flatLit(vc, m, n, cx - 1.5f, -3.5f, cx + 1.5f, -0.5f, GLOW_OUT - 0.01f, r * 0.28f, g * 0.28f, b * 0.28f);
         }
@@ -874,11 +881,15 @@ public class StudentRenderer extends EntityRenderer<StudentEntity> {
         float close = (float) MathHelper.clamp((JITTER_FROM - d) / (JITTER_FROM - 2), 0, 1);
         if (close <= 0f) return 0f;
         float k = close * com.kokuhaku.client.fx.ScreenFx.intensity();
-        Random jolt = new Random(net.minecraft.util.Util.getMeasuringTimeMs() / JITTER_MS * 0x5DEECE66DL ^ entity.getId());
-        float dx = (jolt.nextFloat() - 0.5f) * 2f * JITTER * k, dz = (jolt.nextFloat() - 0.5f) * 2f * JITTER * k;
+        // The same few numbers for the whole of each step, from a hash rather than a new Random every frame.
+        long h = net.minecraft.util.Util.getMeasuringTimeMs() / JITTER_MS * 0x9E3779B97F4A7C15L + entity.getId() * 0xC2B2AE3D27D4EB4FL;
+        h ^= h >>> 31;
+        h *= 0xBF58476D1CE4E5B9L;
+        h ^= h >>> 29;
+        float dx = (((h & 0xFFFF) / 65535f) - 0.5f) * 2f * JITTER * k, dz = ((((h >>> 16) & 0xFFFF) / 65535f) - 0.5f) * 2f * JITTER * k;
         float ghost = 0f;
-        if (jolt.nextInt(7) == 0) {
-            ghost = (jolt.nextBoolean() ? 1f : -1f) * JUMP * k;
+        if (((h >>> 32) & 0x7FFF) % 7 == 0) {
+            ghost = ((h >>> 63) == 0 ? 1f : -1f) * JUMP * k;
             dx += ghost * 0.5f;
         }
         matrices.translate(dx, 0, dz);
