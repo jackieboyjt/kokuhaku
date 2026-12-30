@@ -3,6 +3,8 @@ package com.kokuhaku.screen;
 import com.kokuhaku.KokuhakuClient;
 import com.kokuhaku.client.Cutscene;
 import com.kokuhaku.client.DevShots;
+import com.kokuhaku.client.ui.AnimatedButton;
+import com.kokuhaku.client.ui.Anim;
 import com.kokuhaku.game.Talk;
 import com.kokuhaku.net.Net;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -23,10 +25,14 @@ public class WalkScreen extends CutsceneScreen {
     private static final float CHARS_PER_SECOND = 45f;
     private static final int BOX_HEIGHT = 96;
     private static final long LINGER_MS = 8000, LOOKS_AT_THEM_MS = 5000, RISE_MS = 260, FADE_MS = 600;
+    /** The answers, as face to face: held back until the line's out, then in one after another. */
+    private static final long ANSWER_GAP_MS = 70, ANSWER_IN_MS = 260;
 
     private String name = "", line = "";
     private List<String> options = List.of();
     private long shown = 0;
+    /** When the line finished typing out, or 0 while it's still going. */
+    private long finishedAt = 0L;
     private int photos = 0;
     /** Letters that have had their tick, and when the last tick was. */
     private int ticked = 0;
@@ -44,6 +50,7 @@ public class WalkScreen extends CutsceneScreen {
         Cutscene.speaker = nbt.getInt("Speaker");
         Cutscene.speakerUntil = shown + LOOKS_AT_THEM_MS;
         ticked = 0;
+        finishedAt = 0L;
         face = client == null || client.world == null || Cutscene.speaker < 0 ? null : DialogueScreen.faceOf(client.world.getEntityById(Cutscene.speaker), name);
         clearAndInit();
     }
@@ -59,8 +66,12 @@ public class WalkScreen extends CutsceneScreen {
         int x = width / 2 - half() + 10, y = height - 12 - options.size() * 15;
         for (int i = 0; i < options.size(); i++) {
             int option = i;
-            addDrawableChild(new com.kokuhaku.client.ui.AnimatedButton(x, y + i * 15, half() * 2 - 20, 14, KokuhakuClient.menuText(options.get(i)), b -> answer(option))
-                    .glyph(">").entrance(i, 120, 60));
+            var button = new AnimatedButton(x, y + i * 15, half() * 2 - 20, 14, KokuhakuClient.menuText(options.get(i)), b -> answer(option))
+                    .glyph(">");
+            // A resize after the line's out shouldn't play them in again; until it's out, they wait.
+            if (finishedAt == 0L) button.enterAt(Long.MAX_VALUE / 2, ANSWER_IN_MS);
+            else button.noEntrance();
+            addDrawableChild(button);
         }
     }
 
@@ -104,6 +115,13 @@ public class WalkScreen extends CutsceneScreen {
         renderTray(context);
         if (com.kokuhaku.client.ClientRun.tray == null && Cutscene.skippable()) context.drawTextWithShadow(textRenderer, KokuhakuClient.menuText("Space: skip"), width - 72, 8, 0x80FFFFFF);
         long since = System.currentTimeMillis() - shown;
+        int count = (int) Math.min(line.length(), since / 1000f * CHARS_PER_SECOND);
+        if (count >= line.length() && finishedAt == 0L) {
+            finishedAt = System.currentTimeMillis();
+            long at = Anim.now();
+            int i = 0;
+            for (var child : children()) if (child instanceof AnimatedButton b) b.enterAt(at + ANSWER_GAP_MS * i++, ANSWER_IN_MS);
+        }
         if (line.isEmpty() || options.isEmpty() && since > LINGER_MS) return;
         // The same box as talking face to face: it rises in, and with nothing to answer it sinks away at the end.
         float alpha = Ui.easeOut(since / (float) RISE_MS);
@@ -112,7 +130,6 @@ public class WalkScreen extends CutsceneScreen {
         var m = context.getMatrices();
         m.push();
         m.translate(0, (1f - Ui.easeOut(since / (float) RISE_MS)) * 10f, 0);
-        int count = (int) Math.min(line.length(), since / 1000f * CHARS_PER_SECOND);
         int bob = count < line.length() && count > 0 && Character.isLetter(line.charAt(count - 1)) ? (count / 3) % 2 : 0;
         DialogueScreen.drawBox(context, left, top, right, height - 8, name, DialogueScreen.portraitOf(face), bob, alpha);
         if (count > ticked) {
