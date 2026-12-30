@@ -59,15 +59,15 @@ public final class Traffic {
      * road the lanes keep in from the kerbs, two blocks either side of the middle (MainStreet brought the kerbs in to
      * match), except going south past the bus, where the kerb's where it was and the lane keeps out to it.
      */
-    private static final double MAIN_WEST = -649.4, MAIN_EAST = -645.6, PAST_THE_BUS = -645;
+    private static final double MAIN_WEST = -649.4, MAIN_EAST = -645.6, PAST_THE_BUS = -645, MAIN_ROAD_NORTH = -285;
     private static final double[][][] LANES = {
             {{-767.75, -206.75}, {MAIN_EAST, -206.75}, {MAIN_EAST, -145.25}, {-684, -145.25}, {-692, -142.25}, {-767.75, -142.25}},
             {{-765.25, -204.25}, {-765.25, -144.75}, {-692, -144.75}, {-684, -147.75}, {MAIN_WEST, -147.75}, {MAIN_WEST, -204.25}},
             {{-688.75, -147.75}, {PAST_THE_BUS, -147.75}, {PAST_THE_BUS, -110}, {MAIN_EAST, -104}, {MAIN_EAST, -80.5}, {-688.75, -80.5}},
             // Northbound on the main road swings out round the bus parked in its lane.
             {{-686.25, -145.25}, {-686.25, -84.5}, {MAIN_WEST, -84.5}, {MAIN_WEST, -111}, {-647.5, -115}, {-647.5, -145.25}},
-            {{MAIN_EAST, -285}, {MAIN_EAST, -154}, {PAST_THE_BUS, -148}, {PAST_THE_BUS, -110}, {MAIN_EAST, -104}, {MAIN_EAST, 100}},
-            {{MAIN_WEST, 100}, {MAIN_WEST, -111}, {-647.5, -115}, {-647.5, -144}, {MAIN_WEST, -148}, {MAIN_WEST, -285}},
+            {{MAIN_EAST, MAIN_ROAD_NORTH}, {MAIN_EAST, -154}, {PAST_THE_BUS, -148}, {PAST_THE_BUS, -110}, {MAIN_EAST, -104}, {MAIN_EAST, 100}},
+            {{MAIN_WEST, 100}, {MAIN_WEST, -111}, {-647.5, -115}, {-647.5, -144}, {MAIN_WEST, -148}, {MAIN_WEST, MAIN_ROAD_NORTH}},
     };
     /** Every lane's corners, for anything that has to keep out of the cars' way. */
     public static double[][][] lanes() {
@@ -218,6 +218,10 @@ public final class Traffic {
             Kokuhaku.LOG.warn("No cars: Trep's Cars isn't installed");
             return;
         }
+        // The main road runs on north past the town's forced chunks: keep that stretch loaded and ticking too, or a car
+        // driving out there is left behind as its driver sits frozen in mid-air (and clients hear about a car they don't have).
+        for (int cx = MathHelper.floor(MAIN_WEST) >> 4; cx <= MathHelper.floor(PAST_THE_BUS) >> 4; cx++)
+            for (int cz = MathHelper.floor(MAIN_ROAD_NORTH) >> 4; cz < com.kokuhaku.world.town.Town.MIN_Z >> 4; cz++) world.setChunkForced(cx, cz, true);
         int blocked = 0;
         for (int l = 0; l < LANES.length; l++) {
             boolean loop = l < LOOPS;
