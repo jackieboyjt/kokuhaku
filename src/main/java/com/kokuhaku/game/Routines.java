@@ -220,11 +220,12 @@ public final class Routines {
             if (p.isRemoved() || checks > 30) return;
             int in = 0, out = 0;
             for (StudentEntity e : RunManager.studentsOf(p.server)) {
+                // Only the roster, 2-A and 2-B: the other years have skins past Roster.TOTAL.
                 if (e.getSkin() >= Roster.TOTAL) continue;
                 if (e.inLine()) in++;
                 else out++;
             }
-            com.kokuhaku.Kokuhaku.LOG.info("Assembly: {}:{} {} of your year in line, {} not", s.minute / 60, String.format("%02d", s.minute % 60), in, in + out);
+            com.kokuhaku.Kokuhaku.LOG.info("Assembly: {}:{} {} of your year in line, {} not", s.minute / 60, String.format("%02d", s.minute % 60), in, out);
             if (s.minute < Years.ASSEMBLY_TO) countLines(p, s, checks + 1);
         });
     }
