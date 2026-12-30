@@ -46,6 +46,8 @@ public class GrabScreen extends CutsceneScreen {
     private static final float WEAKER_EVERY_TIME = 0.65f;
 
     private final Random random = new Random();
+    /** Reseeded for the snow each frame, so the same instant always draws the same specks. */
+    private final Random snowRandom = new Random();
     private final int keysNeeded;
     private final float drainPerMs;
     private final long opened = System.currentTimeMillis();
@@ -205,14 +207,19 @@ public class GrabScreen extends CutsceneScreen {
         if (amount <= 0.01f) return;
         boolean safe = GameSettings.photosafe;
         float strength = amount * SNOW_MOST * (safe ? 0.4f : 1f) * Math.min(1.3f, ScreenFx.intensity());
-        Random r = new Random(safe ? now / 180 : now / 45);
+        // Photosensitive mode: the pattern changes no more than twice a second, as everywhere else.
+        Random r = snowRandom;
+        r.setSeed(safe ? now / 500 : now / 45);
         int dots = (int) (strength * 2400), a = (int) (Math.min(1f, strength * 1.6f) * 230);
-        for (int i = 0; i < dots; i++) {
-            int x = r.nextInt(Math.max(1, width)), y = r.nextInt(Math.max(1, height)), v = 110 + r.nextInt(146);
-            context.fill(x, y, x + 1 + r.nextInt(2), y + 1, a << 24 | v << 16 | v << 8 | v);
-        }
         int line = (int) (strength * 70);
-        for (int y = 0; y < height; y += 3) context.fill(0, y, width, y + 1, line << 24);
+        // One batch for the lot, not a draw call per speck.
+        context.draw(() -> {
+            for (int i = 0; i < dots; i++) {
+                int x = r.nextInt(Math.max(1, width)), y = r.nextInt(Math.max(1, height)), v = 110 + r.nextInt(146);
+                context.fill(x, y, x + 1 + r.nextInt(2), y + 1, a << 24 | v << 16 | v << 8 | v);
+            }
+            for (int y = 0; y < height; y += 3) context.fill(0, y, width, y + 1, line << 24);
+        });
     }
 
     /** How far the whole picture's thrown about: more as the air goes, and a jolt for every wrong key. */
