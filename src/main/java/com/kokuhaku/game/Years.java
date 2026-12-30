@@ -479,11 +479,17 @@ public final class Years {
                 : "The head asks for a moment's silence. The whole school, first years to third, stands there in rows. Nobody fidgets.";
         boolean special = Turning.specialAssembly(s);
         if (special) line = Turning.assemblyLine(s);
+        boolean heard = false;
         for (ServerPlayerEntity p : living) {
-            if (Math.abs(p.getX() - PODIUM_X - 9) < 16 && Math.abs(p.getZ() - PODIUM_Z) < 20 && Math.abs(p.getY() - 22) < 4) RunManager.tell(p, special ? "Special Assembly" : "Monday Assembly", line);
+            if (Math.abs(p.getX() - PODIUM_X - 9) < 16 && Math.abs(p.getZ() - PODIUM_Z) < 20 && Math.abs(p.getY() - 22) < 4) {
+                RunManager.tell(p, special ? "Special Assembly" : "Monday Assembly", line);
+                heard = true;
+            }
             // Late, and still on the way in: you can see it from the road.
             else if (special && p.squaredDistanceTo(PODIUM_X, 22, PODIUM_Z) < 160 * 160) Zones.murmur(p, "Out on the sports field, the whole school's standing in rows. Nobody's talking.");
         }
+        // Only if one of you was there to see who kept looking round.
+        if (special && heard) Turning.assemblyNote(s);
     }
 
     /** Said in homeroom: whose trip it is, and whose rooms downstairs are empty. Null if nothing. */

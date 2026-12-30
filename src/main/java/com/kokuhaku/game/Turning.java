@@ -76,17 +76,24 @@ final class Turning {
         return ordinary(s) && first > 0 && s.day == first + 1 && Schedule.isSchoolDay(s.day) && Schedule.weekday(s.day) != 0 && !SkiTrip.today(s);
     }
 
-    /** What the head says at it. */
+    /** What the head says at it, as you'd see it from the lines. Says it; doesn't write anything down. */
     static String assemblyLine(RunState s) {
         int g = firstDead(s);
         String name = g < 0 ? "a girl in the second year" : Roster.get(g).name();
         String said = "The head reads out " + name + "'s name, and then doesn't say anything for a long time. A policeman stands by the podium with his cap under his arm.";
         int w = witness(s);
         if (w < 0) return said;
-        String who = Roster.get(w).firstName();
-        s.notes.add("At the assembly for " + Roster.get(Math.max(0, g)).firstName() + ", " + who + " kept looking round at you, as if there was something to say.");
+        return said + " " + Roster.get(w).firstName() + " keeps looking round at you.";
+    }
+
+    /** Somebody was out there to see it: whoever kept looking round goes in the bag. Once. */
+    static void assemblyNote(RunState s) {
+        int w = witness(s), g = firstDead(s);
+        if (w < 0) return;
+        String note = "At the assembly for " + Roster.get(Math.max(0, g)).firstName() + ", " + Roster.get(w).firstName() + " kept looking round at you, as if there was something to say.";
+        if (s.notes.contains(note)) return;
+        s.notes.add(note);
         s.markDirty();
-        return said + " " + who + " keeps looking round at you.";
     }
 
     /** A school day or two after the first body: candles by the front doors, and the year stays behind. */
