@@ -485,9 +485,11 @@ final class Romance {
             }
         }
         if (datingHer(s) || s.day - s.datingSince < JEALOUS_AFTER || RANDOM.nextFloat() > JEALOUS_CHANCE) return;
+        // Someone's already marked, her or not: that's tonight's business, not a second one.
+        if (s.livingVictim >= 0 && !s.dead.contains(s.livingVictim)) return;
         Kokuhaku.LOG.info("{} has been noticed", Roster.get(g).firstName());
+        // Still your girlfriend. If it comes to it, the morning says so; if not, nothing's changed for her but this.
         s.livingVictim = g;
-        s.dating = -1;
         s.markDirty();
     }
 
