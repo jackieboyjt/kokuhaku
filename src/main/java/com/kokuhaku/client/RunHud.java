@@ -300,24 +300,40 @@ public final class RunHud {
 
     // ---- Titles ---------------------------------------------------------------------------
 
+    private static final java.util.regex.Pattern DAY = java.util.regex.Pattern.compile("Day \\d+");
+
     /** "Day 9", and nothing else: the morning's own card. */
     private static boolean dayCard(ClientRun.Announcement a) {
-        return a.style() == 0 && a.title().matches("Day \\d+");
+        return a.style() == 0 && DAY.matcher(a.title()).matches();
     }
+
+    /** The letters of the last spaced title, and their widths, made once rather than every frame. */
+    private static String spacedText = null;
+    private static Text[] spacedChars = new Text[0];
+    private static int[] spacedWidths = new int[0];
+    private static int spacedWhole = 0;
 
     /** Draws text with its letters spread apart by {@code spacing}, centred on x. */
     private static void spaced(DrawContext context, TextRenderer tr, String text, float cx, float y, float spacing, int colour) {
-        Text whole = KokuhakuClient.menuText(text);
-        float width = tr.getWidth(whole) + spacing * Math.max(0, text.length() - 1);
+        if (!text.equals(spacedText)) {
+            spacedText = text;
+            spacedChars = new Text[text.length()];
+            spacedWidths = new int[text.length()];
+            for (int i = 0; i < text.length(); i++) {
+                spacedChars[i] = KokuhakuClient.menuText(String.valueOf(text.charAt(i)));
+                spacedWidths[i] = tr.getWidth(spacedChars[i]);
+            }
+            spacedWhole = tr.getWidth(KokuhakuClient.menuText(text));
+        }
+        float width = spacedWhole + spacing * Math.max(0, text.length() - 1);
         float x = cx - width / 2f;
-        for (int i = 0; i < text.length(); i++) {
-            Text c = KokuhakuClient.menuText(String.valueOf(text.charAt(i)));
-            var m = context.getMatrices();
+        var m = context.getMatrices();
+        for (int i = 0; i < spacedChars.length; i++) {
             m.push();
             m.translate(x, y, 0);
-            context.drawTextWithShadow(tr, c, 0, 0, colour);
+            context.drawTextWithShadow(tr, spacedChars[i], 0, 0, colour);
             m.pop();
-            x += tr.getWidth(c) + spacing;
+            x += spacedWidths[i] + spacing;
         }
     }
 
