@@ -2,6 +2,7 @@ package com.kokuhaku.client.insane;
 
 import com.kokuhaku.Kokuhaku;
 import com.kokuhaku.KokuhakuClient;
+import com.kokuhaku.client.GameSettings;
 import com.kokuhaku.client.MenuScene;
 import com.kokuhaku.client.Party;
 import com.kokuhaku.client.ui.Ease;
@@ -215,7 +216,9 @@ public final class TitleMemory {
         if (wrongButton == null) return;
         long into = t - LABEL_AT_MS;
         // A tear across it as it goes wrong, and again as it comes right.
-        if (into < 90 || into > LABEL_FOR_MS - 90 && into < LABEL_FOR_MS) {
+        // Not in Photosensitive mode: there the label just changes.
+        GameSettings.load();
+        if (!GameSettings.photosafe && (into < 90 || into > LABEL_FOR_MS - 90 && into < LABEL_FOR_MS)) {
             int x = wrongButton.getX(), y = wrongButton.getY(), w = wrongButton.getWidth(), h = wrongButton.getHeight();
             for (int i = 0; i < 3; i++) {
                 int band = y + RANDOM.nextInt(Math.max(1, h));
