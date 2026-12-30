@@ -954,6 +954,7 @@ public final class RunManager {
         if (!s.started) return ActionResult.PASS;
         // Watching through someone's eyes, your hands aren't theirs.
         if (player.isSpectator() || watchers.contains(player.getUuid())) return ActionResult.SUCCESS;
+        if (DayLife.dipping(player)) return ActionResult.SUCCESS;
         Town.Home home = homeOf(s, player);
         if (isGhost(player) && !town.trueRock.contains(pos) && !town.pages.containsKey(pos) && !trail.containsKey(pos) && !state.isOf(ModBlocks.EVIDENCE)) {
             return state.getBlock() instanceof DoorBlock ? ActionResult.PASS : ActionResult.SUCCESS;

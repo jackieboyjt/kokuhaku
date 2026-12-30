@@ -4,8 +4,11 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.math.Vec3d;
 
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * The joins between the ordinary parts of a day, so none of them jolts: time spent on something passes in a soft
@@ -25,6 +28,8 @@ final class DayLife {
     /** Who's had which arrival today, so a place is only titled the first time. */
     private static final Set<String> arrived = new HashSet<>();
     private static long arrivedOn = 0L;
+    /** Who's in a dip, and the server tick it ends on. A tick rather than a flag, so a reset mid-dip can't leave anyone stuck. */
+    private static final Map<UUID, Long> dipUntil = new HashMap<>();
 
     private DayLife() {
     }
@@ -35,19 +40,37 @@ final class DayLife {
      * party the clock's everyone's, so that's left to the caller, as before: the minutes, then straight on.
      */
     static void passTime(ServerPlayerEntity p, RunState s, int minutes, Runnable then) {
-        if (s.party.size() > 1 || minutes < DIP_FROM) {
+        // Already in a dip (a second order slipped in somehow): no second dip over the first, just the time.
+        if (s.party.size() > 1 || minutes < DIP_FROM || dipping(p)) {
             RunManager.skipMinutes(p.server, s, minutes, p);
             then.run();
             return;
         }
+        UUID id = p.getUuid();
+        int day = s.day;
+        dipUntil.put(id, (long) p.server.getTicks() + OUT + HOLD + IN);
+        // Held for the dip, the way a party's "Later." is: nothing walks into the dark, and nothing's walked off to.
+        RunManager.setBusy(p, true);
         Fx.to(p).sound("kokuhaku:v2.ui_page", 0.35f, 0.85f).fadeOut(OUT).hold(HOLD).fadeIn(IN).send();
         RunManager.later(OUT, () -> {
             if (p.isRemoved() || s.status != RunState.Status.PLAYING) return;
             RunManager.skipMinutes(p.server, s, minutes, p);
             RunManager.later(THEN_AT, () -> {
-                if (!p.isRemoved() && s.status == RunState.Status.PLAYING) then.run();
+                // Whatever came of it is dropped if something else had them while it was dark: a night, curfew, a scene, her.
+                if (!p.isRemoved() && s.status == RunState.Status.PLAYING && !RunManager.isOut(p) && !RunManager.scenePlaying()
+                        && s.day == day && s.minute < RunManager.curfewOf(s)) then.run();
             });
         });
+        RunManager.later(OUT + HOLD + IN, () -> {
+            dipUntil.remove(id);
+            RunManager.setBusy(p, false);
+        });
+    }
+
+    /** Somewhere in a dip for time going by, so nothing else can be started in the dark. */
+    static boolean dipping(ServerPlayerEntity p) {
+        Long until = dipUntil.get(p.getUuid());
+        return until != null && until > p.server.getTicks();
     }
 
     /**
