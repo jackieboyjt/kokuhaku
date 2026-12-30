@@ -28,6 +28,11 @@ public class WalkScreen extends CutsceneScreen {
     private List<String> options = List.of();
     private long shown = 0;
     private int photos = 0;
+    /** Letters that have had their tick, and when the last tick was. */
+    private int ticked = 0;
+    private long lastTick = 0L;
+    /** Whoever's talking, if the plate's their own name: their face goes by it. */
+    private com.kokuhaku.entity.StudentEntity face = null;
 
     /** What someone just said, and any answers you can give. */
     public void show(NbtCompound nbt) {
@@ -38,6 +43,8 @@ public class WalkScreen extends CutsceneScreen {
         shown = System.currentTimeMillis();
         Cutscene.speaker = nbt.getInt("Speaker");
         Cutscene.speakerUntil = shown + LOOKS_AT_THEM_MS;
+        ticked = 0;
+        face = client == null || client.world == null || Cutscene.speaker < 0 ? null : DialogueScreen.faceOf(client.world.getEntityById(Cutscene.speaker), name);
         clearAndInit();
     }
 
@@ -52,7 +59,8 @@ public class WalkScreen extends CutsceneScreen {
         int x = width / 2 - half() + 10, y = height - 12 - options.size() * 15;
         for (int i = 0; i < options.size(); i++) {
             int option = i;
-            addDrawableChild(new MenuButton(x, y + i * 15, half() * 2 - 20, 14, KokuhakuClient.menuText("> " + options.get(i)), b -> answer(option)));
+            addDrawableChild(new com.kokuhaku.client.ui.AnimatedButton(x, y + i * 15, half() * 2 - 20, 14, KokuhakuClient.menuText(options.get(i)), b -> answer(option))
+                    .glyph(">").entrance(i, 120, 60));
         }
     }
 
@@ -104,8 +112,19 @@ public class WalkScreen extends CutsceneScreen {
         var m = context.getMatrices();
         m.push();
         m.translate(0, (1f - Ui.easeOut(since / (float) RISE_MS)) * 10f, 0);
-        DialogueScreen.drawBox(context, left, top, right, height - 8, name, alpha);
         int count = (int) Math.min(line.length(), since / 1000f * CHARS_PER_SECOND);
+        int bob = count < line.length() && count > 0 && Character.isLetter(line.charAt(count - 1)) ? (count / 3) % 2 : 0;
+        DialogueScreen.drawBox(context, left, top, right, height - 8, name, DialogueScreen.portraitOf(face), bob, alpha);
+        if (count > ticked) {
+            boolean letter = false;
+            for (int i = ticked; i < count; i++) if (Character.isLetterOrDigit(line.charAt(i))) letter = true;
+            ticked = count;
+            long now = System.currentTimeMillis();
+            if (letter && now - lastTick >= DialogueScreen.TICK_GAP_MS) {
+                lastTick = now;
+                DialogueScreen.tick(name, DialogueScreen.pitchOf(name));
+            }
+        }
         List<OrderedText> lines = textRenderer.wrapLines(Text.literal(line.substring(0, count)), right - left - 24);
         int y = top + 16;
         for (OrderedText l : lines) {

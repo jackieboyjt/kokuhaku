@@ -51,7 +51,7 @@ public class DialogueScreen extends Screen {
     private static final int COMMA_PAUSE = 3, STOP_PAUSE = 6, NEW_LINE_PAUSE = 8;
     /** The tick a letter makes, and never more than one in this long, so a quick line purrs rather than rattles. */
     private static final String TICK = "kokuhaku:v2.text_tick";
-    private static final long TICK_GAP_MS = 46;
+    static final long TICK_GAP_MS = 46;
     /** The frame round their face, and how far it stands above the top of the box. */
     static final int PORTRAIT = 30, PORTRAIT_UP = 20;
     /** One line straight after another: the box stays where it is rather than rising again. */
@@ -97,7 +97,7 @@ public class DialogueScreen extends Screen {
         this.options = list.stream().map(NbtElement::asString).toList();
         this.driven = student == Talk.ID;
         this.letterAt = timings(line);
-        this.tickPitch = name.isEmpty() ? 0.82f : 0.9f + Math.floorMod(name.hashCode(), 8) * 0.03f;
+        this.tickPitch = pitchOf(name);
     }
 
     /** A letter every so often, and a little longer after a comma, a full stop or the end of a paragraph. */
@@ -154,7 +154,7 @@ public class DialogueScreen extends Screen {
     private void lookAtThem() {
         if (!lookedForFace) {
             lookedForFace = true;
-            face = faceOf(speaker >= 0 ? client.world.getEntityById(speaker) : driven ? null : client.targetedEntity);
+            face = faceOf(speaker >= 0 ? client.world.getEntityById(speaker) : driven ? null : client.targetedEntity, name);
         }
         if (client.player == null || Cutscene.active()) return;
         Entity them = speaker >= 0 ? client.world.getEntityById(speaker) : client.targetedEntity;
@@ -170,7 +170,7 @@ public class DialogueScreen extends Screen {
      * Whoever it is, if they're who the plate says they are. Someone talking from the dark, or under another
      * name, gets no face: the frame mustn't tell you what the scene won't.
      */
-    private StudentEntity faceOf(Entity them) {
+    static StudentEntity faceOf(Entity them, String name) {
         if (!(them instanceof StudentEntity e) || name.isEmpty() || e.isInvisible() || !e.isAlive()) return null;
         if (e.hasCustomName() && name.equals(e.getCustomName().getString())) return e;
         int skin = e.getSkin();
@@ -181,8 +181,22 @@ public class DialogueScreen extends Screen {
 
     /** Their face off whatever they're wearing today, or null. */
     private Identifier portrait() {
+        return portraitOf(face);
+    }
+
+    static Identifier portraitOf(StudentEntity face) {
         if (face == null || face.isRemoved()) return null;
-        return client.getEntityRenderDispatcher().getRenderer(face).getTexture(face);
+        return MinecraftClient.getInstance().getEntityRenderDispatcher().getRenderer(face).getTexture(face);
+    }
+
+    /** The tick a letter makes, at a voice's own pitch, and quieter for a narrator. */
+    static void tick(String name, float pitch) {
+        UiSounds.play(TICK, name.isEmpty() ? 0.3f : 0.45f, pitch);
+    }
+
+    /** Each voice ticks at its own pitch. */
+    static float pitchOf(String name) {
+        return name.isEmpty() ? 0.82f : 0.9f + Math.floorMod(name.hashCode(), 8) * 0.03f;
     }
 
     /** Where your eyes are going, and since when; NaN once they're there. */
@@ -322,7 +336,7 @@ public class DialogueScreen extends Screen {
         long now = System.currentTimeMillis();
         if (!letter || now - lastTick < TICK_GAP_MS) return;
         lastTick = now;
-        UiSounds.play(TICK, name.isEmpty() ? 0.3f : 0.45f, tickPitch);
+        tick(name, tickPitch);
     }
 
     @Override
