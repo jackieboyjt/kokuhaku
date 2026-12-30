@@ -66,6 +66,8 @@ public final class CrashScreen extends Screen {
             return;
         }
         Screen under = client.currentScreen;
+        // Whatever was moving on the screen stops where it is, in the frozen frame.
+        com.kokuhaku.client.fx.ScreenFx.clear();
         CrashScreen screen = new CrashScreen(frame, faceAtTicks, under);
         open = screen;
         client.getSoundManager().pauseAll();

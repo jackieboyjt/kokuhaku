@@ -161,7 +161,9 @@ public final class PhotoOfYou {
             default -> 0f;
         };
         var bed = client.world.getBlockState(head);
-        double top = bed.getCollisionShape(client.world, head).isEmpty() ? 0 : bed.getCollisionShape(client.world, head).getMax(Direction.Axis.Y);
+        // On top of whatever the bed is: a futon's a few pixels, a bed frame more.
+        var shape = bed.getOutlineShape(client.world, head);
+        double top = shape.isEmpty() ? 0 : shape.getMax(Direction.Axis.Y);
         double x = head.getX() + 0.5 - toHead.getOffsetX() * SLEEPER_BACK, z = head.getZ() + 0.5 - toHead.getOffsetZ() * SLEEPER_BACK;
         double y = head.getY() + Math.max(0, Math.min(1, top)) + 0.125;
         p.setPose(EntityPose.SLEEPING);
