@@ -68,8 +68,11 @@ final class Pavements {
             if (i == 0 || !ok[i - 1]) stretches++;
             BlockPos rail = at(line, from + i, alongX);
             BlockPos moved = rail.offset(out, WIDER);
+            // The railing as it stands, read before any of it's cleared: the turn-ins below copy it too.
+            BlockState[] column = new BlockState[STREET + TALLEST_RAILING - SURFACE + 1];
+            for (int y = SURFACE; y <= STREET + TALLEST_RAILING; y++) column[y - SURFACE] = state(rail.getX(), y, rail.getZ());
             // The railing, wall or hedge as it was, two blocks further out; paving where it stood and behind it.
-            for (int y = SURFACE; y <= STREET + TALLEST_RAILING; y++) set(moved.getX(), y, moved.getZ(), state(rail.getX(), y, rail.getZ()));
+            for (int y = SURFACE; y <= STREET + TALLEST_RAILING; y++) set(moved.getX(), y, moved.getZ(), column[y - SURFACE]);
             for (int d = 0; d < WIDER; d++) {
                 BlockPos c = rail.offset(out, d);
                 set(c.getX(), SURFACE, c.getZ(), Blocks.BRICKS.getDefaultState());
@@ -85,7 +88,7 @@ final class Pavements {
                     BlockPos c = end.offset(out, d);
                     // Only over open ground: a building or a tree there closes the end already.
                     if (!open(state(c.getX(), SURFACE, c.getZ())) || !clear(state(c.getX(), STREET, c.getZ()))) continue;
-                    for (int y = SURFACE; y <= STREET + TALLEST_RAILING; y++) set(c.getX(), y, c.getZ(), state(rail.getX(), y, rail.getZ()));
+                    for (int y = SURFACE; y <= STREET + TALLEST_RAILING; y++) set(c.getX(), y, c.getZ(), column[y - SURFACE]);
                 }
             }
         }
