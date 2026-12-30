@@ -244,6 +244,7 @@ public final class RunManager {
         Zones.clear();
         WorldEdge.clear();
         Atmosphere.clear();
+        Memorials.clear();
         SchoolLife.clear();
         Rain.clear();
         Knock.clear();
@@ -1257,6 +1258,7 @@ public final class RunManager {
         Seats.tick();
         if (ticks % 40 == 0) Townsfolk.tick(server, s, town);
         Countryside.tick(server, s, ticks);
+        Memorials.tick(server, s, ticks);
         Crossings.tick(living(server));
         Traffic.tick(server, living(server));
         if (ticks % CHATTER_EVERY == 0) Chatter.tick(s, students(server), living(server), ticks);
@@ -4140,6 +4142,7 @@ public final class RunManager {
             case "canal" -> whenFree(p, s, () -> YearsStory.devCanal(p, s));
             case "wave" -> whenFree(p, s, () -> WorldEdge.dev(p, s));
             case "v2atmos" -> whenFree(p, s, () -> Atmosphere.dev(p, s));
+            case "v2memorial" -> whenFree(p, s, () -> Memorials.dev(p, s));
             case "hurt" -> {
                 s.yen = "broke".equals(System.getenv("KOKUHAKU_MONEY")) ? 0 : s.yen;
                 p.teleport(p.getServerWorld(), -647.5, 22, -120.5, 0f, 0f);
