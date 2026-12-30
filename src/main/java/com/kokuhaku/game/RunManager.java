@@ -1256,6 +1256,7 @@ public final class RunManager {
             }
             return;
         }
+        LastLook.tick(server);
         if (s.status != RunState.Status.PLAYING) return;
         ticks++;
         Peeker.tick();
@@ -3126,10 +3127,20 @@ public final class RunManager {
 
     /** kind: 0 you lost, 1 you won, 2 the room and the jumpscare. */
     private static void end(MinecraftServer server, RunState s, int kind, String text) {
+        settle(s, kind);
+        sendEnd(server, s, kind, text);
+    }
+
+    /** The result, written down before anyone's shown it: nothing can catch anyone, or be saved, after this. */
+    static void settle(RunState s, int kind) {
         s.status = kind == 1 ? RunState.Status.WON : RunState.Status.LOST;
         // Finished, either way: the slot's free for the next one.
         SaveSlot.delete();
         s.markDirty();
+    }
+
+    /** The end card, to everyone here now. */
+    static void sendEnd(MinecraftServer server, RunState s, int kind, String text) {
         String names = String.join(" and ", s.mystery().yanderes.stream().map(y -> Roster.get(y).name()).toList());
         for (ServerPlayerEntity p : players(server)) {
             Shadow.send(p, s, false);

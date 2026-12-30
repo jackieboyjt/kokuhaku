@@ -16,6 +16,10 @@ final class LastLook {
     private static final int LENGTH = 170, SHAPE_AT = 36, SHAPE_TICKS = 84, EYES_AT = 118, DARK_AT = 128;
     /** The clock's held and nobody can name anyone else while it plays. */
     private static boolean playing = false;
+    /** Ticks until the end card, counted here because the run's tick stops the moment it's won. */
+    private static int left = 0;
+    private static RunState run = null;
+    private static String words = "";
 
     private LastLook() {
     }
@@ -26,12 +30,30 @@ final class LastLook {
 
     static void clear() {
         playing = false;
+        left = 0;
+        run = null;
+        words = "";
+    }
+
+    /** Runs every server tick, won or not: when her look's over, the card. */
+    static void tick(MinecraftServer server) {
+        if (!playing || --left > 0) return;
+        RunState s = run;
+        String ending = words;
+        clear();
+        if (s != null) RunManager.sendEnd(server, s, 1, ending);
     }
 
     /** Plays it to everyone, then the ending. girl is the last one named. */
     static void party(MinecraftServer server, RunState s, int girl, String ending) {
         playing = true;
+        left = LENGTH;
+        run = s;
+        words = ending;
         RunManager.holdClock(true);
+        // Won now, not when the card comes up: a chase still running can't catch anyone,
+        // and a quit or a save in the next few seconds can't leave a run nobody can finish.
+        RunManager.settle(s, 1);
         List<ServerPlayerEntity> all = List.copyOf(server.getPlayerManager().getPlayerList());
         Kokuhaku.LOG.info("Found her, together: her last look ({} watching)", all.size());
         for (ServerPlayerEntity p : all) Sfx.drone(p, null, 0f, 40);
@@ -47,10 +69,5 @@ final class LastLook {
                 .at(EYES_AT).face(girl, 4, Fx.Face.PLAIN).sound("kokuhaku:v2.sting_short", 0.7f, 0.7f)
                 .at(DARK_AT).fadeOut(30, 0xFF000000, Fx.Ease.SMOOTH)
                 .send();
-        RunManager.later(LENGTH, () -> {
-            playing = false;
-            RunManager.releaseClock(s);
-            if (s.status == RunState.Status.PLAYING) RunManager.endGame(server, s, ending);
-        });
     }
 }
