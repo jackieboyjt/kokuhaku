@@ -81,6 +81,11 @@ final class WindowFace {
         return watch != null && watch.her == e;
     }
 
+    /** She's at a window for this player, seen or still waiting to be: nothing else of hers should start on them. */
+    static boolean watching(ServerPlayerEntity p) {
+        return watch != null && watch.p == p;
+    }
+
     static void check(ServerPlayerEntity p, RunState s) {
         if (watch != null || !SetPieces.night(s) || !SetPieces.ordinaryNight(s) || !SetPieces.atOwnHome(p, s)) return;
         boolean insane = ScareDirector.insane(p);
@@ -241,7 +246,8 @@ final class WindowFace {
             return;
         }
         // Left the house, a scene started, someone else came by, or she's waited long enough: gone without ever being seen.
-        if (w.age > WAITS || RunManager.inOwnScene(p) || w.age % 10 == 0 && othersAround(p, w.her.getEyePos())
+        // Or another scare's started on them since (they all bring a quiet with them): she was never there.
+        if (w.age > WAITS || RunManager.inOwnScene(p) || RunManager.hushed(p) || w.age % 10 == 0 && othersAround(p, w.her.getEyePos())
                 || w.age % 20 == 0 && !RunManager.isHomeNow(p, s)) {
             vanish();
             return;
@@ -274,9 +280,16 @@ final class WindowFace {
         if (!w.her.isRemoved()) w.her.discard();
         if (w.light != null) {
             ServerWorld world = (ServerWorld) w.her.getWorld();
-            if (world.getBlockState(w.light).isOf(Blocks.LIGHT)) world.setBlockState(w.light, Blocks.AIR.getDefaultState());
-            SetPieces.Memory m = SetPieces.memory(world.getServer());
-            if (m.lights.remove(w.light.asLong())) m.markDirty();
+            // Only against the world that's running, from its own thread: a world that's already stopped (a new run
+            // starting after a quit) would hang the new one's load. The light's written down, so it's swept up next time.
+            if (!world.getServer().isOnThread()) return;
+            try {
+                if (!unlight(world, w.light)) return;
+                SetPieces.Memory m = SetPieces.memory(world.getServer());
+                if (m.lights.remove(w.light.asLong())) m.markDirty();
+            } catch (RuntimeException e) {
+                Kokuhaku.LOG.warn("Couldn't take the light from the window away", e);
+            }
         }
     }
 }

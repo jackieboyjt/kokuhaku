@@ -48,15 +48,31 @@ final class Dread {
     /** Whether this player's due another big scare: the quiet after the last one is over, and the gap for the week. */
     static boolean ready(ServerPlayerEntity p, RunState s) {
         if (gone(p) || RunManager.hushed(p)) return false;
+        // The director's scares (the face at the window, the fake crash...) count too: one clock between them.
+        if (!ScareDirector.gapOver(p, s, ScareDirector.Kind.JUMPSCARE)) return false;
         Long at = last.get(p.getUuid());
         return at == null || now(p) - at >= GAP[week(s) - 1] || now(p) < at - 20L * 60 * 60;
     }
 
     /** A big scare is happening to this player for the next forTicks: nothing else comes for a while after. */
     static void mark(ServerPlayerEntity p, int forTicks) {
+        mark(p, forTicks, ScareDirector.Kind.JUMPSCARE);
+    }
+
+    /** The same, telling the director what size of scare it was, so its own pacing and budget count it. */
+    static void mark(ServerPlayerEntity p, int forTicks, ScareDirector.Kind kind) {
         if (gone(p)) return;
+        Long was = last.get(p.getUuid());
+        // Only once a scare: a mark made in the middle of one that's still running (a later stage of it) isn't a new one.
+        if (was == null || was <= now(p)) ScareDirector.note(p, kind);
         last.put(p.getUuid(), now(p) + Math.max(0, forTicks));
         RunManager.hush(p, forTicks);
+    }
+
+    /** One of the director's scares has just played: the gap before the next night scare counts from now. */
+    static void noteExternal(ServerPlayerEntity p) {
+        if (gone(p)) return;
+        last.merge(p.getUuid(), now(p), Math::max);
     }
 
     static long now(ServerPlayerEntity p) {

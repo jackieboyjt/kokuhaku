@@ -155,6 +155,11 @@ public final class SetPieces {
         return fx.face(f[0], ticks, Fx.Face.values()[f[1]]);
     }
 
+    /** The face a scare you live through shows: a dead girl's, or the shape of a head. Never hers (see face(RunState)). */
+    static Fx.Face faceStyle(int[] f) {
+        return Fx.Face.values()[f[1]];
+    }
+
     static List<Integer> deadGirls(RunState s) {
         List<Integer> out = new ArrayList<>();
         for (int id : s.dead) if (id >= 0 && id < Roster.GIRLS && Roster.get(id).female()) out.add(id);
@@ -239,6 +244,26 @@ public final class SetPieces {
             m.markDirty();
         }
         return m;
+    }
+
+    /**
+     * What's happened this run, for the save slot: Continue starts a fresh world, so the world's own memory of it is
+     * new, and the fake crash or the face at the window could come round again.
+     */
+    static NbtCompound write(MinecraftServer server, RunState s) {
+        NbtCompound nbt = new NbtCompound();
+        NbtList list = new NbtList();
+        for (String d : memory(server, s).done) list.add(NbtString.of(d));
+        nbt.put("Done", list);
+        return nbt;
+    }
+
+    /** The saved run's, back into this world's memory (after the run's own state, so the seed matches). */
+    static void read(MinecraftServer server, RunState s, NbtCompound nbt) {
+        Memory m = memory(server, s);
+        NbtList list = nbt.getList("Done", NbtElement.STRING_TYPE);
+        for (int i = 0; i < list.size(); i++) m.done.add(list.getString(i));
+        m.markDirty();
     }
 
     static boolean done(ServerPlayerEntity p, RunState s, String what) {

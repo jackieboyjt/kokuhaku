@@ -86,7 +86,8 @@ final class UnderCovers {
      * otherwise morning runs once it's over.
      */
     static boolean night(ServerPlayerEntity p, RunState s, Town.Home home, Runnable morning) {
-        if (!forced() && !due(s, 0f, 0.18f, 0.25f, 0.35f)) return false;
+        // Straight after another big scare (going to bed on one), tonight's a quiet night.
+        if (!forced() && (!Dread.ready(p, s) || !due(s, 0f, 0.18f, 0.25f, 0.35f))) return false;
         lastDay = s.day;
         Kokuhaku.LOG.info("Under the covers: {}", p.getGameProfile().getName());
         Shadow.saw(s, "One night you woke and someone was breathing beside you in your bed. It was her.");
@@ -94,12 +95,13 @@ final class UnderCovers {
         // On your back looking up, then your head turning to the pillow beside you (client Cutscene WARD, in the dark).
         RunManager.sendDark(p, home, beside, NIGHT_TICKS);
         int turnStarts = Math.round(NIGHT_TICKS * 0.55f), face = NIGHT_TICKS + NOTHING;
+        int[] f = SetPieces.face(s);
         Fx.to(p).vignette(0.85f, face + FACE)
                 .at(20).fadeTo(40, 0x66000000, Fx.Ease.SMOOTH)
                 .at(34).sound(ModSounds.HEARTBEAT_SLOW, 0.55f, 0.9f)
                 .at(turnStarts + 30).sound(ModSounds.HEARTBEAT_FAST, 0.6f, 0.95f)
                 .at(face).sound(ModSounds.STING_SLAM, 1f, 0.95f)
-                .face(s.freeYandere(), FACE, Fx.Face.PLAIN)
+                .face(f[0], FACE, SetPieces.faceStyle(f))
                 .shake(1.1f, 14).glitch(0.6f, 6).flash(0xFFB00010, 4).pulse(0.7f, 40)
                 .at(face + FACE).fadeOut(1)
                 .at(face + BLACK + 30).fadeIn(30)
@@ -109,7 +111,7 @@ final class UnderCovers {
         Dread.later(p, turnStarts + 10, () -> Sfx.at(p, ModSounds.BREATH_CLOSE, beside, 1f, 0.8f));
         // The nothing: the breath cut off dead.
         Dread.later(p, NIGHT_TICKS - 6, () -> Sfx.stop(p, ModSounds.BREATH_CLOSE));
-        Dread.mark(p, face + BLACK);
+        Dread.mark(p, face + BLACK, ScareDirector.Kind.SET_PIECE);
         // Morning comes whatever happens, and only once.
         RunManager.later(face + BLACK, morning);
         return true;
@@ -120,7 +122,7 @@ final class UnderCovers {
      * being turned. True if it happened (and nothing else should, this time).
      */
     static boolean awake(ServerPlayerEntity p, RunState s) {
-        if (!Dread.ready(p, s) || !forced() && !due(s, 0f, 0.15f, 0.25f, 0.35f)) return false;
+        if (!Dread.ready(p, s) || WindowFace.watching(p) || !forced() && !due(s, 0f, 0.15f, 0.25f, 0.35f)) return false;
         lastDay = s.day;
         play(p, s);
         return true;
@@ -132,12 +134,13 @@ final class UnderCovers {
         boolean right = RANDOM.nextBoolean();
         Vec3d beside = Dread.beside(p, 0.9, right);
         int look = 110, face = look + 50 + NOTHING;
+        int[] f = SetPieces.face(s);
         Fx.to(p).fadeTo(40, 0x88000000, Fx.Ease.SMOOTH)
                 .at(0).vignette(0.8f, face + FACE)
                 .at(30).sound(ModSounds.HEARTBEAT_SLOW, 0.55f, 0.9f)
                 .at(look).lookAt(beside, 50, Fx.Ease.SMOOTH)
                 .at(face).sound(ModSounds.STING_SLAM, 1f, 0.95f)
-                .face(s.freeYandere(), FACE, Fx.Face.PLAIN)
+                .face(f[0], FACE, SetPieces.faceStyle(f))
                 .shake(1.1f, 14).glitch(0.6f, 6).flash(0xFFB00010, 4).pulse(0.7f, 40)
                 .at(face + FACE).fadeOut(1)
                 .hold(20).fadeIn(30)
@@ -151,6 +154,6 @@ final class UnderCovers {
             if (still(p, scene)) Sfx.at(p, ModSounds.BREATH_CLOSE, Dread.beside(p, 0.7, right), 1f, 0.8f);
         });
         Dread.later(p, look + 46, () -> Sfx.stop(p, ModSounds.BREATH_CLOSE));
-        Dread.mark(p, face + FACE + 50);
+        Dread.mark(p, face + FACE + 50, ScareDirector.Kind.SET_PIECE);
     }
 }

@@ -57,10 +57,10 @@ final class Frights {
         Sfx.behind(p, ModSounds.BREATH_CLOSE, 0.7, 1f);
         Vec3d behind = Sfx.behindOf(p, 3).subtract(0, 0.15, 0);
         float k = strength(s);
-        int skin = s.freeYandere();
+        int[] f = SetPieces.face(s);
         Fx.to(p).vignette(0.6f, 40, 0x000000, 0f)
                 .hold(16).lookAt(behind, 7, Fx.Ease.EXPO_IN)
-                .hold(7).sound(ModSounds.STING_SLAM, 1f, 1f).face(skin, 12 + (int) (6 * k), Fx.Face.MOUTH)
+                .hold(7).sound(ModSounds.STING_SLAM, 1f, 1f).face(f[0], 12 + (int) (6 * k), SetPieces.faceStyle(f))
                 .shake(0.7f + 0.3f * k, 14).glitch(0.4f + 0.4f * k, 8).flash(0xFFB00010, 4).pulse(0.7f, 36)
                 .hold(12 + (int) (6 * k)).fadeOut(1).hold(10).sound(ModSounds.TINNITUS, 0.5f, 1f).fadeIn(26)
                 .send();
@@ -73,7 +73,8 @@ final class Frights {
     static void face(ServerPlayerEntity p, RunState s, int ticks) {
         if (p == null || p.isDisconnected()) return;
         float k = strength(s);
-        Fx.to(p).sound(ModSounds.STING_SLAM, 1f, 1f).face(s.freeYandere(), ticks, Fx.Face.MOUTH).shake(0.6f + 0.4f * k, ticks)
+        int[] f = SetPieces.face(s);
+        Fx.to(p).sound(ModSounds.STING_SLAM, 1f, 1f).face(f[0], ticks, SetPieces.faceStyle(f)).shake(0.6f + 0.4f * k, ticks)
                 .glitch(0.5f * k, 6).flash(0xFFB00010, 4).pulse(0.8f, 30).send();
     }
 
@@ -92,7 +93,8 @@ final class Frights {
         float k = strength(s);
         // Nothing else may start on you in the beat between the face and the arms.
         RunManager.setBusy(p, true);
-        Fx.to(p).sound(ModSounds.STING_SLAM, 1f, 1f).face(s.freeYandere(), FACE_BEFORE_GRAB, Fx.Face.MOUTH)
+        int[] f = SetPieces.face(s);
+        Fx.to(p).sound(ModSounds.STING_SLAM, 1f, 1f).face(f[0], FACE_BEFORE_GRAB, SetPieces.faceStyle(f))
                 .shake(0.6f + 0.4f * k, FACE_BEFORE_GRAB).glitch(0.5f * k, 6).flash(0xFFB00010, 4)
                 .pulse(0.8f, FACE_BEFORE_GRAB).send();
         RunManager.later(FACE_BEFORE_GRAB, () -> {

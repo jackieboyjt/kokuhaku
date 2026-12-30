@@ -14,7 +14,7 @@ public final class SceneCleanup {
 
     public static void init() {
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
-            for (Runnable tidy : new Runnable[]{Overnight::clear, Visitors::clear, Keepsakes::clear}) {
+            for (Runnable tidy : new Runnable[]{Overnight::clear, Visitors::clear, Keepsakes::clear, WindowFace::clear}) {
                 try {
                     tidy.run();
                 } catch (RuntimeException e) {

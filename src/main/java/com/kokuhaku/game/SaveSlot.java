@@ -105,6 +105,8 @@ public final class SaveSlot {
         // Older saves have neither: the phone starts empty and the plan from nothing.
         save.put("Phone", Phone.write(s));
         save.put("Kept", Kept.write());
+        // The once-a-run set pieces already had: Continue's a fresh world, which wouldn't remember them.
+        if (!players.isEmpty()) save.put("SetPieces", SetPieces.write(players.get(0).server, s));
         // The day you'll wake up on.
         int day = morning ? s.day + 1 : s.day;
         try {

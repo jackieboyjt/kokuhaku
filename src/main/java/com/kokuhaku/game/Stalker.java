@@ -298,15 +298,17 @@ final class Stalker {
      */
     private static boolean maybeSnap(ServerPlayerEntity p, RunState s) {
         boolean forced = devForce || "lookback".equals(System.getenv("KOKUHAKU_STALK"));
-        if (snapped || !forced && (s.day < HUNT_DAY || RANDOM.nextFloat() > Dread.chance(s, 0f, 0f, 0.22f, 0.4f))) return false;
+        // Not on top of another big scare (a grab broken free of, a fake crash): the night scares' own spacing.
+        if (snapped || !forced && (s.day < HUNT_DAY || !Dread.ready(p, s) || RANDOM.nextFloat() > Dread.chance(s, 0f, 0f, 0.22f, 0.4f))) return false;
         snapped = true;
         Kokuhaku.LOG.info("The figure's face, as {} turned round", p.getGameProfile().getName());
+        int[] f = SetPieces.face(s);
         Fx.to(p).sound(ModSounds.STING_SLAM, 1f, 1.05f).sound(ModSounds.STATIC_BURST, 0.8f, 1f)
-                .face(s.freeYandere(), 14, RANDOM.nextBoolean() ? Fx.Face.MOUTH : Fx.Face.PLAIN)
+                .face(f[0], 14, SetPieces.faceStyle(f))
                 .shake(1.1f, 14).glitch(0.8f, 8).flash(0xFFB00010, 4).pulse(0.7f, 50)
                 .hold(13).fadeOut(1).hold(5).fadeIn(16)
                 .send();
-        RunManager.hush(p, 40);
+        Dread.mark(p, 40);
         return true;
     }
 }

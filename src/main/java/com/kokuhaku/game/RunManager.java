@@ -290,6 +290,7 @@ public final class RunManager {
         StudentEntity.setShunning(s.devoted, s.livingWith);
         Grab.clear();
         SetPieces.clear();
+        DayLife.clear();
         trail.clear();
         Traffic.clear();
         Railway.reset();
@@ -412,6 +413,7 @@ public final class RunManager {
         s.started = true;
         s.studentsSpawned = true;
         if (s.seed == 0) s.seed = menuSeed;
+        if (save.contains("SetPieces")) SetPieces.read(server, s, save.getCompound("SetPieces"));
         Set<UUID> wasGone = new HashSet<>();
         for (net.minecraft.nbt.NbtElement e : save.getList("Gone", net.minecraft.nbt.NbtElement.STRING_TYPE)) wasGone.add(UUID.fromString(e.asString()));
         // Who'd been called back as a ghost. A save from before this was kept didn't say, and every one of them came back as one.
@@ -2091,15 +2093,20 @@ public final class RunManager {
     }
 
     /** You walk to bed, the camera fades out, and the night happens in the dark. */
+    /** Counts each time the party goes to bed, so something waiting for later in the evening knows the night's gone by. */
+    static int sleeps = 0;
+
     static void goToSleep(MinecraftServer server, RunState s) {
         waitedAwake.clear();
         if (transitioning) return;
+        sleeps++;
         morningWithoutThem = false;
         s.bedtime = s.minute;
         s.markDirty();
         transitioning = true;
         asleep.clear();
         Stalker.vanish();
+        FakeCrash.cancelPending();
         // Each scene runs a little past the start of the next, so there's never a gap showing you stood by the bed.
         for (ServerPlayerEntity p : living(server)) {
             UnderCovers.interrupt(p);
@@ -3056,7 +3063,8 @@ public final class RunManager {
 
     /** She has someone. The others will hear about it when they sleep. */
     private static void found(ServerPlayerEntity p) {
-        // Whatever you were running from, or down, is over.
+        // Whatever you were running from, or down, is over. A fake crash too: its face would wipe the death off the screen.
+        FakeCrash.cancel(p);
         Chase.stop(p);
         SkiSlope.stop(p);
         gone.add(p.getUuid());
@@ -3204,6 +3212,13 @@ public final class RunManager {
     public static void letOut(ServerPlayerEntity p) {
         RunState s = state(p.server);
         if (!gone.contains(p.getUuid())) return;
+        // Won while she was making up her mind (the others found her): it's the winning card for them too. In the
+        // middle of the party's last look it's on its way to everyone; after it, it's sent again, to them.
+        if (s.status == RunState.Status.WON) {
+            if (LastLook.busy()) return;
+            sendEndTo(p, s, lastEndKind, lastEndText);
+            return;
+        }
         // Too late: the run ended while she was making up her mind. There's no morning to wake up into.
         if (s.status != RunState.Status.PLAYING) {
             PacketByteBuf buf = PacketByteBufs.create();
@@ -3254,17 +3269,25 @@ public final class RunManager {
     }
 
     /** The end card, to everyone here now. */
+    /** The last ending card sent, for anyone who comes back from her room after it. */
+    private static int lastEndKind = 1;
+    private static String lastEndText = "";
+
     static void sendEnd(MinecraftServer server, RunState s, int kind, String text) {
+        lastEndKind = kind;
+        lastEndText = text;
+        for (ServerPlayerEntity p : players(server)) sendEndTo(p, s, kind, text);
+    }
+
+    private static void sendEndTo(ServerPlayerEntity p, RunState s, int kind, String text) {
         String names = String.join(" and ", s.mystery().yanderes.stream().map(y -> Roster.get(y).name()).toList());
-        for (ServerPlayerEntity p : players(server)) {
-            Shadow.send(p, s, false);
-            boolean lied = kind == 1 && Accomplice.is(p);
-            PacketByteBuf buf = PacketByteBufs.create();
-            buf.writeVarInt(lied ? 0 : kind);
-            buf.writeVarInt(s.freeYandere());
-            buf.writeString(lied ? Endings.accompliceFailed(names) : text);
-            ServerPlayNetworking.send(p, Net.END, buf);
-        }
+        Shadow.send(p, s, false);
+        boolean lied = kind == 1 && Accomplice.is(p);
+        PacketByteBuf buf = PacketByteBufs.create();
+        buf.writeVarInt(lied ? 0 : kind);
+        buf.writeVarInt(s.freeYandere());
+        buf.writeString(lied ? Endings.accompliceFailed(names) : text);
+        ServerPlayNetworking.send(p, Net.END, buf);
     }
 
     // -------------------------------------------------------------- talking

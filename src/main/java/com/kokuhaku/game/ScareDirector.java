@@ -188,6 +188,27 @@ public final class ScareDirector {
     public static void fired(ServerPlayerEntity p, Kind kind) {
         if (p == null || p.server == null) return;
         RunState s = RunManager.state(p.server);
+        Book b = note(p, s, kind);
+        // The night scares (Dread) keep their own gap: this counts for it too.
+        if (kind != Kind.AMBIENT) Dread.noteExternal(p);
+        if (kind.big()) RunManager.hush(p, 0);
+        Kokuhaku.LOG.info("Scare director: {} on {} (day {}, {} of {} spent, {})", kind, p.getGameProfile().getName(), s.day, b.spent, budget(p, s), level(p));
+        // After a big one, sometimes, the game itself seems to give out.
+        if (kind.big()) FakeCrash.afterBigScare(p, s);
+    }
+
+    /**
+     * A scare that doesn't go through the director (one of the night scares, Dread) has just played: written in the
+     * books, so the gap and the day's budget count it, but nothing else (no quiet, no fake crash after).
+     */
+    static void note(ServerPlayerEntity p, Kind kind) {
+        if (p == null || p.server == null) return;
+        RunState s = RunManager.state(p.server);
+        if (s == null) return;
+        note(p, s, kind);
+    }
+
+    private static Book note(ServerPlayerEntity p, RunState s, Kind kind) {
         Book b = book(p, s);
         long now = now(p);
         b.lastOf.put(kind, now);
@@ -198,10 +219,18 @@ public final class ScareDirector {
             m.books.put(p.getUuid(), new long[]{b.day, b.spent, b.last});
             m.markDirty();
         }
-        if (kind.big()) RunManager.hush(p, 0);
-        Kokuhaku.LOG.info("Scare director: {} on {} (day {}, {} of {} spent, {})", kind, p.getGameProfile().getName(), s.day, b.spent, budget(p, s), level(p));
-        // After a big one, sometimes, the game itself seems to give out.
-        if (kind.big()) FakeCrash.afterBigScare(p, s);
+        return b;
+    }
+
+    /**
+     * Whether the gap since this player's last scare is over for a scare of this kind. Only the gap: not the scene,
+     * the quiet or the budget, so it can be asked in the middle of the night too.
+     */
+    static boolean gapOver(ServerPlayerEntity p, RunState s, Kind kind) {
+        if (p == null || p.server == null || s == null) return true;
+        Book b = book(p, s);
+        long gap = (long) (kind.gapSeconds * 20 * GAP_BY_WEEK[week(s) - 1] * level(p).gap);
+        return now(p) - b.last >= gap;
     }
 
     /** The world's own clock: saved with it, so it carries on from where it was after a reload. */

@@ -190,8 +190,7 @@ public final class Grab {
         RunState s = RunManager.state(p.server);
         Kokuhaku.LOG.info("{} {}", p.getGameProfile().getName(), free ? "broke free" : "didn't break free");
         if (!free) {
-            // The last of the air, and the ringing as everything goes.
-            Fx.to(p).sound(ModSounds.TINNITUS, 0.7f, 0.9f).fadeOut(2).hold(30).fadeIn(20).send();
+            // The last of the air, and the ringing as everything goes: the death's own picture (Deaths.snatched) has it.
             RunManager.carriedOff(p, s);
             return;
         }

@@ -96,7 +96,8 @@ final class Knock {
         Town.Home room = Radio.homeOf(p);
         if (room == null || !RunManager.inHouse(p, room) || RunManager.frontDoor(p.getServerWorld(), room) == null) return false;
         return !Ward.isAdmitted(p) && !Accomplice.is(p) && !RunManager.inScene(p) && !Talk.waiting(p) && !RunManager.hushed(p)
-                && !Chase.active(p) && !WalkScene.active(p) && Stalker.closeness(p) == 0 && !calling.containsKey(p.getUuid()) && !Overnight.active(p);
+                && !Chase.active(p) && !WalkScene.active(p) && Stalker.closeness(p) == 0 && !calling.containsKey(p.getUuid()) && !Overnight.active(p)
+                && !WindowFace.watching(p);
     }
 
     private static boolean due(RunState s) {
@@ -119,7 +120,8 @@ final class Knock {
         // A visit nobody's answering any more (the night came, or something else took over) is over.
         for (ServerPlayerEntity p : living) {
             Visit v = calling.get(p.getUuid());
-            if (v != null && !Talk.waiting(p) && (v.day != s.day || s.minute - v.minute > STALE_AFTER)) gone(p);
+            // A day late, she isn't still out there to ring or knock again: no phone, no window.
+            if (v != null && !Talk.waiting(p) && (v.day != s.day || s.minute - v.minute > STALE_AFTER)) gone(p, v.day == s.day);
         }
         if (!due(s)) return;
         boolean storm = Rain.storm(s), wet = Rain.now(s);
@@ -266,11 +268,13 @@ final class Knock {
         String forced = devHer ? "both" : System.getenv("KOKUHAKU_KNOCK_AFTER");
         boolean phone = "phone".equals(forced) || "both".equals(forced) || forced == null && RANDOM.nextFloat() < Dread.chance(s, 0.25f, 0.4f, 0.55f, 0.7f);
         boolean window = "window".equals(forced) || "both".equals(forced) || forced == null && RANDOM.nextFloat() < Dread.chance(s, 0.1f, 0.2f, 0.35f, 0.45f);
+        // Only the same evening: gone to bed in between, and it's morning when they'd come.
+        int day = s.day, sleeps = RunManager.sleeps;
         if (phone) Dread.later(p, PHONE_AFTER, () -> {
-            if (stillIn(p, s)) phone(p);
+            if (s.day == day && RunManager.sleeps == sleeps && stillIn(p, s)) phone(p);
         });
         if (window) Dread.later(p, phone ? WINDOW_AFTER : PHONE_AFTER + 20 * 20, () -> {
-            if (stillIn(p, s)) window(p, s);
+            if (s.day == day && RunManager.sleeps == sleeps && stillIn(p, s)) window(p, s);
         });
     }
 
@@ -626,10 +630,14 @@ final class Knock {
 
     /** She's gone, one way or the other, and the house is yours again. */
     private static void gone(ServerPlayerEntity p) {
+        gone(p, true);
+    }
+
+    private static void gone(ServerPlayerEntity p, boolean sequels) {
         Visit v = calling.remove(p.getUuid());
         RunManager.setBusy(p, false);
         RunManager.hush(p, 0);
-        if (v != null && !Overnight.wrongAnswerInside(p)) afterwards(p, v);
+        if (sequels && v != null && !Overnight.wrongAnswerInside(p)) afterwards(p, v);
         if (Overnight.wrongAnswerInside(p) || v == null || v.e == null) return;
         if (!v.lingers) {
             walkOff(v.e);

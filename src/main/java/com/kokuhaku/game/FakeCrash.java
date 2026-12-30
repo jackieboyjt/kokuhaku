@@ -29,11 +29,12 @@ final class FakeCrash {
     private static final int GIVE_UP = 2400;
 
     private static final class Pending {
-        final int settleFor;
+        final int settleFor, day;
         int waited = 0, quiet = 0;
 
-        Pending(int settleFor) {
+        Pending(int settleFor, int day) {
             this.settleFor = settleFor;
+            this.day = day;
         }
     }
 
@@ -56,7 +57,7 @@ final class FakeCrash {
         if (s.day < (insane ? FROM_DAY_INSANE : FROM_DAY) || s.day > Schedule.DAYS || SetPieces.done(p, s, "crash")) return;
         float chance = (insane ? 0.55f : 0.25f) * (0.8f + 0.2f * s.difficulty.ordinal()) * (ScareDirector.week(s) >= 4 ? 1.5f : 1f);
         if (SetPieces.RANDOM.nextFloat() >= Math.min(0.95f, chance)) return;
-        pending.put(p.getUuid(), new Pending(SETTLE + SetPieces.RANDOM.nextInt(SETTLE_MORE)));
+        pending.put(p.getUuid(), new Pending(SETTLE + SetPieces.RANDOM.nextInt(SETTLE_MORE), s.day));
         Kokuhaku.LOG.info("Fake crash: waiting for {} to settle", p.getGameProfile().getName());
     }
 
@@ -69,11 +70,17 @@ final class FakeCrash {
             w.waited += 5;
             ServerPlayerEntity p = null;
             for (ServerPlayerEntity q : living) if (q.getUuid().equals(e.getKey())) p = q;
-            if (p == null || SetPieces.gone(p) || w.waited > GIVE_UP || s.status != RunState.Status.PLAYING) {
+            boolean home = p != null && RunManager.isHomeNow(p, s);
+            // Never into the next day, and never out of doors once curfew's come: she'd be taking them.
+            if (p == null || SetPieces.gone(p) || RunManager.isOut(p) || w.waited > GIVE_UP || s.status != RunState.Status.PLAYING
+                    || s.day != w.day || !home && s.minute >= RunManager.curfewOf(s)) {
                 it.remove();
                 continue;
             }
-            boolean quiet = !RunManager.inScene(p) && !Talk.waiting(p) && !RunManager.inLesson(p);
+            // Not while running from her either (a frozen screen would cost them the run), or in her other scares at home,
+            // or out of doors with curfew about to come: they'd be stood frozen while it did.
+            boolean quiet = !RunManager.inScene(p) && !Talk.waiting(p) && !RunManager.inLesson(p) && !Chase.active(p) && !NightTrail.active(p)
+                    && !Outage.hunting(p) && !InTheHouse.active(p) && !WindowFace.watching(p) && (home || s.minute < RunManager.curfewOf(s) - 5);
             w.quiet = quiet ? w.quiet + 5 : 0;
             if (w.quiet < w.settleFor) continue;
             it.remove();
@@ -94,7 +101,9 @@ final class FakeCrash {
         RunManager.later(FACE_AT, () -> {
             // Called off: the client had a menu open and never showed it.
             if (playing.get(p.getUuid()) != token) return;
-            if (SetPieces.gone(p)) {
+            // Taken, or a death or another scene started over it: no face, it would wipe what's on their screen now.
+            if (SetPieces.gone(p) || RunManager.isOut(p) || RunManager.isGhost(p) || s.status != RunState.Status.PLAYING
+                    || RunManager.scenePlaying() || Chase.active(p)) {
                 end(p);
                 return;
             }
@@ -113,6 +122,17 @@ final class FakeCrash {
         end(p);
         SetPieces.unmark(p, s, "crash");
         Kokuhaku.LOG.info("Fake crash on {}: a menu was open, so not this time", p.getGameProfile().getName());
+    }
+
+    /** Taken, or gone to bed: nothing waiting fires, and one that's playing stops without its face. */
+    static void cancel(ServerPlayerEntity p) {
+        pending.remove(p.getUuid());
+        end(p);
+    }
+
+    /** Bedtime: a crash waiting for a quiet moment never lasts the night. */
+    static void cancelPending() {
+        pending.clear();
     }
 
     private static void end(ServerPlayerEntity p) {

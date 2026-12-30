@@ -104,10 +104,16 @@ final class InTheHouse {
         }
     }
 
+    /** She's in this player's house just now. */
+    static boolean active(ServerPlayerEntity p) {
+        return scenes.containsKey(p.getUuid());
+    }
+
     /** At home, on your own, and nothing else going on. */
     private static boolean free(ServerPlayerEntity p, RunState s, List<ServerPlayerEntity> living) {
         if (scenes.containsKey(p.getUuid()) || Accomplice.is(p) || Ward.isAdmitted(p) || RunManager.inScene(p) || Talk.waiting(p)
-                || Knock.atTheDoor(p) || Overnight.active(p) || Chase.active(p) || WalkScene.active(p) || !Dread.ready(p, s)) return false;
+                || Knock.atTheDoor(p) || Overnight.active(p) || Chase.active(p) || WalkScene.active(p) || !Dread.ready(p, s)
+                || WindowFace.watching(p) || !ScareDirector.mayFire(p, s, ScareDirector.Kind.SET_PIECE)) return false;
         if (!RunManager.inHouse(p, RunManager.homeFor(s, p))) return false;
         for (ServerPlayerEntity other : living) if (other != p && other.getWorld() == p.getWorld() && other.distanceTo(p) < COMPANY) return false;
         return true;
@@ -158,7 +164,7 @@ final class InTheHouse {
         Scene sc = new Scene(p, steps, door, up, where == beyond);
         scenes.put(p.getUuid(), sc);
         lastDay = s.day;
-        Dread.mark(p, steps.size() * STEP_EVERY + DOOR_AFTER + WAITS);
+        Dread.mark(p, steps.size() * STEP_EVERY + DOOR_AFTER + WAITS, ScareDirector.Kind.SET_PIECE);
         Kokuhaku.LOG.info("In the house: {} steps {} {} ({}), door {}", count, up ? "above" : where == below ? "below" : "next door to", p.getGameProfile().getName(),
                 to.toShortString(), door == null ? "none" : door.toShortString());
         // The house going quiet the wrong way: something too low to hear, and the edges of things darkening.
@@ -335,8 +341,9 @@ final class InTheHouse {
         double flat = Math.hypot(to.x, to.z);
         if (flat < CAUGHT) {
             Kokuhaku.LOG.info("In the house: she reached {}", p.getGameProfile().getName());
+            int[] f = SetPieces.face(s);
             Fx.to(p).sound(ModSounds.STING_SLAM, 1f, 1f).sound(ModSounds.STING_SCREECH, 0.6f, 1f)
-                    .face(s.freeYandere(), 16, Fx.Face.MOUTH)
+                    .face(f[0], 16, SetPieces.faceStyle(f))
                     .shake(1.2f, 16).glitch(0.8f, 8).flash(0xFFB00010, 5).pulse(0.8f, 50)
                     .hold(16).fadeOut(1).hold(10).fadeIn(24)
                     .send();

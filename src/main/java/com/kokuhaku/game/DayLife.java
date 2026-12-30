@@ -34,6 +34,13 @@ final class DayLife {
     private DayLife() {
     }
 
+    /** A new world: the server's ticks start again from nothing, so a dip from the last one mustn't hang over this. */
+    static void clear() {
+        dipUntil.clear();
+        arrived.clear();
+        arrivedOn = 0L;
+    }
+
     /**
      * Time spent on something, then whatever comes of it. On your own the clock's yours: the screen goes down, the
      * minutes go by while it's dark ("Two hours later" is told there), and it comes back up on what happened. In a
@@ -70,7 +77,14 @@ final class DayLife {
     /** Somewhere in a dip for time going by, so nothing else can be started in the dark. */
     static boolean dipping(ServerPlayerEntity p) {
         Long until = dipUntil.get(p.getUuid());
-        return until != null && until > p.server.getTicks();
+        if (until == null) return false;
+        long now = p.server.getTicks();
+        // Further off than any dip lasts: left over from another world's clock.
+        if (until > now + OUT + HOLD + IN) {
+            dipUntil.remove(p.getUuid());
+            return false;
+        }
+        return until > now;
     }
 
     /**

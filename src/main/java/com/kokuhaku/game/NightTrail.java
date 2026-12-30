@@ -228,14 +228,8 @@ final class NightTrail {
                 Frights.spunRound(p, s, "A hand on your shoulder. (Testing: let go.)");
                 return;
             }
-            // Her face, right up against yours, and then the dark.
-            RunManager.setBusy(p, true);
-            Frights.face(p, s, 16);
-            RunManager.later(16, () -> {
-                RunManager.setBusy(p, false);
-                if (p.isDisconnected() || p.isRemoved() || RunManager.isOut(p) || s.status != RunState.Status.PLAYING) return;
-                RunManager.caughtOutside(p, s);
-            });
+            // The dark. The death's own picture has her face in it, masked while anyone's left to find her out.
+            RunManager.caughtOutside(p, s);
             return;
         }
         if (since >= GRACE && gap > 0.01) {

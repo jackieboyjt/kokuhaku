@@ -122,17 +122,23 @@ final class Nightmares {
             default -> Fx.Face.PLAIN;
         };
         int face = 34;
+        // Straight after another big scare (going to bed on one), the dream ends without her face: just the dark.
+        boolean ready = Dread.ready(p, s);
+        // Her own face would give her away; a dead girl's, or only a shape, as every scare you live through.
+        int[] who = SetPieces.face(s);
+        int skin = style == Fx.Face.SILHOUETTE ? s.freeYandere() : who[0];
+        if (style != Fx.Face.SILHOUETTE) style = SetPieces.faceStyle(who);
         Fx f = Fx.to(p).vignette(0.9f, face + 20);
         if (t == Terror.WINDOW) f.at(face - 4).sound(ModSounds.GLASS_CRACK, 1f, 0.9f);
         else if (t == Terror.HANDLE || t == Terror.FRONT_DOOR) f.at(face - 4).sound(ModSounds.DOOR_SLAM, 1f, 0.9f);
-        f.at(face).sound(ModSounds.STING_SLAM, 1f, 1f)
-                .face(s.freeYandere(), 16, style)
-                .shake(1.1f, 14).glitch(0.7f, 6).flash(0xFFB00010, 4).pulse(0.7f, 30)
-                .at(face + 16).fadeOut(1)
+        if (ready) f.at(face).sound(ModSounds.STING_SLAM, 1f, 1f)
+                .face(skin, 16, style)
+                .shake(1.1f, 14).glitch(0.7f, 6).flash(0xFFB00010, 4).pulse(0.7f, 30);
+        f.at(face + 16).fadeOut(1)
                 .hold(40).fadeIn(30)
                 .send();
         Dread.later(p, 8, () -> Sfx.behind(p, ModSounds.BREATH_CLOSE, 0.5, 1f));
-        Dread.mark(p, face + 60);
+        if (ready) Dread.mark(p, face + 60, ScareDirector.Kind.JUMPSCARE);
         RunManager.later(face + 24, morning);
     }
 
