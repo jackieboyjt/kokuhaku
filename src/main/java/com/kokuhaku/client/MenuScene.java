@@ -108,13 +108,15 @@ public final class MenuScene {
         if (active && !shown && client.world != null && client.player != null && client.currentScreen == null) {
             shown = true;
             boolean auto = "1".equals(System.getenv("KOKUHAKU_AUTOPLAY"));
-            client.setScreen(auto ? new KokuhakuTitleScreen() : com.kokuhaku.screen.HeadphonesScreen.first());
+            // Up out of the loading screen's black, not cut to.
+            com.kokuhaku.client.ui.UiFx.open(auto ? new KokuhakuTitleScreen() : com.kokuhaku.screen.HeadphonesScreen.first(), 0x000000, 0, MENU_RISE_MS);
             autoplayIn = auto ? 100 : -1;
         }
         if (shown) devPlay(client);
     }
 
     private static int autoplayIn = -1;
+    private static final long MENU_RISE_MS = 1100;
     private static boolean devInvited = false, devJoined = false;
     private static int devInviteShot = 0;
 
