@@ -34,6 +34,8 @@ public final class Motion {
     /** Before every other drawing hook, so a fade over the top is never shifted with the screen. */
     private static final Identifier EARLY = new Identifier(KokuhakuClient.MOD_ID, "motion_early");
     private static final Map<Screen, Long> OPENED = new WeakHashMap<>();
+    /** Which events each screen's already hooked into: a layout inside a layout fires AFTER_INIT twice on the same ones. */
+    private static final Map<Screen, Object> HOOKED = new WeakHashMap<>();
     private static boolean registered = false;
 
     private Motion() {
@@ -46,7 +48,11 @@ public final class Motion {
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
             if (!(screen instanceof Rises)) return;
             OPENED.putIfAbsent(screen, Anim.now());
-            // Each layout gives the screen fresh events, so these are hooked again every time.
+            // Each layout gives the screen fresh events, so these are hooked again every time,
+            // but only once per set: twice would push twice and darken twice.
+            Object events = ScreenEvents.afterRender(screen);
+            if (HOOKED.get(screen) == events) return;
+            HOOKED.put(screen, events);
             ScreenEvents.beforeRender(screen).register((s, context, mouseX, mouseY, delta) -> {
                 float off = offset(s);
                 context.getMatrices().push();

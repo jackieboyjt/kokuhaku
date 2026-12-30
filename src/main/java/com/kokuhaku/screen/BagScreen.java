@@ -300,7 +300,9 @@ public class BagScreen extends Screen implements Motion.Rises {
         } else if (shown.isEmpty()) {
             context.drawTextWrapped(textRenderer, Text.literal("Nothing in here yet. Ask people what they've noticed, and keep your eyes open."), left, top, right - left, 0xFF6C6C74);
         }
-        context.enableScissor(left, top, right, bottom);
+        // The scissor doesn't move with the screen as it settles in; the clues do.
+        int off = Math.round(Motion.offset(this));
+        context.enableScissor(left, top + off, right, bottom + off);
         float glide = scrolled.update((float) scroll);
         int y = top - Math.round(glide);
         int index = 0;

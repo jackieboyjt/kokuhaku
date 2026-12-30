@@ -118,7 +118,9 @@ public class SettingsScreen extends Screen implements Motion.Rises {
             float t = Ease.outCubic((Anim.now() - changed) / 260f);
             int right = getX() + getWidth() - 4, y = getY() + (getHeight() - 9) / 2;
             int colour = active ? Theme.mix(Theme.PAPER_DIM, Theme.BLOOD_BRIGHT, hovered()) : Theme.GONE;
-            context.enableScissor(getX(), getY(), getX() + getWidth(), getY() + getHeight());
+            // The scissor doesn't move with the screen as it settles in; the text does.
+            int off = Math.round(Motion.offset(SettingsScreen.this));
+            context.enableScissor(getX(), getY() + off, getX() + getWidth(), getY() + getHeight() + off);
             if (was != null && t < 1f) {
                 Text old = KokuhakuClient.menuText(was);
                 context.drawTextWithShadow(textRenderer, old, right - textRenderer.getWidth(old), Math.round(y - 7 * t), Theme.alpha(colour, a * (1f - t)));
