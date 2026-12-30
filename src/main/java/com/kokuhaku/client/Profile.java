@@ -114,9 +114,9 @@ public final class Profile {
 
     /** However it ended, once. Watching as a spectator isn't playing. */
     public static void finished(boolean won) {
-        if (!won) com.kokuhaku.client.insane.TitleMemory.died();
         load();
         if (counted || ClientRun.ghost) return;
+        if (!won) com.kokuhaku.client.insane.TitleMemory.died();
         counted = true;
         lastDay = ClientRun.day;
         if (won) {
