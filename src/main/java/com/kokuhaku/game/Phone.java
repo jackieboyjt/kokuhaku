@@ -754,7 +754,10 @@ public final class Phone {
             if (Schedule.isSnowDay(s.day)) classChat(server, s, "SNOW DAY. school's shut, it's on the website", null);
             if (stranger && s.day >= CALLS_FROM && RANDOM.nextInt(4) == 0) callsInTheNight(s);
         }
-        if (s.minute == CALL_TEXT && stranger && s.day >= CALLS_FROM && RANDOM.nextInt(4) == 0) call(server, s, living, true);
+        // Not over a scene, or a choice that's waiting on you: the ring would land on top of it.
+        boolean busy = false;
+        for (ServerPlayerEntity q : living) busy |= RunManager.inScene(q) || Talk.waiting(q);
+        if (s.minute == CALL_TEXT && stranger && s.day >= CALLS_FROM && !busy && RANDOM.nextInt(4) == 0) call(server, s, living, true);
         if (s.minute == VOICE_TEXT && stranger && s.day >= VOICE_FROM && RANDOM.nextInt(4) == 0) voice(server, s);
         if (s.minute == LOCATION_TEXT && stranger && s.day >= LOCATION_FROM && RANDOM.nextInt(4) == 0) location(server, s, p, town);
         if (s.minute == Festival.INVITE_TEXT && s.day == Festival.DAY - 1) classChat(server, s, "festival tomorrow!! everyone's getting the 9am train from chinetsu station, come", null);
