@@ -136,7 +136,7 @@ public final class Atmosphere {
         if (tunnel >= 0) return new Drone("drone_dread", 0.3f + 0.6f * tunnel, FADE_VOLUME, "the tunnel");
 
         // In whichever house is home tonight (asking isHomeNow would also end a sleepover as a side effect).
-        if (RunManager.inHouse(p, RunManager.homeFor(p, s))) {
+        if (s.homes != null && RunManager.town() != null && RunManager.inHouse(p, RunManager.homeFor(p, s))) {
             if (!dark) return new Drone(null, 0f, FADE_PLACE, "home");
             return scaled("drone_home", 0.22f, 0.3f, dread, s, "home at night");
         }
