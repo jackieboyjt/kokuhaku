@@ -340,7 +340,7 @@ public final class Festival {
             return;
         }
         List<Integer> girls = new ArrayList<>();
-        if (s.dating >= 0 && !s.dead.contains(s.dating)) girls.add(s.dating);
+        if (s.dating >= 0 && !s.dead.contains(s.dating) && !s.caught.contains(s.dating)) girls.add(s.dating);
         List<Integer> others = new ArrayList<>();
         for (int g = 0; g < Roster.girlsFor(s.party.size()); g++) if (g != s.dating && !s.dead.contains(g) && !s.caught.contains(g) && s.fondness[g] >= 0) others.add(g);
         others.sort(Comparator.comparingInt((Integer g) -> -s.fondness[g]).thenComparingLong(g -> s.seed * 31 + g));
@@ -401,16 +401,23 @@ public final class Festival {
         // She was on the roof. It doesn't show on her.
         s.longed(-2);
         if (s.difficulty.ordinal() >= Difficulty.HARD.ordinal()) s.livingVictim = girl;
-        Clue held = s.mystery().clues.stream().filter(c -> c.witness() == who.id() && !s.found.contains(c.id()) && !s.burned.contains(c.id())).findFirst().orElse(null);
+        // Only what she could know by now: nothing about a night that hasn't happened yet.
+        Clue held = s.mystery().clues.stream().filter(c -> c.witness() == who.id() && c.day() <= s.day && !s.found.contains(c.id()) && !s.burned.contains(c.id())).findFirst().orElse(null);
         // Some of them are just as thrilled to be asked.
         String line = RANDOM.nextInt(3) == 0
                 ? "You picked me. Out of everyone. ...I'm going to remember this for the rest of my life."
                 : "Thanks for asking me. Honestly. I didn't want to be on my own tonight.";
         if (held != null) {
-            s.found.add(held.id());
-            Whispers.foundClue();
-            line += " There's something I've been wanting to tell someone. " + Dialogue.reveal(held);
-            RunManager.tell(p, "", "Clue added to your bag");
+            Clue first = s.mystery().clues.stream().filter(c -> c.witness() == who.id()).findFirst().orElse(null);
+            if (first == held) {
+                // Her first: the same as telling you anywhere else, the bag and the board and all.
+                RunManager.tellClueFound(p, s, who);
+            } else {
+                s.found.add(held.id());
+                Whispers.foundClue();
+                RunManager.tell(p, "", "Clue added to your bag");
+            }
+            if (s.found.contains(held.id())) line += " There's something I've been wanting to tell someone. " + Dialogue.reveal(held);
         }
         s.markDirty();
         Shadow.saw(s, "You stood next to " + who.firstName() + " for the fireworks. She watched you the whole time, from the top of the school.");
