@@ -207,7 +207,8 @@ final class DayDread {
         Iterator<Turner> it = turners.iterator();
         while (it.hasNext()) {
             Turner t = it.next();
-            if (t.e.isRemoved() || t.p.isRemoved() || !t.e.isSittingDown() || t.e.isTalking()) {
+            // A scene's taken her over (homeroom, your table at lunch): she's theirs now.
+            if (t.e.isRemoved() || t.p.isRemoved() || !t.e.isSittingDown() || t.e.isTalking() || Homeroom.holding(t.e) || LunchScene.holding(t.e)) {
                 release(t);
                 it.remove();
                 continue;
@@ -245,7 +246,7 @@ final class DayDread {
         t.e.setHeadYaw(t.e.bodyYaw);
         t.e.setPitch(0f);
         // Homeroom's got them all held for itself just now: it lets them go when it's done.
-        if (t.ours && t.e.isAiDisabled() && !Homeroom.holding(t.e)) t.e.setAiDisabled(false);
+        if (t.ours && t.e.isAiDisabled() && !Homeroom.holding(t.e) && !LunchScene.holding(t.e)) t.e.setAiDisabled(false);
     }
 
     // ------------------------------------------------------------------ the PA

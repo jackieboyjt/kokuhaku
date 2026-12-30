@@ -815,7 +815,6 @@ public final class Phone {
         return new Random(s.seed ^ s.day * 0x51ED27L ^ (g + 1) * 0x9E3779B97F4A7C15L);
     }
 
-    /** Developer testing only: there's something to answer. */
     /**
      * Developer testing only (KOKUHAKU_STAGE=v2phone): one of her texts from each week, a little apart, the day moved
      * on for each; from the third week a call that rings wrong, and in the fourth the screen going as each arrives.
@@ -838,6 +837,7 @@ public final class Phone {
         }
     }
 
+    /** Developer testing only: there's something to answer. */
     static void devReplies() {
         waiting = REPLIES;
     }
