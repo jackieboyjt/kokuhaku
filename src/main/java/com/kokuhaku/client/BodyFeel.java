@@ -35,7 +35,7 @@ public final class BodyFeel {
     private static final float LAND_FROM = 1.3f, LAND_DIP = 0.16f, LAND_PITCH = 2.4f, LAND_RATE = 4.5f;
     /** How quickly each feeling comes on and wears off, per tick, so nothing starts or stops with a snap. */
     private static final float SETTLE = 0.04f;
-    /** A run: Speed that lasts no longer than this many ticks (a flight's, not a drink's), and more ground than this a tick. */
+    /** A run: Speed that lasts no longer than this many ticks (a flight's, topped up every second; a drink's lasts a minute), and more ground than this a tick. */
     private static final int RUN_BURST = 80;
     private static final double RUN_PACE = 0.235;
 
@@ -60,6 +60,9 @@ public final class BodyFeel {
     /** Where you were last tick, to tell a run from a walk by how far you actually went. */
     private static double lastX = Double.NaN, lastZ = Double.NaN;
     private static boolean running = false;
+    /** The Speed you've got came out of a can (it was a minute long when we saw it), and how long it had left last tick. */
+    private static boolean drink = false;
+    private static int lastSpeed = -1;
 
     /**
      * Running for it. Nobody can sprint here (NoSprintMixin keeps the flag off and the sprint key
@@ -77,8 +80,18 @@ public final class BodyFeel {
         lastX = x;
         lastZ = z;
         StatusEffectInstance speed = p.getStatusEffect(StatusEffects.SPEED);
+        // Tea's minute of Speed swallows a flight's shorter one (same strength, so the longer
+        // stays), and its last few seconds look just like one. So: a long Speed is a drink until
+        // it runs out or something tops it back up, and a flight the game already tells us about
+        // (curfew, the trail in the snow) counts whatever Speed you have.
+        int left = speed == null ? -1 : speed.getDuration();
+        if (speed == null) drink = false;
+        else if (left > RUN_BURST) drink = true;
+        else if (left > lastSpeed + 1) drink = false;
+        lastSpeed = left;
+        boolean fleeing = ClientRun.chase >= 0 || TrailScene.fleeing(p) || speed != null && !drink;
         // A walk covers about 0.22 blocks a tick; anything over a block is a teleport, not a run.
-        running = speed != null && speed.getDuration() <= RUN_BURST && !p.hasVehicle() && !p.isSneaking()
+        running = fleeing && speed != null && !p.hasVehicle() && !p.isSneaking()
                 && moved > RUN_PACE && moved < 1.0;
     }
 
@@ -101,6 +114,8 @@ public final class BodyFeel {
         if (on) pace(p);
         else {
             running = false;
+            drink = false;
+            lastSpeed = -1;
             lastX = lastZ = Double.NaN;
         }
         lastChase = on ? ClientRun.chase : -1;

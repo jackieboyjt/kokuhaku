@@ -42,12 +42,26 @@ public final class TrailScene {
     private static Input keys;
     private static final Walk WALK = new Walk();
     private static long devRunUntil = 0;
+    /** The run back once you're yours again: as long as she'd ever keep it up (NightTrail.LONGEST_CHASE), or until you're back where the prints began. */
+    private static final long FLEE_MS = 80_000L;
+    private static final double BACK = 3.0;
+    private static long fleeingUntil = 0;
 
     private TrailScene() {
     }
 
     public static boolean active() {
         return active;
+    }
+
+    /** Running back to the lamps with her behind you. */
+    public static boolean fleeing(ClientPlayerEntity p) {
+        if (fleeingUntil == 0) return false;
+        if (p == null || start == null || System.currentTimeMillis() > fleeingUntil || p.squaredDistanceTo(start.x, p.getY(), start.z) < BACK * BACK) {
+            fleeingUntil = 0;
+            return false;
+        }
+        return true;
     }
 
     /** Your legs, while they're not yours. */
@@ -117,6 +131,7 @@ public final class TrailScene {
         dir = new Vec3d(to.x - from.x, 0, to.z - from.z).normalize();
         pathYaw = yawOf(dir);
         startMs = System.currentTimeMillis();
+        fleeingUntil = 0;
         walkFrom = ticks[0] * 50L;
         stop = ticks[1] * 50L;
         seen = ticks[2] * 50L;
@@ -185,6 +200,7 @@ public final class TrailScene {
         long now = elapsed();
         if (now >= done) {
             finish(client);
+            fleeingUntil = System.currentTimeMillis() + FLEE_MS;
             // Yours again, and the first thing you see.
             ClientRun.cutIn(new ClientRun.Announcement("Run.", "Back to the lamps. Don't stop.", 0));
             return;
