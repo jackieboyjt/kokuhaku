@@ -371,6 +371,11 @@ public final class Cutscene {
         stop(false);
     }
 
+    /** True while a walk that was cut short is going down: it's already over on the server, so nothing more is shown in it. */
+    public static boolean closing() {
+        return type != null && closingAt != 0;
+    }
+
     /** fadeBack: the scene ran to its end, so if it finished in the dark, the game comes up out of it and not with a cut. */
     private static void stop(boolean fadeBack) {
         if (type == null) return;
@@ -390,7 +395,8 @@ public final class Cutscene {
         }
         client.options.hudHidden = hudWasHidden;
         if (client.currentScreen instanceof CutsceneScreen) {
-            if (dark > 0.6f) ScreenTransitions.start(null, 0x000000, 0, FADE_BACK_MS);
+            // The fade back is drawn with the HUD, so with the HUD hidden it would never be seen: a cut instead.
+            if (dark > 0.6f && !client.options.hudHidden) ScreenTransitions.start(null, 0x000000, 0, FADE_BACK_MS);
             else client.setScreen(null);
         }
     }
