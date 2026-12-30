@@ -6,7 +6,10 @@ import com.kokuhaku.world.town.Town;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.math.Vec3d;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Random;
+import java.util.UUID;
 
 /**
  * In bed, in the dark. The room dims further than it should. Then breathing, right beside you, slow and
@@ -25,12 +28,33 @@ final class UnderCovers {
     private static final int NIGHT_TICKS = 200, NOTHING = 40, FACE = 16, BLACK = 46;
     private static final Random RANDOM = new Random();
     private static int lastDay = 0;
+    /** The waking version still playing, by player: which one, and the server tick it's over. */
+    private static final Map<UUID, long[]> playing = new HashMap<>();
+    private static long scenes;
 
     private UnderCovers() {
     }
 
     static void clear() {
         lastDay = 0;
+        playing.clear();
+    }
+
+    /**
+     * Everyone's asleep and the night's starting: if they were still lying there with her beside them, it ends
+     * now, so the turn of the head and her face don't land in the middle of the night instead.
+     */
+    static void interrupt(ServerPlayerEntity p) {
+        long[] scene = playing.remove(p.getUuid());
+        if (scene == null || Dread.now(p) >= scene[1]) return;
+        Fx.clear(p);
+        Sfx.stop(p, ModSounds.BREATH_CLOSE);
+    }
+
+    /** Still the same scene, not cut short: for the breaths that come later in it. */
+    private static boolean still(ServerPlayerEntity p, long scene) {
+        long[] now = playing.get(p.getUuid());
+        return now != null && now[0] == scene;
     }
 
     private static boolean due(RunState s, float... byWeek) {
@@ -118,8 +142,14 @@ final class UnderCovers {
                 .at(face + FACE).fadeOut(1)
                 .hold(20).fadeIn(30)
                 .send();
-        Dread.later(p, 50, () -> Sfx.at(p, ModSounds.BREATH_CLOSE, Dread.beside(p, 0.9, right), 0.8f, 0.85f));
-        Dread.later(p, look - 10, () -> Sfx.at(p, ModSounds.BREATH_CLOSE, Dread.beside(p, 0.7, right), 1f, 0.8f));
+        long scene = ++scenes;
+        playing.put(p.getUuid(), new long[] {scene, Dread.now(p) + face + FACE + 50});
+        Dread.later(p, 50, () -> {
+            if (still(p, scene)) Sfx.at(p, ModSounds.BREATH_CLOSE, Dread.beside(p, 0.9, right), 0.8f, 0.85f);
+        });
+        Dread.later(p, look - 10, () -> {
+            if (still(p, scene)) Sfx.at(p, ModSounds.BREATH_CLOSE, Dread.beside(p, 0.7, right), 1f, 0.8f);
+        });
         Dread.later(p, look + 46, () -> Sfx.stop(p, ModSounds.BREATH_CLOSE));
         Dread.mark(p, face + FACE + 50);
     }

@@ -2025,7 +2025,10 @@ public final class RunManager {
         asleep.clear();
         Stalker.vanish();
         // Each scene runs a little past the start of the next, so there's never a gap showing you stood by the bed.
-        for (ServerPlayerEntity p : living(server)) sendCutscene(p, 0, homeOf(s, p), SLEEP_TICKS + SCENE_OVERLAP, "");
+        for (ServerPlayerEntity p : living(server)) {
+            UnderCovers.interrupt(p);
+            sendCutscene(p, 0, homeOf(s, p), SLEEP_TICKS + SCENE_OVERLAP, "");
+        }
         later(SLEEP_TICKS, () -> {
             List<ServerPlayerEntity> all = living(server);
             // No bad dreams with somebody asleep across the room: you sleep, for once.
