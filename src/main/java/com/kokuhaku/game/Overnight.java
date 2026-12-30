@@ -80,14 +80,19 @@ final class Overnight {
     private Overnight() {
     }
 
+    /** Called as the game closes, while the world's still running (SceneCleanup), and again as the next one starts, by when it's empty. */
     static void clear() {
-        for (Guest g : new ArrayList<>(guests.values())) {
-            if (Visitors.holds(g.e)) Visitors.release(g.e);
-            if (g.futon != null) laid.add(new Laid(g.player, g.futon.head(), g.futon.foot()));
+        try {
+            for (Guest g : new ArrayList<>(guests.values())) {
+                if (Visitors.holds(g.e)) Visitors.release(g.e);
+                if (g.futon != null) laid.add(new Laid(g.player, g.futon.head(), g.futon.foot()));
+            }
+            guests.clear();
+            for (Laid l : laid) putAway(l);
+        } finally {
+            guests.clear();
+            laid.clear();
         }
-        guests.clear();
-        for (Laid l : laid) putAway(l);
-        laid.clear();
     }
 
     static boolean active(ServerPlayerEntity p) {

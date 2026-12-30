@@ -72,6 +72,8 @@ public final class RunManager {
     private static boolean devRoomSeen = false;
     private static boolean friendCameToday = false;
     private static boolean partyChanged = false;
+    /** Tonight's morning came for the party with everyone here taken: anyone she lets go now wakes into it, not a new one. */
+    private static boolean morningWithoutThem = false;
     /** The last day someone watched from a corner. One a day is plenty. */
     private static int peekedOn = 0;
     private static final String[] PASSERS_BY = {"\"Not now, I'm late.\"", "\"Sorry, I don't know anything about that.\"",
@@ -176,6 +178,7 @@ public final class RunManager {
         scheduled.clear();
         evidence.clear();
         transitioning = false;
+        morningWithoutThem = false;
         lessonPending.clear();
         lessonSettled.clear();
         lessonKey = -1;
@@ -354,6 +357,7 @@ public final class RunManager {
                 later(40, () -> {
                     if (s.party.size() == 1) watch(p, s);
                     else becomeGhost(p, s);
+                    fadeUp(p, s);
                 });
             } else {
                 later(30, () -> wakeUp(p, s));
@@ -430,7 +434,8 @@ public final class RunManager {
             wasGhost = ghosts2;
             Kokuhaku.LOG.info("Continued under new names: {}", here.stream().limit(s.party.size()).map(p -> p.getGameProfile().getName()).toList());
         }
-        // Anyone here who wasn't in it sits it out and watches.
+        // Anyone in it plays it, whatever they clicked in the menu. Anyone here who wasn't in it sits it out and watches.
+        spectators.removeIf(s.party::contains);
         for (ServerPlayerEntity p : players(server)) if (!s.party.contains(p.getUuid())) spectators.add(p.getUuid());
         // Whoever was taken stays taken, here yet or not.
         gone.addAll(wasGone);
@@ -487,11 +492,15 @@ public final class RunManager {
                 later(40, () -> {
                     if (s.party.size() == 1) watch(p, s);
                     else becomeGhost(p, s);
+                    fadeUp(p, s);
                 });
             } else if (wasGone.contains(p.getUuid())) {
                 gone.add(p.getUuid());
                 // Called back before: a ghost again. Never called back: still hers, as if they'd only just come back in.
-                if (wasGhost.contains(p.getUuid())) later(40, () -> becomeGhost(p, s, true));
+                if (wasGhost.contains(p.getUuid())) later(40, () -> {
+                    becomeGhost(p, s, true);
+                    fadeUp(p, s);
+                });
                 else later(40, () -> taken(p, s));
             }
         }
@@ -596,14 +605,32 @@ public final class RunManager {
             }
             if (toGhost.remove(player.getUuid())) {
                 restoreBag(player);
-                later(40, () -> becomeGhost(player, s, true));
+                later(40, () -> {
+                    becomeGhost(player, s, true);
+                    fadeUp(player, s);
+                });
                 return;
             }
-            if (watchers.contains(player.getUuid()) || spectators.contains(player.getUuid()) && s.party.size() == 1) watch(player, s);
+            if (watchers.contains(player.getUuid()) || spectators.contains(player.getUuid()) && s.party.size() == 1) {
+                watch(player, s);
+                fadeUp(player, s);
+            }
             // A ghost who dropped out is still a ghost, and nobody needs telling again.
-            else if (isGhost(player) || spectators.contains(player.getUuid())) later(20, () -> becomeGhost(player, s, true));
+            else if (isGhost(player) || spectators.contains(player.getUuid())) later(20, () -> {
+                becomeGhost(player, s, true);
+                fadeUp(player, s);
+            });
             else if (gone.contains(player.getUuid())) taken(player, s);
+            // Just back in partway through the day: no waking scene is coming to take over from the black, so it lifts here.
+            else fadeUp(player, s);
         }
+    }
+
+    /** Back in with nothing to take over from the black screen the run starts on: it fades up on wherever they are. */
+    private static void fadeUp(ServerPlayerEntity p, RunState s) {
+        if (p.isRemoved() || s.status != RunState.Status.PLAYING) return;
+        sendBlack(p, homeOf(s, p), 10, "");
+        Fx.dip(p, 1, 12, 30);
     }
 
     public static void onLeave(ServerPlayerEntity player) {
@@ -622,6 +649,9 @@ public final class RunManager {
         lessonPending.remove(player.getUuid());
         lessonSettled.remove(player.getUuid());
         asleep.remove(player.getUuid());
+        // Whatever scene they were in, or question they had open, ended when they left. Back in, they start clean.
+        busy.remove(player.getUuid());
+        Talk.forget(player);
         // They're still on the player list until this returns, so look again once they're off it.
         later(1, () -> finishLesson(server, s));
         // If they were the last one up, the rest have waited long enough.
@@ -823,6 +853,11 @@ public final class RunManager {
     /** Whatever held the clock on your own is over. In a party, someone else's night may still be holding it. */
     static void releaseClock(RunState s) {
         if (s.party.size() <= 1) transitioning = false;
+    }
+
+    /** A hold taken for everyone, party or not (the ski trip), ends for everyone. */
+    static void endHold() {
+        transitioning = false;
     }
 
     static void setBusy(ServerPlayerEntity p, boolean scene) {
@@ -1349,6 +1384,8 @@ public final class RunManager {
     }
 
     private static void advanceMinute(MinecraftServer server, RunState s) {
+        // Somebody's up and about: last night's morning is just this morning now.
+        morningWithoutThem = false;
         s.minute++;
         s.markDirty();
         server.getOverworld().setTimeOfDay(Schedule.worldTime(s.day, s.minute));
@@ -1762,12 +1799,22 @@ public final class RunManager {
         return best;
     }
 
+    /** Someone in the party who isn't taken, only not here right now. */
+    private static boolean someoneAway(MinecraftServer server, RunState s) {
+        return s.party.stream().anyMatch(id -> !gone.contains(id) && server.getPlayerManager().getPlayer(id) == null);
+    }
+
     /** Nobody left to be haunted for. */
     private static void nobodyLeft(MinecraftServer server, RunState s) {
         if (s.status != RunState.Status.PLAYING || !living(server).isEmpty()) return;
         // Someone's still on their way down the hall: once it's over, nothing more runs, so wait for them.
         if (Hallway.busy()) {
             later(20, () -> nobodyLeft(server, s));
+            return;
+        }
+        // Someone in the party's only away, not taken: it isn't over while they can still come back to it.
+        if (someoneAway(server, s)) {
+            for (ServerPlayerEntity p : players(server)) if (isGhost(p)) announce(p, "", "There's nobody here who can hear you. Not until someone comes back.", 0);
             return;
         }
         if (ghosts.isEmpty()) {
@@ -2011,6 +2058,7 @@ public final class RunManager {
     static void goToSleep(MinecraftServer server, RunState s) {
         waitedAwake.clear();
         if (transitioning) return;
+        morningWithoutThem = false;
         s.bedtime = s.minute;
         s.markDirty();
         transitioning = true;
@@ -2133,7 +2181,20 @@ public final class RunManager {
             s.chains--;
             s.markDirty();
         }
-        if (living(server).isEmpty()) return;
+        if (living(server).isEmpty()) {
+            // Everyone here was taken. Anyone in the party who's only away still has a morning to come back to,
+            // so the night ends without them, and they wake into it when they're back.
+            if (someoneAway(server, s)) {
+                morningWithoutThem = true;
+                later(QUIET_TICKS, () -> {
+                    newDay(server, s);
+                    for (UUID id : s.party) if (!gone.contains(id) && server.getPlayerManager().getPlayer(id) == null) toWake.add(id);
+                    // Nobody's waking up here, so nothing else lets go of the clock.
+                    if (living(server).isEmpty()) transitioning = false;
+                });
+            }
+            return;
+        }
         Romance.night(server, s);
         Investigation.night(s);
         String death = maybeDeath(server, s);
@@ -3002,14 +3063,14 @@ public final class RunManager {
 
     /** Friends still alive, who mustn't learn anything from you. */
     private static boolean stillOutThere(RunState s, ServerPlayerEntity p) {
-        return s.status == RunState.Status.PLAYING && living(p.server).stream().anyMatch(q -> q != p);
+        return s.status == RunState.Status.PLAYING && (living(p.server).stream().anyMatch(q -> q != p) || someoneAway(p.server, s));
     }
 
 
     /** Everyone else is gone, and she was as good as her word. */
     private static void lastOneLeft(MinecraftServer server, RunState s) {
         List<ServerPlayerEntity> left = living(server);
-        if (s.status != RunState.Status.PLAYING || left.size() != 1 || !Accomplice.is(left.get(0))) return;
+        if (s.status != RunState.Status.PLAYING || left.size() != 1 || !Accomplice.is(left.get(0)) || someoneAway(server, s)) return;
         if (Hallway.busy()) {
             later(20, () -> lastOneLeft(server, s));
             return;
@@ -3085,12 +3146,32 @@ public final class RunManager {
     /** The one time in a hundred: she lets you go. You wake in your own bed. */
     public static void letOut(ServerPlayerEntity p) {
         RunState s = state(p.server);
-        if (!gone.remove(p.getUuid())) return;
+        if (!gone.contains(p.getUuid())) return;
+        // Too late: the run ended while she was making up her mind. There's no morning to wake up into.
+        if (s.status != RunState.Status.PLAYING) {
+            PacketByteBuf buf = PacketByteBufs.create();
+            buf.writeVarInt(0);
+            buf.writeVarInt(s.freeYandere());
+            buf.writeString("She opened the door and let you go. By then there was nobody left to go home to.");
+            ServerPlayNetworking.send(p, Net.END, buf);
+            return;
+        }
+        gone.remove(p.getUuid());
         Hallway.untie();
         p.clearStatusEffects();
         nightNews.removeIf(line -> line.startsWith(p.getGameProfile().getName() + " "));
-        if (living(p.server).size() == 1) newDay(p.server, s); // the night was waiting on you
+        if (living(p.server).size() == 1 && !morningWithoutThem) newDay(p.server, s); // the night was waiting on you
         else wakeWhenFree(p, s);
+    }
+
+    /** Developer testing only: taken, and let go only after the run has already ended. It should end on the losing screen, not on black. */
+    private static void devLateLetOut(ServerPlayerEntity p, RunState s) {
+        found(p);
+        taken(p, s);
+        later(400, () -> {
+            s.status = RunState.Status.LOST;
+            letOut(p);
+        });
     }
 
     /** The others are mid-scene: wait for it to finish, then wake up. If their morning already woke you, that's it. */
@@ -4858,6 +4939,8 @@ public final class RunManager {
             case "matsuri" -> later(60, () -> Festival.devTour(p, s, town));
             case "slopes" -> later(60, () -> SkiSlope.devTour(p, s, town));
             case "skitrip" -> later(60, () -> SkiTrip.dev(p, s, town));
+            case "skimissed" -> later(60, () -> SkiTrip.devMissed(p, s));
+            case "lateletout" -> later(60, () -> devLateLetOut(p, s));
             case "skinight" -> later(60, () -> SkiGrounds.dev(p, s, town));
             case "trail" -> later(60, () -> NightTrail.dev(p, s));
             case "outage" -> later(60, () -> Outage.dev(p, s, true));

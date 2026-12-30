@@ -81,6 +81,11 @@ public final class Talk {
         ServerPlayNetworking.send(p, Net.DIALOGUE, buf);
     }
 
+    /** Gone from the game: nothing is waiting on an answer from them any more. Nothing is sent, as there's nobody to send it to. */
+    public static void forget(ServerPlayerEntity p) {
+        open.remove(p.getUuid());
+    }
+
     public static void choose(ServerPlayerEntity p, int option) {
         List<Option> options = open.remove(p.getUuid());
         if (options == null || option < 0 || option >= options.size()) return;

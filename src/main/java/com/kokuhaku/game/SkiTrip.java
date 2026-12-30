@@ -61,8 +61,13 @@ final class SkiTrip {
     }
 
     private static Stage stage = Stage.NONE;
-    private static int trip = 0, dayDone = -1;
+    private static int trip = 0, dayDone = -1, waitedOn = -1;
+    /** Whoever the scene follows and answers for the group, and the rest of the party who made the coach with them. */
     private static ServerPlayerEntity player;
+    private static final List<ServerPlayerEntity> along = new ArrayList<>();
+    /** The coaches went without anyone from the party: the second years are up the mountain till they're due back. */
+    private static boolean wentWithoutYou = false;
+    private static int awayOn = -1;
     private static final List<StudentEntity> going = new ArrayList<>(), staff = new ArrayList<>();
     /** Each of them in the lines in front of the inn. */
     private static final Map<StudentEntity, Vec3d> places = new HashMap<>();
@@ -87,7 +92,11 @@ final class SkiTrip {
         stage = Stage.NONE;
         trip++;
         dayDone = -1;
+        waitedOn = -1;
         player = null;
+        along.clear();
+        wentWithoutYou = false;
+        awayOn = -1;
         going.clear();
         staff.clear();
         places.clear();
@@ -133,31 +142,42 @@ final class SkiTrip {
         if (s.day == day(s) - 1 && s.minute == Schedule.AFTER_SCHOOL - 30 && !Living.active(s) && !Kept.on(s)) {
             for (ServerPlayerEntity p : living) RunManager.tell(p, "Tomorrow: the ski trip", "Second years only. The coaches leave the school gate at 8:20. Bring gloves.");
         }
+        // Missed the coaches: everyone who went comes back down at the usual time, or by the next morning at the latest.
+        if (wentWithoutYou && (s.day != awayOn || s.minute >= HOME_AT)) backWithoutYou(server);
         if (!today(s) || dayDone == s.day || away()) return;
         if (s.minute == Schedule.WAKE + 20) for (ServerPlayerEntity p : living) RunManager.tell(p, "The ski trip", "The coaches leave the school gate at 8:20. Don't be late.");
-        if (s.minute >= LEAVES && s.minute <= LEAVES + 20) depart(server, s, living, town);
+        if (s.minute >= LEAVES && (s.minute <= LEAVES + 20 || waitedOn == s.day)) depart(server, s, living, town);
     }
 
     // ------------------------------------------------------------------ setting off
 
     private static void depart(MinecraftServer server, RunState s, List<ServerPlayerEntity> living, Town town) {
-        BlockPos gate = town.graph.pos(town.foyer);
-        ServerPlayerEntity who = null;
+        Vec3d gate = Vec3d.ofCenter(town.graph.pos(town.foyer));
+        boolean last = s.minute >= LEAVES + 20;
+        List<ServerPlayerEntity> there = new ArrayList<>(), late = new ArrayList<>();
+        // Somebody's still on the walk in with a friend beside them: the coaches don't go mid-walk, even at twenty to nine.
+        // They go the minute after the walk's done, so whoever was walking is at the gate by then.
         for (ServerPlayerEntity p : living) {
-            if (RunManager.isGhost(p) || WalkScene.active(p)) return;
-            if (p.getPos().squaredDistanceTo(Vec3d.ofCenter(gate)) < 120 * 120 && !RunManager.inScene(p) && !Talk.waiting(p)) {
-                who = p;
-                break;
-            }
+            if (RunManager.isGhost(p) || !WalkScene.active(p)) continue;
+            if (last) waitedOn = s.day;
+            return;
         }
-        if (who == null) {
-            if (s.minute < LEAVES + 20) return;
+        for (ServerPlayerEntity p : living) {
+            if (RunManager.isGhost(p)) continue;
+            if (p.getPos().squaredDistanceTo(gate) < 120 * 120 && !RunManager.inScene(p) && !Talk.waiting(p) && !WalkScene.active(p)) there.add(p);
+            else late.add(p);
+        }
+        // The coaches wait for the whole party, but only till twenty to nine.
+        if (there.isEmpty() || !late.isEmpty() && !last) {
+            if (!last) return;
             dayDone = s.day;
+            goWithoutYou(server, s);
             for (ServerPlayerEntity p : living) RunManager.tell(p, "The coaches have gone", "The second years are on the mountain without you. There are no lessons today.");
             return;
         }
         dayDone = s.day;
-        start(who, s, town);
+        for (ServerPlayerEntity p : late) RunManager.tell(p, "The coaches have gone", "The others made it. You didn't. There are no lessons today.");
+        start(there.get(0), there.subList(1, there.size()), s, town);
     }
 
     /** Developer testing only: straight onto the coach. */
@@ -168,14 +188,33 @@ final class SkiTrip {
         p.getServerWorld().setTimeOfDay(Schedule.worldTime(s.day, s.minute));
         p.getServerWorld().setWeather(12000, 0, false, false);
         dayDone = s.day;
-        RunManager.later(40, () -> start(p, s, town));
+        RunManager.later(40, () -> {
+            if (p.isRemoved()) return;
+            List<ServerPlayerEntity> others = new ArrayList<>();
+            for (ServerPlayerEntity q : p.server.getPlayerManager().getPlayerList()) if (q != p && !RunManager.isOut(q) && !RunManager.isGhost(q)) others.add(q);
+            start(p, others, s, town);
+        });
     }
 
-    private static void start(ServerPlayerEntity p, RunState s, Town town) {
-        MinecraftServer server = p.server;
-        ServerWorld world = p.getServerWorld();
-        player = p;
-        int run = ++trip;
+    /** Developer testing only: the coaches go without you, and twenty seconds later it's nearly ten past four, so they're back. */
+    static void devMissed(ServerPlayerEntity p, RunState s) {
+        s.day = day(s);
+        s.minute = LEAVES + 20;
+        p.getServerWorld().setTimeOfDay(Schedule.worldTime(s.day, s.minute));
+        dayDone = s.day;
+        goWithoutYou(p.server, s);
+        RunManager.tell(p, "The coaches have gone", "The second years are on the mountain without you. There are no lessons today.");
+        RunManager.sendState(p, s);
+        RunManager.later(400, () -> {
+            if (p.isRemoved()) return;
+            s.minute = HOME_AT - 1;
+            p.getServerWorld().setTimeOfDay(Schedule.worldTime(s.day, s.minute));
+            RunManager.sendState(p, s);
+        });
+    }
+
+    /** Everyone going up the mountain: the second years still about, and the two teachers. */
+    private static void gather(MinecraftServer server, RunState s, ServerWorld world) {
         going.clear();
         staff.clear();
         coach = null;
@@ -190,21 +229,59 @@ final class SkiTrip {
             if (Teachers.isOne(e) || Townsfolk.isOne(e)) continue;
             int id = e.getSkin();
             if (!secondYear(id) || s.dead.contains(id) || s.caught.contains(id) || id == s.livingWith || People.notInFirstThing(s, id) || e.hasVehicle()) continue;
+            // Someone else's walk to school, or a guest at somebody's door: not this coach's to take.
+            if (WalkScene.holds(e) || Visitors.holds(e)) continue;
             going.add(e);
         }
         going.sort(Comparator.comparingInt(StudentEntity::getSkin));
         if (coach != null) staff.add(coach);
         if (kuroda != null) staff.add(kuroda);
+    }
+
+    /** Nobody from the party made it: the coaches go anyway, and the second years and both teachers with them. */
+    private static void goWithoutYou(MinecraftServer server, RunState s) {
+        ServerWorld world = server.getOverworld();
+        gather(server, s, world);
+        if (going.isEmpty() && staff.isEmpty()) return;
+        trip++;
+        wentWithoutYou = true;
+        awayOn = s.day;
+        SkiResort.coaches(world, true);
+        holdChunks(world, true);
+        for (StudentEntity e : going) take(e);
+        for (StudentEntity e : staff) take(e);
+        lineUp(world);
+        Kokuhaku.LOG.info("Ski trip: the coaches went without the party, {} second years and {} teachers on them", going.size(), staff.size());
+    }
+
+    private static void backWithoutYou(MinecraftServer server) {
+        wentWithoutYou = false;
+        backAtTheGate(server);
+        Kokuhaku.LOG.info("Ski trip: back without the party, everyone let go at the school gate");
+    }
+
+    private static void start(ServerPlayerEntity p, List<ServerPlayerEntity> with, RunState s, Town town) {
+        MinecraftServer server = p.server;
+        ServerWorld world = p.getServerWorld();
+        // Gone without anyone a moment ago (a developer stage on top of it): back first.
+        if (wentWithoutYou) backWithoutYou(server);
+        player = p;
+        along.clear();
+        along.addAll(with);
+        int run = ++trip;
+        gather(server, s, world);
         random = new Random(s.seed ^ s.day * 7717L);
-        Kokuhaku.LOG.info("Ski trip: {} second years and {} teachers on the coaches", going.size(), staff.size());
+        Kokuhaku.LOG.info("Ski trip: {} second years, {} of the party and {} teachers on the coaches", going.size(), riders().size(), staff.size());
         stage = Stage.RIDING_UP;
         RunManager.holdClock(true);
-        RunManager.setBusy(p, true);
-        Talk.choose(p, -1);
         String aside = s.mystery().yanderes.stream().anyMatch(y -> going.stream().anyMatch(e -> e.getSkin() == y) && !s.caught.contains(y))
                 ? "Somebody has drawn a heart in the fog on the window by your seat. Nobody saw who."
                 : "Someone starts a song at the back. By the tunnel the whole coach is singing it.";
-        RunManager.sendJourney(p, RIDE, "ちねつやま\nChinetsu-Yama\nMt. Chinetsu Ski Ground\nTwo coaches · 2-A and 2-B · " + (going.size() + 1) + " students, 2 teachers\n" + aside);
+        for (ServerPlayerEntity q : riders()) {
+            RunManager.setBusy(q, true);
+            Talk.choose(q, -1);
+            RunManager.sendJourney(q, RIDE, "ちねつやま\nChinetsu-Yama\nMt. Chinetsu Ski Ground\nTwo coaches · 2-A and 2-B · " + (going.size() + riders().size()) + " students, 2 teachers\n" + aside);
+        }
         // While it's dark: everyone off the street and into the lines in front of the inn, and the coaches parked.
         RunManager.later(40, () -> {
             if (run != trip) return;
@@ -216,15 +293,40 @@ final class SkiTrip {
             s.minute = ARRIVES;
             s.markDirty();
             world.setTimeOfDay(Schedule.worldTime(s.day, s.minute));
-            RunManager.sendState(p, s);
+            for (ServerPlayerEntity q : riders()) RunManager.sendState(q, s);
         });
         RunManager.later(70, () -> {
             if (run != trip) return;
-            p.teleport(world, COACH_DOOR.x, COACH_DOOR.y, COACH_DOOR.z, 0f, 0f);
+            for (ServerPlayerEntity q : riders()) q.teleport(world, COACH_DOOR.x, COACH_DOOR.y, COACH_DOOR.z, 0f, 0f);
         });
         RunManager.later(RIDE - 4, () -> {
-            if (run == trip) linesScene(p, s, run);
+            if (run == trip && player != null) linesScene(player, s, run);
         });
+    }
+
+    /** Everyone on the trip who's still here: whoever the scene follows first. */
+    private static List<ServerPlayerEntity> riders() {
+        List<ServerPlayerEntity> all = new ArrayList<>();
+        if (player != null && !player.isRemoved()) all.add(player);
+        for (ServerPlayerEntity q : along) if (!q.isRemoved() && !all.contains(q)) all.add(q);
+        return all;
+    }
+
+    /** The whole party on the trip moves together. */
+    private static void follow(ServerWorld world, Vec3d at, double dy) {
+        for (ServerPlayerEntity q : riders()) {
+            q.fallDistance = 0;
+            q.teleport(world, at.x, at.y + dy, at.z, q.getYaw(), 0f);
+        }
+    }
+
+    /** Whoever the scene was following has gone: the next of the party takes their place. */
+    private static boolean promote() {
+        along.removeIf(q -> q.isRemoved() || RunManager.isOut(q));
+        if (along.isEmpty()) return false;
+        player = along.remove(0);
+        Kokuhaku.LOG.info("Ski trip: carrying on with {}", player.getGameProfile().getName());
+        return true;
     }
 
     /** Off the street: nothing in town moves them while they're away. */
@@ -327,7 +429,7 @@ final class SkiTrip {
         beats.add(new Beat(0.97, coach, coachName, "That's a four-seat chairlift. " + Numbers.spell(count) + " of you, so it takes a few goes. Queue in your groups, bar down, and nobody swings the chair."));
         beats.add(new Beat(0.97, coach, coachName, "Never skied? You're with Ms. Kuroda on the Family Course, the easy one round through the trees. Everyone else up the lift and down the long run, in your groups. Nobody goes off the piste. Nobody goes anywhere on their own."));
         beats.add(new Beat(0.97, kuroda, kurodaName, "We count heads at the bottom before lunch. Every head. Off you go."));
-        RunManager.sendWalk(p, points, ticks, "");
+        for (ServerPlayerEntity q : riders()) RunManager.sendWalk(q, points, ticks, "");
         Kokuhaku.LOG.info("Ski trip: lining up, {} blocks, {} ticks, walking over with {}", (int) way.length(), ticks, walkers.stream().map(SkiTrip::name).toList());
     }
 
@@ -358,6 +460,7 @@ final class SkiTrip {
     private static void say(ServerPlayerEntity p, StudentEntity by, String line) {
         if (p == null || by == null) return;
         Talk.say(p, name(by), line, by.getId());
+        for (ServerPlayerEntity q : riders()) if (q != p) Talk.say(q, name(by), line, by.getId());
         speaking = by;
         speakingFor = hold(line);
     }
@@ -374,9 +477,12 @@ final class SkiTrip {
             return;
         }
         ServerPlayerEntity p = player;
-        if (p == null || p.isRemoved() || RunManager.isGhost(p)) {
-            abort(server, s);
-            return;
+        if (p == null || p.isRemoved() || RunManager.isOut(p)) {
+            if (!promote()) {
+                abort(server, s);
+                return;
+            }
+            p = player;
         }
         if (speakingFor > 0 && --speakingFor == 0 && speaking != null) speaking.setWalkTalking(false);
         switch (stage) {
@@ -396,6 +502,8 @@ final class SkiTrip {
         nextBeat++;
         if (b.line.isEmpty()) return true;
         Talk.say(p, b.name, b.line, b.by == null ? -1 : b.by.getId(), b.answers);
+        // The rest of the party hear it too. Only the one the scene follows answers.
+        for (ServerPlayerEntity q : riders()) if (q != p) Talk.say(q, b.name, b.line, b.by == null ? -1 : b.by.getId());
         speaking = b.by;
         speakingFor = b.answers.length > 0 ? 30 : hold(b.line);
         if (speaking != null) speaking.setWalkTalking(true);
@@ -408,10 +516,10 @@ final class SkiTrip {
         boolean waiting = age >= ticks - 24 && nextBeat < beats.size();
         if (waiting != held) {
             held = waiting;
-            RunManager.sendWalkHold(p, held);
+            for (ServerPlayerEntity q : riders()) RunManager.sendWalkHold(q, held);
         }
         if (!held) age++;
-        if (age % CLOCK_EVERY == 0) RunManager.sendWalkClock(p, age);
+        if (age % CLOCK_EVERY == 0) for (ServerPlayerEntity q : riders()) RunManager.sendWalkClock(q, age);
         double progress = Math.min(1, age / (double) ticks);
         Vec3d at = way.at(progress), heading = way.heading(progress);
         for (int i = 0; i < walkers.size(); i++) {
@@ -438,15 +546,15 @@ final class SkiTrip {
                 e.setHeadYaw(e.getBodyYaw() + MathHelper.clamp(MathHelper.wrapDegrees(to - e.getBodyYaw()), -70f, 70f));
             }
         }
-        if (age % FOLLOW_EVERY == 0) p.teleport(world, at.x, at.y, at.z, p.getYaw(), 0f);
+        if (age % FOLLOW_EVERY == 0) follow(world, at, 0);
         beat(p, held ? 0.97 : progress);
         if (age >= ticks) {
             int run = trip;
             stage = Stage.ON_THE_LIFT;
             way = null;
-            RunManager.sendBlack(p, RunManager.homeFor(p, s), FADE * 2, "");
+            for (ServerPlayerEntity q : riders()) RunManager.sendBlack(q, RunManager.homeFor(q, s), FADE * 2, "");
             RunManager.later(FADE, () -> {
-                if (run == trip) lift(p, s);
+                if (run == trip && player != null) lift(player, s);
             });
         }
     }
@@ -506,11 +614,11 @@ final class SkiTrip {
         nextBeat = 0;
         liftTalk(s, with);
         Vec3d on = way.at(0);
-        p.teleport(world, on.x, on.y - 2, on.z, p.getYaw(), 0f);
+        follow(world, on, -2);
         RunManager.later(FADE, () -> {
-            if (stage != Stage.ON_THE_LIFT || player != p) return;
+            if (stage != Stage.ON_THE_LIFT || player == null) return;
             age = 0;
-            RunManager.sendWalk(p, line, ticks, "lift|" + SkiCrew.encode(crew));
+            for (ServerPlayerEntity q : riders()) RunManager.sendWalk(q, line, ticks, "lift|" + SkiCrew.encode(crew));
         });
         Kokuhaku.LOG.info("Ski trip: up on the chair with {}, {} more of the class on the chairs ahead, {} ticks", name(with), crew.size() - 1, ticks);
         placeCrew(world, 0);
@@ -589,11 +697,10 @@ final class SkiTrip {
         age++;
         double scene = Math.min(1, age / (double) ticks);
         placeCrew(p.getServerWorld(), scene);
-        if (age % CLOCK_EVERY == 0) RunManager.sendWalkClock(p, age);
+        if (age % CLOCK_EVERY == 0) for (ServerPlayerEntity q : riders()) RunManager.sendWalkClock(q, age);
         if (age % (stage == Stage.SKIING ? FOLLOW_EVERY : 3) == 0) {
             Vec3d here = way.at(stage == Stage.SKIING ? PathWalker.glide(scene) : scene);
-            p.fallDistance = 0;
-            p.teleport(p.getServerWorld(), here.x, here.y - (stage == Stage.SKIING ? 0 : 2), here.z, p.getYaw(), 0f);
+            follow(p.getServerWorld(), here, stage == Stage.SKIING ? 0 : -2);
         }
         beat(p, scene);
         if (age < ticks) return;
@@ -601,15 +708,15 @@ final class SkiTrip {
         Stage was = stage;
         way = null;
         Talk.choose(p, -1);
-        RunManager.sendBlack(p, RunManager.homeFor(p, s), FADE * 2, "");
+        for (ServerPlayerEntity q : riders()) RunManager.sendBlack(q, RunManager.homeFor(q, s), FADE * 2, "");
         RunManager.later(FADE, () -> {
-            if (run != trip) return;
+            if (run != trip || player == null) return;
             for (SkiCrew.Member m : crew) {
                 StudentEntity e = crewBy.get(m.id());
                 if (e != null) e.setDoing(StudentEntity.NOTHING);
             }
-            if (was == Stage.ON_THE_LIFT) ski(p, s);
-            else count(p, s);
+            if (was == Stage.ON_THE_LIFT) ski(player, s);
+            else count(player, s);
         });
     }
 
@@ -654,12 +761,12 @@ final class SkiTrip {
         if (leader != null) beats.add(new Beat(0.74, leader, name(leader), "Nearly there! Tuck in, follow me!"));
         if (with != null) beats.add(new Beat(0.88, with, name(with), "I can see the inn! I can smell the curry from here!"));
         Vec3d top = run.get(0);
-        p.teleport(world, top.x, top.y + 1, top.z, p.getYaw(), 0f);
+        follow(world, top, 1);
         placeCrew(world, 0);
         RunManager.later(FADE, () -> {
-            if (stage != Stage.SKIING || player != p) return;
+            if (stage != Stage.SKIING || player == null) return;
             age = 0;
-            RunManager.sendWalk(p, run, ticks, "ski|" + SkiCrew.encode(crew));
+            for (ServerPlayerEntity q : riders()) RunManager.sendWalk(q, run, ticks, "ski|" + SkiCrew.encode(crew));
         });
         missing = her != null && her != with ? her : clumsy;
         Kokuhaku.LOG.info("Ski trip: down the run, {} blocks, {} ticks, with {}", (int) way.length(), ticks, crewBy.values().stream().map(SkiTrip::name).toList());
@@ -685,7 +792,7 @@ final class SkiTrip {
         s.minute = 11 * 60 + 50;
         s.markDirty();
         world.setTimeOfDay(Schedule.worldTime(s.day, s.minute));
-        RunManager.sendState(p, s);
+        for (ServerPlayerEntity q : riders()) RunManager.sendState(q, s);
         // Back in their lines, all but one.
         for (StudentEntity e : going) {
             e.noClip = false;
@@ -705,7 +812,8 @@ final class SkiTrip {
         beats.clear();
         nextBeat = 0;
         String coachName = coach == null ? "Coach Iwata" : name(coach), kurodaName = kuroda == null ? "Ms. Kuroda" : name(kuroda);
-        int here = going.size();
+        // Everyone on the trip bar the one who's missing: the second years, and the party.
+        int here = going.size() + riders().size() - 1;
         beats.add(new Beat(0.3, coach, coachName, "Lines! Same as this morning! I'm counting!"));
         beats.add(new Beat(0.97, coach, coachName, "..." + Numbers.spell(here - 1).toLowerCase() + ", " + Numbers.spell(here).toLowerCase() + ". " + Numbers.spell(here) + ". There should be " + Numbers.spell(here + 1).toLowerCase() + "."));
         beats.add(new Beat(0.97, kuroda, kurodaName, "Who's not here? Look along your row. Who's missing?"));
@@ -719,7 +827,7 @@ final class SkiTrip {
             if (her) Shadow.saw(s, "On the ski trip she was the last one down, out of the trees beside the run, not down the run itself.");
             beats.add(new Beat(0.97, coach, coachName, "Nobody leaves the piste! Inside, all of you. Lunch."));
         }
-        RunManager.sendWalk(p, points, ticks, "");
+        for (ServerPlayerEntity q : riders()) RunManager.sendWalk(q, points, ticks, "");
     }
 
     private static void countTick(ServerPlayerEntity p, RunState s) {
@@ -727,13 +835,13 @@ final class SkiTrip {
         boolean waiting = age >= ticks - 24 && nextBeat < beats.size();
         if (waiting != held) {
             held = waiting;
-            RunManager.sendWalkHold(p, held);
+            for (ServerPlayerEntity q : riders()) RunManager.sendWalkHold(q, held);
         }
         if (!held) age++;
-        if (age % CLOCK_EVERY == 0) RunManager.sendWalkClock(p, age);
+        if (age % CLOCK_EVERY == 0) for (ServerPlayerEntity q : riders()) RunManager.sendWalkClock(q, age);
         double progress = Math.min(1, age / (double) ticks);
         Vec3d at = way.at(progress);
-        if (age % FOLLOW_EVERY == 0) p.teleport(world, at.x, at.y, at.z, p.getYaw(), 0f);
+        if (age % FOLLOW_EVERY == 0) follow(world, at, 0);
         // Whoever was missing comes out of the trees once they've noticed, and walks to their place.
         if (missing != null && nextBeat >= beats.size() - 2) {
             Vec3d to = places.get(missing), from = missing.getPos();
@@ -759,9 +867,10 @@ final class SkiTrip {
         stage = Stage.HOMEWARD;
         way = null;
         int run = trip;
-        RunManager.sendBlack(p, RunManager.homeFor(p, s), CARD, "Lunch in the great hall in the inn's annex: curry for " + Numbers.spell(going.size() + 3).toLowerCase() + ", and the windows steamed up.\n\nThe afternoon on the slopes. Somebody builds a snowman with Coach Iwata's face.");
+        String lunch = "Lunch in the great hall in the inn's annex: curry for " + Numbers.spell(going.size() + riders().size() + staff.size()).toLowerCase() + ", and the windows steamed up.\n\nThe afternoon on the slopes. Somebody builds a snowman with Coach Iwata's face.";
+        for (ServerPlayerEntity q : riders()) RunManager.sendBlack(q, RunManager.homeFor(q, s), CARD, lunch);
         RunManager.later(CARD - 10, () -> {
-            if (run == trip) homeward(p, s);
+            if (run == trip && player != null) homeward(player, s);
         });
     }
 
@@ -769,14 +878,14 @@ final class SkiTrip {
 
     private static void homeward(ServerPlayerEntity p, RunState s) {
         int run = trip;
-        RunManager.sendJourney(p, RIDE, "ちねつ\nChinetsu\nChinetsu Senior High\nThe coaches back down to school\nHalf the coach is asleep before the bottom of the mountain road.");
+        for (ServerPlayerEntity q : riders()) RunManager.sendJourney(q, RIDE, "ちねつ\nChinetsu\nChinetsu Senior High\nThe coaches back down to school\nHalf the coach is asleep before the bottom of the mountain road.");
         RunManager.later(50, () -> {
-            if (run == trip) home(p.server, s, p);
+            if (run == trip) home(p.server, s);
         });
     }
 
-    /** Off the coaches at the school gate: everyone let go, the teachers back to the staff room, and you free. */
-    private static void home(MinecraftServer server, RunState s, ServerPlayerEntity p) {
+    /** Off the coaches at the school gate: everyone let go and the teachers back to the staff room. Gives the spots by the gate, nearest first. */
+    private static List<Integer> backAtTheGate(MinecraftServer server) {
         Town town = RunManager.town();
         ServerWorld world = server.getOverworld();
         BlockPos gate = town.graph.pos(town.foyer);
@@ -796,39 +905,65 @@ final class SkiTrip {
         }
         SkiResort.coaches(world, false);
         holdChunks(world, false);
+        Kokuhaku.LOG.info("Ski trip: home, {} let go at the school gate", going.size() + staff.size());
+        going.clear();
+        staff.clear();
+        places.clear();
+        return nodes;
+    }
+
+    /** Home: everyone off the coaches, the party with them, and the clock going again. */
+    private static void home(MinecraftServer server, RunState s) {
+        Town town = RunManager.town();
+        ServerWorld world = server.getOverworld();
+        List<ServerPlayerEntity> back = riders();
+        List<Integer> nodes = backAtTheGate(server);
         s.minute = HOME_AT;
         s.markDirty();
         world.setTimeOfDay(Schedule.worldTime(s.day, s.minute));
-        if (p != null && !p.isRemoved()) {
-            Vec3d at = Vec3d.ofBottomCenter(town.graph.pos(nodes.get(0)));
-            p.teleport(world, at.x, at.y, at.z, p.getYaw(), 0f);
-            RunManager.setBusy(p, false);
-            RunManager.sendState(p, s);
+        Vec3d at = Vec3d.ofBottomCenter(town.graph.pos(nodes.get(0)));
+        for (ServerPlayerEntity q : back) {
+            q.teleport(world, at.x, at.y, at.z, q.getYaw(), 0f);
+            RunManager.setBusy(q, false);
         }
         stage = Stage.NONE;
         trip++;
         player = null;
-        RunManager.releaseClock(s);
-        Kokuhaku.LOG.info("Ski trip: home, {} let go at the school gate", going.size() + staff.size());
-        going.clear();
-        staff.clear();
+        along.clear();
+        // The trip held the clock for everyone, party or not, so it lets go of it outright.
+        RunManager.endHold();
+        for (ServerPlayerEntity q : server.getPlayerManager().getPlayerList()) {
+            RunManager.sendState(q, s);
+            // Whoever missed the coaches: the day goes by, and the clock catches up with them.
+            if (!back.contains(q) && !RunManager.isOut(q)) RunManager.sendBlack(q, RunManager.homeFor(q, s), 70, "Ten past four.\nThe coaches are back at the school gate.");
+        }
     }
 
-    /** Gone mid-trip: everyone back, and you at the school gate. */
+    /** Gone mid-trip: off the mountain to the school gate, so they're saved standing somewhere. The rest carry on without them. */
     static void leave(ServerPlayerEntity p) {
-        if (player != p || stage == Stage.NONE) return;
-        home(p.server, RunManager.state(p.server), null);
+        if (stage == Stage.NONE || p != player && !along.contains(p)) return;
+        along.remove(p);
+        Town town = RunManager.town();
+        if (town != null) {
+            Vec3d gate = Vec3d.ofBottomCenter(town.graph.pos(town.foyer));
+            p.teleport(p.server.getOverworld(), gate.x, gate.y, gate.z, p.getYaw(), 0f);
+        }
+        RunManager.setBusy(p, false);
+        if (p != player) return;
+        player = null;
+        if (!promote()) home(p.server, RunManager.state(p.server));
     }
 
     private static void abort(MinecraftServer server, RunState s) {
         Kokuhaku.LOG.info("Ski trip cut short");
-        home(server, s, player);
+        home(server, s);
     }
 
     /** Anyone still marked as away with nobody on the trip (a Continue mid-trip): back to the town. */
     private static void strays(MinecraftServer server, RunState s) {
         Town town = RunManager.town();
         if (town == null) return;
+        if (wentWithoutYou) return;
         List<? extends StudentEntity> left = server.getOverworld().getEntitiesByType(Kokuhaku.STUDENT, e -> e.getCommandTags().contains(TAG));
         if (left.isEmpty()) return;
         for (StudentEntity e : left) {

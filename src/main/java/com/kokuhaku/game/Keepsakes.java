@@ -550,14 +550,17 @@ final class Keepsakes {
     }
 
     private static void vanish() {
-        if (figure != null) figure.discard();
-        figure = null;
-        if (figureLight != null && watched != null) {
-            ServerWorld world = watched.getServerWorld();
-            if (world.getBlockState(figureLight).isOf(Blocks.LIGHT)) world.setBlockState(figureLight, Blocks.AIR.getDefaultState());
+        try {
+            if (figure != null) figure.discard();
+            if (figureLight != null && watched != null) {
+                ServerWorld world = watched.getServerWorld();
+                if (world.getBlockState(figureLight).isOf(Blocks.LIGHT)) world.setBlockState(figureLight, Blocks.AIR.getDefaultState());
+            }
+        } finally {
+            figure = null;
+            figureLight = null;
+            watched = null;
         }
-        figureLight = null;
-        watched = null;
     }
 
     /** In a dark room across the street, facing your window, with a light on behind her so you'll see. */

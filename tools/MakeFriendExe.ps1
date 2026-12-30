@@ -16,7 +16,7 @@ $lines = foreach ($m in Get-ChildItem "$instance\.minecraft\mods" -Filter '*.jar
     Remove-Item $m.FullName -Confirm:$false
     "$($m.Name) $($file.url.Replace(' ', '%20')) $sha"
 }
-[IO.File]::WriteAllText("$instance\downloads.txt", ($lines -join "`n"), (New-Object Text.UTF8Encoding($false)))
+[IO.File]::WriteAllText("$instance\downloads.txt", (($lines -join "`n") + "`n"), (New-Object Text.UTF8Encoding($false)))
 
 $u = New-Object Text.UTF8Encoding($false)
 $installer = [IO.File]::ReadAllText((Resolve-Path 'tools\install-prism.ps1').Path)

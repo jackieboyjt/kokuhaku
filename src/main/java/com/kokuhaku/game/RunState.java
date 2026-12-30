@@ -288,6 +288,7 @@ public class RunState extends PersistentState {
         nbt.putInt("ZonesSeen", zonesSeen);
         nbt.putInt("ScenarioDay", scenarioDay);
         nbt.putIntArray("Scenarios", scenarios.stream().mapToInt(Integer::intValue).toArray());
+        nbt.putInt("ScenarioLayout", ScenarioIds.LAYOUT);
         nbt.putIntArray("Pages", pages.stream().mapToInt(Integer::intValue).toArray());
         NbtList written = new NbtList();
         for (String note : notes) written.add(NbtString.of(note));
@@ -446,6 +447,7 @@ public class RunState extends PersistentState {
         s.zonesSeen = nbt.getInt("ZonesSeen");
         s.scenarioDay = nbt.getInt("ScenarioDay");
         for (int i : nbt.getIntArray("Scenarios")) s.scenarios.add(i);
+        ScenarioIds.upgrade(s, nbt.getInt("ScenarioLayout"));
         for (int i : nbt.getIntArray("Pages")) s.pages.add(i);
         for (NbtElement note : nbt.getList("Notes", NbtElement.STRING_TYPE)) s.notes.add(note.asString());
         // Older saves don't have these: the notes go undated, and nobody's marked anyone.

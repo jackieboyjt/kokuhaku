@@ -65,7 +65,9 @@ fetch() { # url, file, sha1
 
 mkdir -p "$INSTANCE/.minecraft/mods"
 if [ -f "$INSTANCE/downloads.txt" ]; then
-  while read -r file url sha; do
+  # The list has no newline after its last line, and read still fills that one in, so it counts too.
+  while read -r file url sha || [ -n "$file" ]; do
+    sha="${sha%$'\r'}"
     [ -n "$sha" ] || continue
     fetch "$url" "$INSTANCE/.minecraft/mods/$file" "$sha" || {
       osascript -e "display dialog \"It couldn't fetch $file.\n\nCheck you're online and try again.\" with title \"$NAME\" buttons {\"OK\"} default button 1" >/dev/null

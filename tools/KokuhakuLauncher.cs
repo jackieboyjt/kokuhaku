@@ -559,7 +559,8 @@ public class KokuhakuLauncher : Form
 
         timer.Tick += (sender, args) => Tick();
         timer.Start();
-        new Thread(CheckForUpdates) { IsBackground = true }.Start();
+        // Once the window's handle exists: offline, the check can fail at once, and its answer is posted to the window.
+        Load += (s, a) => new Thread(CheckForUpdates) { IsBackground = true }.Start();
         // Developer testing only: presses Launch by itself.
         if (Environment.GetEnvironmentVariable("KOKUHAKU_AUTOLAUNCH") == "1") Shown += (s, a) => Launch();
         string shot = Environment.GetEnvironmentVariable("KOKUHAKU_LAUNCHERSHOT");
@@ -766,7 +767,9 @@ public class KokuhakuLauncher : Form
             {
                 busy = false;
                 Say("", -1f);
-                Versions[0].Notes = "Couldn't update just now. This version still plays.\n\n" + Versions[0].Notes;
+                // On the version being played, not the newest: by now the list is GitHub's, newest first.
+                Version mine = Versions.FirstOrDefault(v => v.Detail != null && v.Detail.EndsWith("this one")) ?? Versions[0];
+                mine.Notes = "Couldn't update just now. This version still plays.\n\n" + mine.Notes;
             }));
         }
     }
