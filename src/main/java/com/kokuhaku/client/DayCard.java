@@ -11,6 +11,7 @@ import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.sound.PositionedSoundInstance;
 import net.minecraft.sound.SoundEvent;
+import net.minecraft.text.Text;
 
 /**
  * The morning's card, and the bigger one when a week turns. Two announcement styles of their own (game.Scenes
@@ -24,6 +25,12 @@ public final class DayCard {
     private static final long DAY_MS = 5200, CHAPTER_MS = 7000;
     /** The card the sound's been played for, so it plays once. */
     private static ClientRun.Announcement sounded;
+    /** The card's lines laid out once, when they change, not again every frame: the title a letter at a time, and the line under it wrapped. */
+    private static String spacedFor, typedFor;
+    private static Text[] spacedChars;
+    private static int[] spacedWidths, typedWidths;
+    private static int spacedWidth, typedWrap;
+    private static final java.util.List<String> typedParts = new java.util.ArrayList<>();
 
     private DayCard() {
     }
@@ -37,7 +44,7 @@ public final class DayCard {
         if (a.style() != DAY && a.style() != CHAPTER) return false;
         if (sounded != a) {
             sounded = a;
-            sound(a.style());
+            sound(a.style(), cardDay(a));
         }
         long ms = (long) (p * duration(a.style()));
         if (a.style() == DAY) day(context, tr, w, a, p, ms);
@@ -81,17 +88,25 @@ public final class DayCard {
     private static int spaced(DrawContext context, TextRenderer tr, String text, float x, int y, float scale, float spread, int rgb, float alpha) {
         int a8 = (int) (alpha * 255);
         if (a8 < 6 || text.isEmpty()) return y + Math.round(9 * scale);
-        int width = 0;
-        for (int i = 0; i < text.length(); i++) width += tr.getWidth(KokuhakuClient.menuText(text.substring(i, i + 1)));
+        if (!text.equals(spacedFor)) {
+            spacedFor = text;
+            spacedChars = new Text[text.length()];
+            spacedWidths = new int[text.length()];
+            spacedWidth = 0;
+            for (int i = 0; i < text.length(); i++) {
+                spacedChars[i] = KokuhakuClient.menuText(text.substring(i, i + 1));
+                spacedWidths[i] = tr.getWidth(spacedChars[i]);
+                spacedWidth += spacedWidths[i];
+            }
+        }
         var m = context.getMatrices();
         m.push();
         m.translate(x, y, 0);
         m.scale(scale, scale, 1f);
-        float at = -(width + spread * (text.length() - 1)) / 2f;
+        float at = -(spacedWidth + spread * (text.length() - 1)) / 2f;
         for (int i = 0; i < text.length(); i++) {
-            String ch = text.substring(i, i + 1);
-            context.drawTextWithShadow(tr, KokuhakuClient.menuText(ch), Math.round(at), 0, a8 << 24 | (rgb & 0xFFFFFF));
-            at += tr.getWidth(KokuhakuClient.menuText(ch)) + spread;
+            context.drawTextWithShadow(tr, spacedChars[i], Math.round(at), 0, a8 << 24 | (rgb & 0xFFFFFF));
+            at += spacedWidths[i] + spread;
         }
         m.pop();
         return y + Math.round(9 * scale);
@@ -103,12 +118,20 @@ public final class DayCard {
         if (ms <= 0 || a8 < 6 || text.isEmpty()) return;
         int left = (int) Math.min(text.length(), ms * cps / 1000.0);
         int wrap = Math.max(160, Math.min(w - 60, 380));
-        for (var part : tr.getTextHandler().wrapLines(KokuhakuClient.menuText(text), wrap, net.minecraft.text.Style.EMPTY)) {
-            String whole = part.getString();
+        if (!text.equals(typedFor) || wrap != typedWrap) {
+            typedFor = text;
+            typedWrap = wrap;
+            typedParts.clear();
+            for (var part : tr.getTextHandler().wrapLines(KokuhakuClient.menuText(text), wrap, net.minecraft.text.Style.EMPTY)) typedParts.add(part.getString());
+            typedWidths = new int[typedParts.size()];
+            for (int i = 0; i < typedWidths.length; i++) typedWidths[i] = tr.getWidth(KokuhakuClient.menuText(typedParts.get(i)));
+        }
+        for (int i = 0; i < typedParts.size(); i++) {
+            String whole = typedParts.get(i);
             if (left <= 0) break;
             String shown = whole.substring(0, Math.min(whole.length(), left));
             left -= whole.length();
-            int x = w / 2 - tr.getWidth(KokuhakuClient.menuText(whole)) / 2;
+            int x = w / 2 - typedWidths[i] / 2;
             context.drawTextWithShadow(tr, KokuhakuClient.menuText(shown), x, y, a8 << 24 | (rgb & 0xFFFFFF));
             y += 11;
         }
@@ -118,21 +141,36 @@ public final class DayCard {
      * A page turned for the day; for a week, a sting that gets harder as the month goes on: the low rumble at the
      * start, a short sting in the middle weeks, and the full one at the end. Calm keeps to the rumble.
      */
-    private static void sound(int style) {
-        int day = ClientRun.day;
+    private static void sound(int style, int day) {
+        boolean calm = ScreenFx.scares() == GameSettings.Scares.CALM;
         if (style == DAY) {
             play("ui_page", 0.45f, 0.75f);
-            if (day >= 22) play("heartbeat_slow", 0.3f, 0.9f);
+            if (day >= 22 && !calm) play("heartbeat_slow", 0.3f, 0.9f);
             return;
         }
         float loud = 0.55f + 0.45f * ScreenFx.intensity();
-        boolean calm = ScreenFx.scares() == GameSettings.Scares.CALM;
         if (day <= 1 || calm) play("rumble_sub", 0.6f * loud, 0.8f);
         else if (day < 22) play("sting_short", 0.7f * loud, 0.85f);
         else {
             play("sting_slam", 0.8f * loud, 0.8f);
             play("heartbeat_slow", 0.45f, 0.85f);
         }
+    }
+
+    /** Which day the card is for, from the card itself, so its sound goes with its title even before the day's caught up here. */
+    private static int cardDay(ClientRun.Announcement a) {
+        String title = a.title();
+        if (a.style() == DAY && title.startsWith("Day ")) {
+            try {
+                return Integer.parseInt(title.substring(4).trim());
+            } catch (NumberFormatException ignored) {
+            }
+        } else if (a.style() == CHAPTER) {
+            // The first day of each week's chapter (game.RunManager.CHAPTERS).
+            String[] weeks = {"First", "Second", "Third", "Fourth", "Last"};
+            for (int i = 0; i < weeks.length; i++) if (title.contains(weeks[i])) return i * 7 + 1;
+        }
+        return ClientRun.day;
     }
 
     private static void play(String name, float volume, float pitch) {

@@ -234,20 +234,60 @@ public class CutsceneScreen extends Screen {
      * The first morning, before it's light: where you are, a line at a time, in the quiet. The first line is the
      * town's name, larger; a line starting with "!" is in her colour.
      */
+    /** The opening laid out once, for its text and width, not again every frame: its lines, each wrapped, and the town's name a letter at a time. */
+    private String introFor;
+    private int introWrap = -1, introTotal;
+    private String[] introLines, introBodies;
+    private List<List<String>> introParts;
+    private int[][] introPartWidths;
+    private Text[] titleChars;
+    private int[] titleCharWidths;
+    private int titleWidth;
+
+    private void layoutIntro(String text, int wrap) {
+        if (text.equals(introFor) && wrap == introWrap) return;
+        introFor = text;
+        introWrap = wrap;
+        introLines = text.split("\n");
+        introBodies = new String[introLines.length];
+        introParts = new ArrayList<>(introLines.length);
+        introPartWidths = new int[introLines.length][];
+        introTotal = 0;
+        for (int i = 0; i < introLines.length; i++) {
+            String line = body(introLines[i]);
+            introBodies[i] = line;
+            List<String> parts = new ArrayList<>();
+            if (i > 0 && !line.isEmpty())
+                for (var part : textRenderer.getTextHandler().wrapLines(KokuhakuClient.menuText(line), wrap, Style.EMPTY)) parts.add(part.getString());
+            introParts.add(parts);
+            introPartWidths[i] = new int[parts.size()];
+            for (int j = 0; j < parts.size(); j++) introPartWidths[i][j] = textRenderer.getWidth(KokuhakuClient.menuText(parts.get(j)));
+            introTotal += i == 0 ? 30 : line.isEmpty() ? 8 : 14 * parts.size();
+        }
+        String title = introBodies.length > 0 ? introBodies[0] : "";
+        titleChars = new Text[title.length()];
+        titleCharWidths = new int[title.length()];
+        titleWidth = 0;
+        for (int c = 0; c < title.length(); c++) {
+            titleChars[c] = KokuhakuClient.menuText(title.substring(c, c + 1));
+            titleCharWidths[c] = textRenderer.getWidth(titleChars[c]);
+            titleWidth += titleCharWidths[c];
+        }
+    }
+
     private void renderIntro(DrawContext context) {
-        String[] lines = Cutscene.introText().split("\n");
         long t = Cutscene.elapsedMs() - INTRO_START_MS;
         long end = Cutscene.durationMs() - INTRO_GONE_BEFORE_MS;
         float fade = 1f - Ease.inOutSine((Cutscene.elapsedMs() - (end - INTRO_FADE_MS)) / (float) INTRO_FADE_MS);
         if (t <= 0 || fade <= 0.01f) return;
         int wrap = Math.max(60, Math.min(width - 40, 360));
         // Laid out as it'll end, so nothing moves as it's typed.
-        int total = 0;
-        for (int i = 0; i < lines.length; i++) total += i == 0 ? 30 : lines[i].isEmpty() ? 8 : 14 * textRenderer.wrapLines(KokuhakuClient.menuText(body(lines[i])), wrap).size();
-        int y = height / 2 - total / 2;
+        layoutIntro(Cutscene.introText(), wrap);
+        String[] lines = introLines;
+        int y = height / 2 - introTotal / 2;
         double clock = t;
         for (int i = 0; i < lines.length && clock > 0; i++) {
-            String line = body(lines[i]);
+            String line = introBodies[i];
             if (line.isEmpty()) {
                 y += 8;
                 clock -= INTRO_BLANK_MS;
@@ -266,23 +306,21 @@ public class CutsceneScreen extends Screen {
                 m.push();
                 m.translate(width / 2f, y, 0);
                 m.scale(2f, 2f, 1f);
-                int w = 0;
-                for (int c = 0; c < line.length(); c++) w += textRenderer.getWidth(KokuhakuClient.menuText(line.substring(c, c + 1)));
-                float x = -(w + spread * (line.length() - 1)) / 2f;
+                float x = -(titleWidth + spread * (line.length() - 1)) / 2f;
                 for (int c = 0; c < count; c++) {
-                    String ch = line.substring(c, c + 1);
-                    context.drawTextWithShadow(textRenderer, KokuhakuClient.menuText(ch), Math.round(x), 0, alpha << 24 | (colour & 0xFFFFFF));
-                    x += textRenderer.getWidth(KokuhakuClient.menuText(ch)) + spread;
+                    context.drawTextWithShadow(textRenderer, titleChars[c], Math.round(x), 0, alpha << 24 | (colour & 0xFFFFFF));
+                    x += titleCharWidths[c] + spread;
                 }
                 m.pop();
                 y += 30;
             } else {
                 int left = count;
-                for (var part : textRenderer.getTextHandler().wrapLines(KokuhakuClient.menuText(line), wrap, Style.EMPTY)) {
-                    String whole = part.getString();
+                List<String> parts = introParts.get(i);
+                for (int j = 0; j < parts.size(); j++) {
+                    String whole = parts.get(j);
                     if (left > 0) {
                         String shown = whole.substring(0, Math.min(whole.length(), left));
-                        int x = width / 2 - textRenderer.getWidth(KokuhakuClient.menuText(whole)) / 2;
+                        int x = width / 2 - introPartWidths[i][j] / 2;
                         context.drawTextWithShadow(textRenderer, KokuhakuClient.menuText(shown), x, y, alpha << 24 | (colour & 0xFFFFFF));
                     }
                     left -= whole.length();
