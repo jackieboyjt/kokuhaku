@@ -6,7 +6,7 @@ import net.minecraft.util.Identifier;
 /** Packet ids. The game is single-player, but client and integrated server still talk through packets. */
 public final class Net {
     /** Which build of the packets this is. Change it whenever any packet's contents change. */
-    public static final int PROTOCOL = 157;
+    public static final int PROTOCOL = 158;
 
     // Server -> client
     /** Sent first on joining, run or not: the host's PROTOCOL. */
@@ -74,6 +74,8 @@ public final class Net {
     public static final Identifier OUTFITS = id("outfits");
     /** Screen effects: flags, then a timeline of steps (see game/Fx). */
     public static final Identifier FX = id("fx");
+    /** The soundscape: drone id ("" for none), target volume, fade ticks (see client.Soundscape). */
+    public static final Identifier SOUNDSCAPE = id("soundscape");
 
     // Client -> server
     /** A ghost's words for the class chat: count, then each word's place in Phone.GHOST_WORDS. */

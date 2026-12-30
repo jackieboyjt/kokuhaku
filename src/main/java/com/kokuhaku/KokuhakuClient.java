@@ -119,6 +119,7 @@ public class KokuhakuClient implements ClientModInitializer {
         FabricLoader.getInstance().getModContainer(MOD_ID).ifPresent(mod -> ResourceManagerHelper.registerBuiltinResourcePack(
                 new Identifier(MOD_ID, "shota"), mod, ResourcePackActivationType.ALWAYS_ENABLED));
         KeyBindings.init();
+        com.kokuhaku.client.Soundscape.init();
         HudRenderCallback.EVENT.register(RunHud::render);
         HudRenderCallback.EVENT.register(DialogueScreen::renderLeaving);
         HudRenderCallback.EVENT.register(com.kokuhaku.client.PhoneBanner::render);
