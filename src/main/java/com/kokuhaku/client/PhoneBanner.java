@@ -53,7 +53,11 @@ public final class PhoneBanner {
         fromHer = hers;
         line = who + what;
         Mannerisms.buzz("Class 2-A".equals(chat));
-        UiSounds.play("kokuhaku:v2.ui_open", 0.22f, hers ? 0.85f : 1.15f);
+        // Only a chime with a card to go with it: with the phone open, the buzz is enough.
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (ClientRun.active && !client.options.hudHidden && !(client.currentScreen instanceof PhoneScreen)) {
+            UiSounds.play("kokuhaku:v2.ui_open", 0.22f, hers ? 0.85f : 1.15f);
+        }
     }
 
     public static void render(DrawContext ctx, float tickDelta) {
