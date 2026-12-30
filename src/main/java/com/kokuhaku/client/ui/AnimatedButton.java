@@ -91,6 +91,26 @@ public class AnimatedButton extends MenuButton {
         return hover.get();
     }
 
+    /** Far enough in to be seen, and so to be used: until then, clicks and keys go straight through it. */
+    private boolean in() {
+        return entered() > 0.6f;
+    }
+
+    @Override
+    public boolean isMouseOver(double mouseX, double mouseY) {
+        return in() && super.isMouseOver(mouseX, mouseY);
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        return in() && super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        return in() && super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
     @Override
     public void onPress() {
         pressAt = Anim.now();

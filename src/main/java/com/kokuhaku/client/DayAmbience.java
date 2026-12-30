@@ -55,16 +55,21 @@ public final class DayAmbience {
         cicadas = chatter = null;
     }
 
-    /** Something's wrong: no insect, no voice. */
+    /**
+     * Something's wrong: no insect, no voice. A scene playing (a death, a set piece), the screen gone dark or her face
+     * on it, or the static of a hunt. Not drone_dread: that's only the everyday sound of some places at some hours.
+     */
     private static boolean hushed(ClientPlayerEntity p) {
         if (ClientRun.chase >= 0 || ClientRun.ghost || com.kokuhaku.world.MenuRoom.holds(p)) return true;
+        if (Cutscene.active() || com.kokuhaku.client.fx.ScreenFx.darkened()) return true;
         String drone = Soundscape.playing();
         if (drone.startsWith("v2.")) drone = drone.substring(3);
-        return drone.equals("drone_dread") || drone.equals("static_loop") || drone.equals("her_lullaby") || drone.equals("her_lullaby_broken") || drone.equals("rumble_sub");
+        return drone.equals("static_loop");
     }
 
     private static void tick(MinecraftClient client) {
-        if (client.isPaused()) return;
+        // Nothing new starts while the fake crash has the game "frozen".
+        if (client.isPaused() || com.kokuhaku.client.insane.CrashScreen.isOpen()) return;
         ClientPlayerEntity p = client.player;
         if (p == null || client.world == null || !ClientRun.active) {
             if (cicadas != null || chatter != null) {

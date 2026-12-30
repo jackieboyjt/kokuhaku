@@ -6,6 +6,7 @@ import com.kokuhaku.net.Net;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.PacketByteBuf;
+import net.minecraft.network.packet.s2c.play.PlaySoundFromEntityS2CPacket;
 import net.minecraft.network.packet.s2c.play.PlaySoundS2CPacket;
 import net.minecraft.network.packet.s2c.play.StopSoundS2CPacket;
 import net.minecraft.registry.Registries;
@@ -17,8 +18,10 @@ import net.minecraft.text.Text;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Sounds from the server: to one player, somewhere near them or behind them, or
@@ -63,9 +66,33 @@ public final class Sfx {
         world.playSound(null, pos.x, pos.y, pos.z, sound, CATEGORY, vol, pitch);
     }
 
-    /** Their own heart, loud in their ears. */
+    /**
+     * A sound inside their own head: it goes where they go, so running doesn't leave it behind on the road. Still on
+     * the AMBIENT channel, so stop() can cut it short.
+     */
+    public static void inHead(ServerPlayerEntity p, SoundEvent sound, float vol, float pitch) {
+        if (p == null || sound == null) return;
+        p.networkHandler.sendPacket(new PlaySoundFromEntityS2CPacket(Registries.SOUND_EVENT.getEntry(sound), CATEGORY, p, vol, pitch, p.getRandom().nextLong()));
+    }
+
+    /** How long each heartbeat sample runs, in ticks (they're several beats long). */
+    private static final int HEARTBEAT_FAST_TICKS = 93, HEARTBEAT_SLOW_TICKS = 109;
+    /** Each player's heartbeat playing now: the server tick it started, and whether it's the fast one. */
+    private static final Map<UUID, long[]> beating = new HashMap<>();
+
+    /**
+     * Their own heart, loud in their ears. Only ever one at a time: a new one before the last has run out cuts the
+     * last off, so two never beat out of step with each other.
+     */
     public static void heartbeat(ServerPlayerEntity p, boolean fast) {
-        near(p, fast ? ModSounds.HEARTBEAT_FAST : ModSounds.HEARTBEAT_SLOW, fast ? 0.9f : 0.75f, 1f);
+        if (p == null || p.server == null) return;
+        long now = p.server.getTicks();
+        long[] was = beating.get(p.getUuid());
+        if (was != null && was[0] <= now && now - was[0] < (was[1] != 0 ? HEARTBEAT_FAST_TICKS : HEARTBEAT_SLOW_TICKS)) {
+            stop(p, was[1] != 0 ? ModSounds.HEARTBEAT_FAST : ModSounds.HEARTBEAT_SLOW);
+        }
+        beating.put(p.getUuid(), new long[]{now, fast ? 1 : 0});
+        inHead(p, fast ? ModSounds.HEARTBEAT_FAST : ModSounds.HEARTBEAT_SLOW, fast ? 0.9f : 0.75f, 1f);
     }
 
     /** One of the whispers, just behind them. */

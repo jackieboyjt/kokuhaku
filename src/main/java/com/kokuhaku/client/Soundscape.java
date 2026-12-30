@@ -46,8 +46,21 @@ public final class Soundscape {
         return current == null ? "" : current.name;
     }
 
+    /** A drone asked for while the fake crash had the game "frozen": started once it lets go. */
+    private static boolean queued = false;
+    private static String queuedId;
+    private static float queuedVolume;
+    private static int queuedFade;
+
     /** Crossfade to this drone (or to nothing, if id is empty) at this volume over this many ticks. */
     public static void set(MinecraftClient client, String id, float volume, int fadeTicks) {
+        if (com.kokuhaku.client.insane.CrashScreen.isOpen()) {
+            queued = true;
+            queuedId = id;
+            queuedVolume = volume;
+            queuedFade = fadeTicks;
+            return;
+        }
         SoundEvent sound = id == null || id.isEmpty() ? null : ModSounds.v2(id);
         if (current != null && sound != null && current.name.equals(id) && volume > 0f) {
             current.fadeTo(volume, fadeTicks);
@@ -72,9 +85,15 @@ public final class Soundscape {
         current = null;
         fading.clear();
         missing = 0;
+        queued = false;
     }
 
     private static void tick(MinecraftClient client) {
+        if (com.kokuhaku.client.insane.CrashScreen.isOpen()) return;
+        if (queued) {
+            queued = false;
+            set(client, queuedId, queuedVolume, queuedFade);
+        }
         fading.removeIf(Drone::finished);
         if (current != null && current.finished()) current = null;
         if (current == null || client.isPaused()) return;

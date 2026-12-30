@@ -118,6 +118,8 @@ final class Turning {
                 .at(180).subtitle(found, 150, 0xFFD8D4D6)
                 .at(345).subtitle("\"If anyone saw anything, or knows anything at all, you come to me. Or to the officer here.\"", 160, 0xFFD8D4D6)
                 .send();
+        // The place's own sound keeps off the speech, and its fade after: it'd send silence over this every so often.
+        Atmosphere.hold(p, 520 + 140);
         Sfx.drone(p, "drone_dread", 0.35f, 100);
         RunManager.later(520, () -> {
             if (!p.isDisconnected()) Sfx.drone(p, null, 0f, 140);

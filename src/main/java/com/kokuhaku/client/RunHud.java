@@ -79,7 +79,7 @@ public final class RunHud {
         context.fillGradient(0, 0, w, band, edge << 24, 0);
         context.fillGradient(0, h - band, w, h, 0, edge << 24);
         Ui.vignette(context, w, h, strength);
-        if (dread > BEAT_FROM && now > nextBeat) {
+        if (dread > BEAT_FROM && now > nextBeat && !com.kokuhaku.client.insane.CrashScreen.isOpen()) {
             nextBeat = now + 1700 - dread * 11L;
             beatAt = now;
             MinecraftClient.getInstance().getSoundManager().play(PositionedSoundInstance.master(SoundEvents.ENTITY_WARDEN_HEARTBEAT, 1f, 0.2f + (dread - BEAT_FROM) / 90f));

@@ -133,7 +133,7 @@ public class KokuhakuTitleScreen extends Screen {
 
     @Override
     protected void init() {
-        lastMoveTime = System.currentTimeMillis();
+        lastMoveTime = Anim.now();
         // Back from the posters (or never went): the head turns back round to her. A guest follows the host's instead.
         if (!Party.isGuest(client)) com.kokuhaku.client.PosterWall.lookAtWall(false);
         endings = EndingsBook.summary();

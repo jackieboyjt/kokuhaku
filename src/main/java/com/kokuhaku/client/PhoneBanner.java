@@ -55,7 +55,7 @@ public final class PhoneBanner {
         Mannerisms.buzz("Class 2-A".equals(chat));
         // Only a chime with a card to go with it: with the phone open, the buzz is enough.
         MinecraftClient client = MinecraftClient.getInstance();
-        if (ClientRun.active && !client.options.hudHidden && !(client.currentScreen instanceof PhoneScreen)) {
+        if (ClientRun.active && !client.options.hudHidden && !(client.currentScreen instanceof PhoneScreen) && !com.kokuhaku.client.insane.CrashScreen.isOpen()) {
             UiSounds.play("kokuhaku:v2.ui_open", 0.22f, hers ? 0.85f : 1.15f);
         }
     }

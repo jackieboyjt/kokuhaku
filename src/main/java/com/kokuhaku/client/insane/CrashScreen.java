@@ -61,6 +61,14 @@ public final class CrashScreen extends Screen {
         giveUpAt = faceAt + FACE_LATE_MS;
     }
 
+    /**
+     * The game's "frozen": anything that would start a sound of its own (a heartbeat, a drone, a chime) holds off till
+     * it's over. pauseAll only stops what was already playing. The face's own sounds come through ScreenFx regardless.
+     */
+    public static boolean isOpen() {
+        return open != null;
+    }
+
     /** The server says now. The last frame drawn is the one that stays. */
     static void start(MinecraftClient client, int faceAtTicks) {
         if (client.player == null || open != null) return;

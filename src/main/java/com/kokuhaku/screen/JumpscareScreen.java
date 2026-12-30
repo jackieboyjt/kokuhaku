@@ -183,6 +183,8 @@ public class JumpscareScreen extends Screen {
             this.speech = List.of();
         }
         closeness = 0f;
+        // Straight from the third strike's bat: its black was held for this, which wakes from black anyway.
+        if (finalBlow) com.kokuhaku.client.fx.ScreenFx.clear();
         if (!this.personality.startsWith("ROAD")) {
             waking = opened;
             opened += WAKE_MS;

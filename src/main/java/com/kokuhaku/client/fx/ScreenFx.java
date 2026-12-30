@@ -158,6 +158,12 @@ public final class ScreenFx {
         return false;
     }
 
+    /** The screen gone (mostly) dark, the bars in, or a face on it: a death or a set piece has the screen. */
+    public static boolean darkened() {
+        float now = now(MinecraftClient.getInstance().getTickDelta());
+        return hasFace() || bars(now) > 0.01f || (fade(now) >>> 24) >= 0xA0;
+    }
+
     /** Whether anything's playing or left on the screen. */
     public static boolean busy() {
         return !steps.isEmpty() || (fadeHeld >>> 24) != 0 || barsHeld > 0f;

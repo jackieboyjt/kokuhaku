@@ -794,23 +794,12 @@ public final class Cutscene {
         }
     }
 
-    /** The v2 pack's stings and the rest, on the moments each scene turns. */
+    /**
+     * The v2 pack's stings and the rest, on the moments each scene turns. Not the bat or the night: the server's
+     * death picture (game.Deaths) plays theirs, timed to the same moments, and both at once came out doubled.
+     */
     private static void cues(float p) {
         switch (type) {
-            case BAT -> {
-                if (nextCue == 0 && p > BAT_HIT) {
-                    nextCue++;
-                    scare("sting_slam", 0.85f, 0.9f);
-                }
-                if (nextCue == 1 && p > BAT_HIT + 0.04f) {
-                    nextCue++;
-                    scare("tinnitus", 0.45f, 1f);
-                }
-                if (nextCue == 2 && p > 0.62f) {
-                    nextCue++;
-                    v2("heartbeat_slow", 0.5f, 0.85f);
-                }
-            }
             case CAR -> {
                 if (nextCue == 0 && p > CAR_HIT) {
                     nextCue++;
@@ -819,16 +808,6 @@ public final class Cutscene {
                 if (nextCue == 1 && p > CAR_HIT + 0.05f) {
                     nextCue++;
                     scare("tinnitus", 0.5f, 1f);
-                }
-            }
-            case NIGHT -> {
-                if (nextCue == 0 && p > 0.24f) {
-                    nextCue++;
-                    v2("heartbeat_fast", 0.35f, 1f);
-                }
-                if (nextCue == 1 && p > NIGHT_HIT) {
-                    nextCue++;
-                    scare("sting_slam", 0.9f, 0.85f);
                 }
             }
             case PEEK -> {

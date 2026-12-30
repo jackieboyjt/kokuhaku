@@ -59,7 +59,10 @@ final class Deaths {
                 .at(BAT_HIT + 2).sound("kokuhaku:v2.tinnitus", 0.75f, 1f);
         // Later in the month, she isn't finished when you're down.
         if (dread >= 2) fx.at(BAT_DOWN - 18).face(skin, 4, face(s, masked)).sound("kokuhaku:v2.static_burst", 0.7f, 0.8f).noise(0.6f, 6);
-        epitaph(fx, BAT_DOWN, line(s, why));
+        // The third strike goes straight on to her room (which wakes from black, and has its own words after): only the
+        // black here, held till the room takes it off. The line in the dark would be typed over her room.
+        if (why == Cause.THIRD_STRIKE) fx.at(BAT_DOWN).fadeOut(2, BLACK).send();
+        else epitaph(fx, BAT_DOWN, line(s, why));
     }
 
     /** Out in the open: you look left, you look right, and it all goes black. Over the NIGHT scene. */
@@ -90,10 +93,13 @@ final class Deaths {
         epitaph(fx, 6, line(s, why));
     }
 
-    /** The car or the train: the ringing after the hit, and the colour going out of everything. */
+    /**
+     * The car or the train: the colour going out of everything. The sting and the ringing after the hit are the
+     * scene's own (client Cutscene CAR), which plays them whether you live or not: played here too, they doubled.
+     */
     static void road(ServerPlayerEntity p) {
         Sfx.drone(p, null, 0f, 10);
-        Fx.to(p).at(CAR_HIT).desaturate(0.8f, 70, 20).sound("kokuhaku:v2.tinnitus", 0.8f, 1f).send();
+        Fx.to(p).at(CAR_HIT).desaturate(0.8f, 70, 20).send();
     }
 
     /** Black from black, the line typed into it, the bars away, and then the picture back for the hall. */
