@@ -70,9 +70,13 @@ public final class Visitors {
     private Visitors() {
     }
 
+    /** Called as the game closes, while the world's still running (SceneCleanup), and again as the next one starts, by when it's empty. */
     public static void clear() {
-        for (Held h : new ArrayList<>(held.values())) release(h.e);
-        held.clear();
+        try {
+            for (Held h : new ArrayList<>(held.values())) release(h.e);
+        } finally {
+            held.clear();
+        }
     }
 
     /** Theirs to move now, and nobody else's: the timetable leaves them be. */
