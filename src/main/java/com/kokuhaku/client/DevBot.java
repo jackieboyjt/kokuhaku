@@ -65,7 +65,8 @@ import java.util.Random;
 public final class DevBot {
     private static final String PATH = System.getenv("KOKUHAKU_BOT");
     public static final boolean ON = PATH != null;
-    private static final boolean LATE = "1".equals(System.getenv("KOKUHAKU_BOT_LATE"));
+    /** KOKUHAKU_BOT_LATE=n: stay out in the evening till n minutes before curfew (1 means an hour). */
+    private static final int LATE = System.getenv("KOKUHAKU_BOT_LATE") == null ? 0 : Math.max(60, Integer.parseInt(System.getenv("KOKUHAKU_BOT_LATE").trim()));
     private static final int WARP = System.getenv("KOKUHAKU_TIMEWARP") != null ? Integer.parseInt(System.getenv("KOKUHAKU_TIMEWARP")) : 1;
     private static final double SPEED = 4.3;
     private static final String[] TOUR = {"station", "shops", "park", "beach", "hospital", "field", "gym", "center:Library"};
@@ -495,8 +496,8 @@ public final class DevBot {
         }
         boolean school = Schedule.isSchoolDay(d);
         int bedtime = Festival.on(s) ? 19 * 60 + 30 : school ? Schedule.AFTER_SCHOOL + 75 : Schedule.AFTER_SCHOOL + 15;
-        // KOKUHAKU_BOT_LATE=1: out until an hour before curfew, the way most people play the evenings.
-        if (LATE && !Festival.on(s)) bedtime = s.difficulty.curfew - 60;
+        // KOKUHAKU_BOT_LATE: out in the evening the way most people play them, home a while before curfew.
+        if (LATE > 0 && !Festival.on(s)) bedtime = s.difficulty.curfew - LATE;
         if (RunManager.devWard(sp) || m >= bedtime) {
             goHome(c, me, sp, s);
             return;
