@@ -253,7 +253,7 @@ public final class Memorials {
             t.append(Text.literal(who.name() + "\n").formatted(Formatting.BOLD).styled(st -> st.withColor(0x101010)));
             t.append(Text.literal("Class " + who.homeroom().label() + "\n").styled(st -> st.withColor(0x303030)));
             t.append(Text.literal("Not seen since the night of the " + ordinal(night) + ".\n\n").styled(st -> st.withColor(0x303030)));
-            t.append(Text.literal("If you've seen her, or seen anything at all, please call the police.").styled(st -> st.withColor(0x505050)));
+            t.append(Text.literal("If you've seen " + (who.female() ? "her" : "him") + ", or seen anything at all, please call the police.").styled(st -> st.withColor(0x505050)));
         } else {
             t.append(Text.literal("情報提供のお願い\n").formatted(Formatting.BOLD).styled(st -> st.withColor(0xB0141E)));
             t.append(Text.literal("DID YOU SEE ANYTHING?\n\n").formatted(Formatting.BOLD).styled(st -> st.withColor(0x101010)));

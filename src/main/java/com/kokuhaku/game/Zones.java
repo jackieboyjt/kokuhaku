@@ -717,7 +717,8 @@ final class Zones {
         v.echoUntil = 0;
         Kokuhaku.LOG.info("She let {} go", c.p().getGameProfile().getName());
         if (quietly || signs == null) return;
-        // The ringing in your ears, after.
+        // The dark at the edges lifts, and there's a ringing in your ears.
+        Fx.clear(c.p());
         Sfx.near(c.p(), com.kokuhaku.ModSounds.TINNITUS, 0.3f, 1f);
         murmur(c.p(), signs.gaveUp());
         Shadow.saw(c.s(), signs.shadow());
