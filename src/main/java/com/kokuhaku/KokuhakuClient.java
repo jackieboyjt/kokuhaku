@@ -122,6 +122,8 @@ public class KokuhakuClient implements ClientModInitializer {
         HudRenderCallback.EVENT.register(RunHud::render);
         HudRenderCallback.EVENT.register(DialogueScreen::renderLeaving);
         HudRenderCallback.EVENT.register(com.kokuhaku.client.PhoneBanner::render);
+        // Screen effects (game/Fx): its own packet, ticks and drawing, over everything else.
+        com.kokuhaku.client.fx.ScreenFx.init();
         ClientTickEvents.END_CLIENT_TICK.register(com.kokuhaku.client.PhotoAlbum::tick);
         ClientTickEvents.END_CLIENT_TICK.register(com.kokuhaku.client.Snowfall::tick);
         ClientTickEvents.END_CLIENT_TICK.register(com.kokuhaku.client.TrailScene::tick);

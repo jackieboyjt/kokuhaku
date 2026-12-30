@@ -26,6 +26,8 @@ public class GameRendererMixin {
         float[] turn = com.kokuhaku.client.BodyFeel.turn(client, tickDelta);
         if (turn[1] != 0f) matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(turn[1]));
         if (turn[0] != 0f) matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(turn[0]));
+        // A scare's shake, and your head turned for you.
+        com.kokuhaku.client.fx.ScreenFx.view(matrices, tickDelta);
     }
 
     @Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/WorldRenderer;drawEntityOutlinesFramebuffer()V", shift = At.Shift.AFTER))
@@ -33,5 +35,7 @@ public class GameRendererMixin {
         FilmLook.render(tickDelta);
         // Behind the menu, now and then, the picture breaks up for a second over her real wall.
         com.kokuhaku.client.HerWall.screen();
+        // A scare breaking the picture up, draining it or turning it negative.
+        com.kokuhaku.client.fx.ScreenFx.world(tickDelta);
     }
 }
