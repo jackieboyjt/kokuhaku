@@ -96,6 +96,49 @@ final class Turning {
         s.markDirty();
     }
 
+    /**
+     * Out on the field with everyone, as the head speaks: the colour goes out of the morning, something low starts
+     * under it, and what the head says comes a word at a time. Your eyes go to the podium. Then it all comes back.
+     */
+    static void assembled(ServerPlayerEntity p, RunState s, Vec3d podium) {
+        int g = firstDead(s);
+        String name = g < 0 ? "one of our second years" : Roster.get(g).name();
+        boolean she = g < 0 || Roster.get(g).female();
+        String found = switch (s.difficulty) {
+            case EASY, MEDIUM -> "\"" + name + " was found at home this morning. " + (she ? "She" : "He") + " died in the night.\"";
+            case HARD -> "\"" + name + " didn't come home last night. The police are looking for " + (she ? "her" : "him") + ".\"";
+            case IMPOSSIBLE -> "\"" + name + " won't be coming back to school.\"";
+        };
+        Fx.to(p).lookAt(podium, 50, Fx.Ease.SMOOTH)
+                .desaturate(0.6f, 520, 90).vignette(0.3f, 520)
+                .at(70).subtitle("\"I'm afraid I have some very sad news.\"", 100, 0xFFD8D4D6)
+                .at(180).subtitle(found, 150, 0xFFD8D4D6)
+                .at(345).subtitle("\"If anyone saw anything, or knows anything at all, you come to me. Or to the officer here.\"", 160, 0xFFD8D4D6)
+                .send();
+        Sfx.drone(p, "drone_dread", 0.35f, 100);
+        RunManager.later(520, () -> {
+            if (!p.isDisconnected()) Sfx.drone(p, null, 0f, 140);
+        });
+    }
+
+    /** Developer testing only (KOKUHAKU_STAGE=v2assembly): a first death last night, and the head's words where you stand. */
+    static void devAssembly(ServerPlayerEntity p, RunState s) {
+        if (firstDead(s) < 0) {
+            int victim = -1;
+            for (int g : Roster.active(Math.max(1, s.party.size()))) if (victim < 0 && g < Roster.GIRLS && !s.mystery().isYandere(g)) victim = g;
+            if (victim >= 0) {
+                s.dead.add(victim);
+                s.diedOn[victim] = Math.max(1, s.day - 1);
+                s.markDirty();
+            }
+        }
+        String line = assemblyLine(s);
+        RunManager.tell(p, "Special Assembly", line);
+        assembled(p, s, p.getEyePos().add(p.getRotationVec(1f).multiply(12)));
+        assemblyNote(s);
+        Kokuhaku.LOG.info("Assembly (dev): {}", line);
+    }
+
     /** A school day or two after the first body: candles by the front doors, and the year stays behind. */
     static boolean vigilDay(RunState s) {
         int first = firstNight(s);

@@ -484,6 +484,7 @@ public final class Years {
             if (Math.abs(p.getX() - PODIUM_X - 9) < 16 && Math.abs(p.getZ() - PODIUM_Z) < 20 && Math.abs(p.getY() - 22) < 4) {
                 RunManager.tell(p, special ? "Special Assembly" : "Monday Assembly", line);
                 heard = true;
+                if (special) Turning.assembled(p, s, new Vec3d(PODIUM_X, 23.6, PODIUM_Z));
             }
             // Late, and still on the way in: you can see it from the road.
             else if (special && p.squaredDistanceTo(PODIUM_X, 22, PODIUM_Z) < 160 * 160) Zones.murmur(p, "Out on the sports field, the whole school's standing in rows. Nobody's talking.");
