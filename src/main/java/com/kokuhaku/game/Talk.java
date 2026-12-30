@@ -51,6 +51,11 @@ public final class Talk {
         return open.containsKey(p.getUuid());
     }
 
+    /** Forgets whatever this player was being asked, when they aren't here to be told (they left mid-question). */
+    public static void forget(java.util.UUID id) {
+        open.remove(id);
+    }
+
     public static void say(ServerPlayerEntity p, String name, String line, Option... options) {
         say(p, name, line, -1, options);
     }

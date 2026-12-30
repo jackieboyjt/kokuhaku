@@ -2,10 +2,12 @@ package com.kokuhaku.game;
 
 import com.kokuhaku.Difficulty;
 import com.kokuhaku.Kokuhaku;
+import com.kokuhaku.ModSounds;
 import com.kokuhaku.entity.StudentEntity;
 import com.kokuhaku.game.Roster.Personality;
 import com.kokuhaku.game.Roster.Student;
 import com.kokuhaku.world.town.Town;
+import net.minecraft.block.BlockState;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvents;
@@ -36,6 +38,10 @@ import java.util.UUID;
  *
  * Once every few days at most, never on the first, and only ever at one of
  * your doors at a time: the others in a party don't hear a thing.
+ *
+ * And when it was her, it isn't always over when she goes. Your phone rings,
+ * and it isn't ringing right. Or there are three knocks again, later on, and
+ * they aren't at the door: they're on the glass of your window, upstairs.
  */
 final class Knock {
     private static final int FIRST_DAY = 2, DAYS_BETWEEN = 4, BEFORE_CURFEW = 20;
@@ -71,6 +77,9 @@ final class Knock {
     /** How long she stands on your step, not knocking, when she's decided not to go. */
     private static final int STANDS_THERE = 45 * 75;
 
+    /** Developer testing only: it's her at the door, and afterwards both the phone and the window. */
+    static boolean devHer;
+
     /** Whoever's at your door right now, by player. Never saved: a Continue starts with nobody knocking. */
     private static final Map<UUID, Visit> calling = new HashMap<>();
 
@@ -102,6 +111,9 @@ final class Knock {
             if (living.stream().anyMatch(p -> p.getUuid().equals(call.getKey()))) return false;
             Visit v = call.getValue();
             if (v.e != null && Visitors.holds(v.e)) walkOff(v.e);
+            // Nor are they left in the middle of it, should they come back: not busy, and not still being asked.
+            RunManager.setBusy(call.getKey(), false);
+            Talk.forget(call.getKey());
             return true;
         });
         // A visit nobody's answering any more (the night came, or something else took over) is over.
@@ -140,7 +152,7 @@ final class Knock {
         for (int g : girls) if (Visitors.find(p.server, g) != null) about.add(g);
         if (!about.isEmpty()) girls = about;
         String forced = System.getenv("KOKUHAKU_VISITOR");
-        if (her >= 0 && "her".equals(forced)) return her;
+        if (her >= 0 && (devHer || "her".equals(forced))) return her;
         if ("other".equals(forced) && !girls.isEmpty()) return girls.get(RANDOM.nextInt(girls.size()));
         // After the fireworks she's happy, for now, and leaves you be.
         if (her >= 0 && !Festival.safeTonight(s) && (girls.isEmpty() || RANDOM.nextInt(HER_ONE_IN) == 0)) return her;
@@ -169,7 +181,7 @@ final class Knock {
         calling.put(p.getUuid(), voice);
         // Nobody to see: only the knocking, and a voice.
         Vec3d at = door == null ? p.getPos() : Vec3d.ofCenter(door);
-        for (int i = 0; i < 3; i++) RunManager.later(i * 6, () -> RunManager.soundFor(p, SoundEvents.BLOCK_WOOD_HIT, at, 1f, 0.7f));
+        Sfx.at(p, ModSounds.KNOCK_THREE, at, 1f, isHer(s, Roster.get(girl)) ? 0.92f : 1f);
         RunManager.later(32, () -> {
             if (calling.get(p.getUuid()) == voice) ask(p, s, Roster.get(girl));
         });
@@ -236,6 +248,86 @@ final class Knock {
             e.setWalkTalking(false);
             if (e.isWet()) e.setDoing(StudentEntity.HUGGING);
         });
+    }
+
+    // ------------------------------------------------------------ afterwards
+
+    /** How long after she's gone the phone goes, and then the window, in ticks. */
+    private static final int PHONE_AFTER = 20 * 25, WINDOW_AFTER = 20 * 70, WINDOW_REACH = 6;
+
+    /**
+     * When it was her at the door, she isn't finished. Some nights your phone rings, wrong, with nobody on it.
+     * Some nights there are three knocks again, a while later, on the glass of your window upstairs.
+     * More often as the month goes on, and on the harder difficulties.
+     */
+    private static void afterwards(ServerPlayerEntity p, Visit v) {
+        RunState s = RunManager.state(p.server);
+        if (s.status != RunState.Status.PLAYING || !s.mystery().isYandere(v.girl)) return;
+        String forced = devHer ? "both" : System.getenv("KOKUHAKU_KNOCK_AFTER");
+        boolean phone = "phone".equals(forced) || "both".equals(forced) || forced == null && RANDOM.nextFloat() < Dread.chance(s, 0.25f, 0.4f, 0.55f, 0.7f);
+        boolean window = "window".equals(forced) || "both".equals(forced) || forced == null && RANDOM.nextFloat() < Dread.chance(s, 0.1f, 0.2f, 0.35f, 0.45f);
+        if (phone) Dread.later(p, PHONE_AFTER, () -> {
+            if (stillIn(p, s)) phone(p);
+        });
+        if (window) Dread.later(p, phone ? WINDOW_AFTER : PHONE_AFTER + 20 * 20, () -> {
+            if (stillIn(p, s)) window(p, s);
+        });
+    }
+
+    /** At home, and nothing else going on: anything else and the moment's gone. */
+    private static boolean stillIn(ServerPlayerEntity p, RunState s) {
+        Town.Home room = Radio.homeOf(p);
+        return s.status == RunState.Status.PLAYING && room != null && RunManager.inHouse(p, room) && !RunManager.inScene(p)
+                && !Talk.waiting(p) && !calling.containsKey(p.getUuid()) && !Chase.active(p) && !Overnight.active(p);
+    }
+
+    /** The phone in your pocket, ringing the way no phone rings. Nobody's there. */
+    static void phone(ServerPlayerEntity p) {
+        Kokuhaku.LOG.info("Knock: the phone rings wrong for {}", p.getGameProfile().getName());
+        Sfx.near(p, ModSounds.PHONE_RING_WRONG, 0.75f, 1f);
+        Fx.to(p).hold(30).vignette(0.4f, 140).hold(120).sound(ModSounds.STATIC_BURST, 0.5f, 0.8f).send();
+        Dread.later(p, 150, () -> RunManager.tell(p, "", "When you look, there's no missed call. There's nothing on the screen at all."));
+    }
+
+    /** Three knocks on glass, from your room upstairs. Your room is not on the ground floor. */
+    static void window(ServerPlayerEntity p, RunState s) {
+        Town.Home room = Radio.homeOf(p);
+        if (room == null) return;
+        Vec3d glass = windowOf(p.getServerWorld(), room);
+        Kokuhaku.LOG.info("Knock: three on the window upstairs for {}{}", p.getGameProfile().getName(), glass == null ? " (no glass found, by the bed)" : "");
+        Vec3d at = glass != null ? glass : RunManager.bedsideOf(p, room).add(0, 1.4, 0);
+        Sfx.at(p, ModSounds.KNOCK_THREE, at, 1f, 1.3f);
+        for (int i = 0; i < 3; i++) RunManager.later(i * 7, () -> Sfx.at(p, SoundEvents.BLOCK_GLASS_HIT, at, 0.8f, 0.7f));
+        Fx.to(p).hold(4).sound(ModSounds.HEARTBEAT_SLOW, 0.7f, 1f).vignette(0.45f, 120).send();
+        boolean below = p.getY() < room.a().getY() - 1.5;
+        RunManager.tell(p, "", below ? "Three knocks. Not at the door. Upstairs, on the glass of your window." : "Three knocks, on the glass of your window. Your room is not on the ground floor.");
+        RunManager.hush(p, 60);
+    }
+
+    /** A pane of glass in your bedroom's walls, if there is one: where someone outside would have to be. */
+    private static Vec3d windowOf(ServerWorld world, Town.Home room) {
+        BlockPos bed = room.bedHead();
+        Vec3d best = null;
+        double bestD = Double.MAX_VALUE;
+        for (BlockPos at : BlockPos.iterateOutwards(bed.up(), WINDOW_REACH, 2, WINDOW_REACH)) {
+            BlockState state = world.getBlockState(at);
+            if (!(state.getBlock() instanceof net.minecraft.block.PaneBlock || state.getBlock() instanceof net.minecraft.block.AbstractGlassBlock)) continue;
+            if (!world.isSkyVisible(at) && !opensOut(world, at)) continue;
+            double d = at.getSquaredDistance(bed);
+            if (d < bestD) {
+                bestD = d;
+                best = Vec3d.ofCenter(at);
+            }
+        }
+        return best;
+    }
+
+    /** Glass with the open air on one side of it: a window, not a cabinet. */
+    private static boolean opensOut(ServerWorld world, BlockPos at) {
+        for (net.minecraft.util.math.Direction way : net.minecraft.util.math.Direction.Type.HORIZONTAL) {
+            if (world.isSkyVisible(at.offset(way)) && world.getBlockState(at.offset(way)).isAir()) return true;
+        }
+        return false;
     }
 
     /** Away down the street, back the way she came. */
@@ -537,6 +629,7 @@ final class Knock {
         Visit v = calling.remove(p.getUuid());
         RunManager.setBusy(p, false);
         RunManager.hush(p, 0);
+        if (v != null && !Overnight.wrongAnswerInside(p)) afterwards(p, v);
         if (Overnight.wrongAnswerInside(p) || v == null || v.e == null) return;
         if (!v.lingers) {
             walkOff(v.e);
