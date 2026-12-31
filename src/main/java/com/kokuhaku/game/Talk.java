@@ -86,6 +86,12 @@ public final class Talk {
         ServerPlayNetworking.send(p, Net.DIALOGUE, buf);
     }
 
+    /** Takes down this one question if it's still up unanswered; anything asked since is left alone. */
+    public static void closeIf(ServerPlayerEntity p, Option asked) {
+        List<Option> now = open.get(p.getUuid());
+        if (asked != null && now != null && now.stream().anyMatch(o -> o == asked)) close(p);
+    }
+
     /** Gone from the game: nothing is waiting on an answer from them any more. Nothing is sent, as there's nobody to send it to. */
     public static void forget(ServerPlayerEntity p) {
         open.remove(p.getUuid());

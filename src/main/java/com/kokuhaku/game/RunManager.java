@@ -87,6 +87,8 @@ public final class RunManager {
     private static final Set<UUID> gone = new HashSet<>();
     /** Someone's at the door for you. */
     private static final Set<UUID> calledDown = new HashSet<>();
+    /** The "Are you coming or not?" each of them was asked, so only that is taken down when whoever's calling goes. */
+    private static final Map<UUID, Talk.Option> calledWith = new HashMap<>();
     private static final Map<BlockPos, BlockPos> frontDoors = new HashMap<>();
     /** Friends called back: they can't be touched, and they can't touch much. */
     private static final Set<UUID> ghosts = new HashSet<>();
@@ -212,6 +214,7 @@ public final class RunManager {
         spectators.clear();
         profiles.clear();
         calledDown.clear();
+        calledWith.clear();
         MorningCall.clear();
         Visitors.clear();
         Overnight.clear();
@@ -1244,12 +1247,15 @@ public final class RunManager {
         // She stayed the night and is already out there; or someone comes up the path and knocks.
         if (Overnight.morning(p, s, door)) return;
         if (MorningCall.begin(p, s, door)) return;
-        Talk.say(p, "From downstairs", "\"" + p.getGameProfile().getName() + "! Are you coming or not? I'm at the front door. We're going to be late!\"", Talk.leave("Coming!"));
+        Talk.Option coming = Talk.leave("Coming!");
+        calledWith.put(p.getUuid(), coming);
+        Talk.say(p, "From downstairs", "\"" + p.getGameProfile().getName() + "! Are you coming or not? I'm at the front door. We're going to be late!\"", coming);
     }
 
     /** You've come out to whoever was waiting for you at the door. */
     static void answeredDoor(ServerPlayerEntity p) {
         calledDown.remove(p.getUuid());
+        calledWith.remove(p.getUuid());
     }
 
     /** They only wait so long. */
@@ -1259,11 +1265,13 @@ public final class RunManager {
             BlockPos door = frontDoor(p.getServerWorld(), homeOf(s, p));
             if (door != null && p.getPos().squaredDistanceTo(Vec3d.ofBottomCenter(door)) < AT_THE_DOOR * AT_THE_DOOR && !inScene(p) && !p.hasVehicle()) {
                 calledDown.remove(p.getUuid());
+                calledWith.remove(p.getUuid());
                 WalkScene.start(p, s, town);
             } else if (s.minute >= GIVE_UP_WAITING) {
                 calledDown.remove(p.getUuid());
-                // Their "Are you coming or not?" goes with them, if it's still up unanswered.
-                if (Talk.waiting(p) && !inScene(p)) Talk.close(p);
+                // Their "Are you coming or not?" goes with them, if it's still up unanswered. Nothing else that's been asked since.
+                Talk.Option asked = calledWith.remove(p.getUuid());
+                if (!inScene(p)) Talk.closeIf(p, asked);
                 announce(p, "", "Nobody's at the door any more. You'll have to walk in on your own.", 0);
             }
         }

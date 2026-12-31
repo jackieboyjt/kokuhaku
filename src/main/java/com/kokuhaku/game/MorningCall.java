@@ -47,6 +47,8 @@ final class MorningCall {
         Vec3d step, hall;
         int day, wait, beat, round, turning = -1;
         boolean opened, guest;
+        /** Their "Are you coming or not?", while it's up: it goes when they do. */
+        Talk.Option asked;
     }
 
     private static final Map<UUID, Call> calls = new HashMap<>();
@@ -65,7 +67,7 @@ final class MorningCall {
 
     /** They come up the path while you're still upstairs, and the knocking starts. False if there's nobody to come. */
     static boolean begin(ServerPlayerEntity p, RunState s, BlockPos door) {
-        List<StudentEntity> people = WalkScene.whoWalks(p, s);
+        List<StudentEntity> people = System.getenv("KOKUHAKU_NOCALLER") != null ? List.of() : WalkScene.whoWalks(p, s);
         if (people.isEmpty() || door == null || s.minute >= RunManager.GIVE_UP_WAITING) return false;
         Call was = calls.get(p.getUuid());
         if (was != null) end(was, false);
@@ -190,7 +192,8 @@ final class MorningCall {
                 e.setDoing(StudentEntity.NOTHING);
                 Visitors.lookAt(e, Vec3d.ofCenter(c.door).add(0, 6, 0));
                 speak(e, 50);
-                Talk.say(c.player, "From the front door", "\"" + c.player.getGameProfile().getName() + "! Are you coming or not? I'm at the front door. We're going to be late!\"", e.getId(), Talk.leave("Coming!"));
+                c.asked = Talk.leave("Coming!");
+                Talk.say(c.player, "From the front door", "\"" + c.player.getGameProfile().getName() + "! Are you coming or not? I'm at the front door. We're going to be late!\"", e.getId(), c.asked);
                 c.wait = 90;
             }
             case SHOUT -> {
@@ -267,6 +270,8 @@ final class MorningCall {
     /** Off down the street, or simply back to their day if there's nobody to see. */
     private static void end(Call c, boolean walkOff) {
         calls.remove(c.player.getUuid());
+        // Whoever was calling up has gone: so has the question, if it's still up unanswered.
+        if (!RunManager.inScene(c.player)) Talk.closeIf(c.player, c.asked);
         for (StudentEntity e : new StudentEntity[]{c.caller, c.other}) {
             if (e == null || !Visitors.holds(e)) continue;
             if (!walkOff) {
