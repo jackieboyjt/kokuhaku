@@ -407,6 +407,7 @@ final class Outage {
             return;
         }
         if (her.body == null || her.body.isRemoved()) {
+            Kokuhaku.LOG.info("Outage: she's gone from the yard ({})", her.body == null ? "no body" : her.body.getRemovalReason());
             her = null;
             return;
         }

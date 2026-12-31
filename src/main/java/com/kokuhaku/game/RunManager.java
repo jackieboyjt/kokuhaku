@@ -1374,6 +1374,7 @@ public final class RunManager {
         Storm.tick(s, living(server), !transitioning, ticks);
         SetPieces.tick(s, living(server), !transitioning, ticks);
         devAutoTalk(server);
+        DevProbe.tick(s, living(server), ticks);
         if (ticks % 10 == 0) {
             watchExits(server, s);
             watchFrontDoors(server, s);
@@ -1500,6 +1501,7 @@ public final class RunManager {
         Body.minute(s, living(server));
         Clothes.minute(server, s);
         Keepsakes.minute(server, s, living(server));
+        DevProbe.minute(s, living(server));
         Recap.minute(s, town);
         if (!transitioning && lessonPending.isEmpty() && !living(server).isEmpty() && !WalkScene.active(living(server).get(0))) {
             Scenarios.tick(living(server).get(0), s);
@@ -2866,6 +2868,11 @@ public final class RunManager {
 
     /** You stepped out in front of it. On the easier difficulties you get up again. */
     private static void runOver(ServerPlayerEntity p, Vec3d car, String what) {
+        // Developer testing only: KOKUHAKU_NOTRAFFIC=1, the test bot isn't put in hospital by every road it crosses.
+        if (System.getenv("KOKUHAKU_NOTRAFFIC") != null) {
+            Kokuhaku.LOG.info("Run over by a {} (ignored: KOKUHAKU_NOTRAFFIC)", what);
+            return;
+        }
         RunState s = state(p.server);
         UUID id = p.getUuid();
         if (transitioning || busy.contains(id) || s.status != RunState.Status.PLAYING || p.hasVehicle() || gone.contains(id)) return;

@@ -442,6 +442,7 @@ final class DayDread {
 
     private static void devTry(ServerPlayerEntity p, RunState s, String stage, int tries) {
         if (p.isRemoved() || tries > 60) return;
+        if (DevProbe.SEATED && (stage.equals("v2head") || stage.equals("v2headfar")) && !DevProbe.nearSeated(p)) Kokuhaku.LOG.info("DayDread dev: nobody seated to stand by");
         boolean done = switch (stage) {
             case "v2head" -> head(p, false);
             case "v2headfar" -> head(p, true);

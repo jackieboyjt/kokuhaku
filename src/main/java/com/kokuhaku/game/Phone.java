@@ -148,6 +148,8 @@ public final class Phone {
     private static final int CALLS_FROM = 7, VOICE_FROM = 10, LOCATION_FROM = 13, HEART_FROM = 15, YOURS_FROM = 22;
     /** By difficulty: the day she starts letting things slip, and how many she lets slip all month. */
     private static final int[] CLUES_FROM = {5, 8, 15, 20}, MOST_SLIPS = {3, 2, 1, 1};
+    /** Developer testing only: KOKUHAKU_CALLFORCE=1, her evening call comes every evening it can. */
+    private static final boolean DEV_CALL = "1".equals(System.getenv("KOKUHAKU_CALLFORCE"));
     private static final int CALL_TEXT = LATE_TEXT + 25, VOICE_TEXT = AFTER_TEXT + 80, LOCATION_TEXT = Schedule.EVENING + 20;
     /** Rings before it gives up, and ticks between them. */
     private static final int RINGS = 6, RING_EVERY = 50, WRONG_RING_TICKS = 160;
@@ -757,7 +759,8 @@ public final class Phone {
         // Not over a scene, or a choice that's waiting on you: the ring would land on top of it.
         boolean busy = false;
         for (ServerPlayerEntity q : living) busy |= RunManager.inScene(q) || Talk.waiting(q);
-        if (s.minute == CALL_TEXT && stranger && s.day >= CALLS_FROM && !busy && RANDOM.nextInt(4) == 0) call(server, s, living, true);
+        if (s.minute == CALL_TEXT && stranger && s.day >= CALLS_FROM && busy) Kokuhaku.LOG.info("Her call doesn't come: someone's in a scene or has a question up");
+        if (s.minute == CALL_TEXT && stranger && s.day >= CALLS_FROM && !busy && (DEV_CALL || RANDOM.nextInt(4) == 0)) call(server, s, living, true);
         if (s.minute == VOICE_TEXT && stranger && s.day >= VOICE_FROM && RANDOM.nextInt(4) == 0) voice(server, s);
         if (s.minute == LOCATION_TEXT && stranger && s.day >= LOCATION_FROM && RANDOM.nextInt(4) == 0) location(server, s, p, town);
         if (s.minute == Festival.INVITE_TEXT && s.day == Festival.DAY - 1) classChat(server, s, "festival tomorrow!! everyone's getting the 9am train from chinetsu station, come", null);

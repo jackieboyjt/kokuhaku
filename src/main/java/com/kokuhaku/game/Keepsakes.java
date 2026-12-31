@@ -101,7 +101,14 @@ final class Keepsakes {
         return s.devoted || Living.active(s) || Kept.on(s) || Festival.on(s) || s.day > Schedule.DAYS || RunManager.scenePlaying();
     }
 
-    private static boolean free(ServerPlayerEntity p) {
+    /** Developer testing only (DevProbe): the charm in your bag, if you're free for it. */
+    static boolean devTry(ServerPlayerEntity p, RunState s) {
+        if (!free(p)) return false;
+        charm(p, s);
+        return true;
+    }
+
+    static boolean free(ServerPlayerEntity p) {
         return !RunManager.inScene(p) && !Talk.waiting(p) && !LunchScene.active(p) && !Overnight.active(p) && !Knock.atTheDoor(p) && !WalkScene.active(p) && !RunManager.isGhost(p)
                 // Nor in the middle of her other scares, the ones you're left free to move about in.
                 && !InTheHouse.active(p) && !WindowFace.watching(p) && !Outage.hunting(p) && !Chase.active(p) && !NightTrail.active(p);

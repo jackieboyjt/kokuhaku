@@ -83,6 +83,7 @@ final class InTheHouse {
 
     /** Developer testing only: how it ends ("hall" or "empty"), set by a dev stage. */
     static String devEnding;
+    private static final boolean DEV_GO = "1".equals(System.getenv("KOKUHAKU_HOUSEGO"));
 
     private static String forced() {
         return devEnding != null ? devEnding : System.getenv("KOKUHAKU_HOUSE");
@@ -257,6 +258,12 @@ final class InTheHouse {
             // You never went to look. It's quiet again. You'll never know.
             end(sc);
             return;
+        }
+        // Developer testing only: KOKUHAKU_HOUSEGO=1 goes to look, where the steps stopped, a while after the door.
+        if (DEV_GO && sc.waited == 60) {
+            Vec3d to = sc.door != null ? Vec3d.ofBottomCenter(sc.door) : sc.stopped;
+            p.teleport(p.getServerWorld(), to.x, to.y, to.z, p.getYaw(), 0f);
+            Kokuhaku.LOG.info("In the house (dev): went to look, at {}", BlockPos.ofFloored(to).toShortString());
         }
         if (!looked(sc)) return;
         boolean hall = "hall".equals(forced()) || !"empty".equals(forced()) && RANDOM.nextFloat() < Dread.chance(s, 0f, 0.12f, 0.25f, 0.4f);
