@@ -313,23 +313,31 @@ final class Knock {
         BlockPos bed = room.bedHead();
         Vec3d best = null;
         double bestD = Double.MAX_VALUE;
+        boolean debug = "1".equals(System.getenv("KOKUHAKU_WINDOWDEBUG"));
+        java.util.Map<String, Integer> seen = new java.util.TreeMap<>();
         for (BlockPos at : BlockPos.iterateOutwards(bed.up(), WINDOW_REACH, 2, WINDOW_REACH)) {
             BlockState state = world.getBlockState(at);
+            if (debug && !state.isAir() && !state.isOpaqueFullCube(world, at)) seen.merge(net.minecraft.registry.Registries.BLOCK.getId(state.getBlock()) + " (" + state.getBlock().getClass().getSimpleName() + ")", 1, Integer::sum);
             if (!(state.getBlock() instanceof net.minecraft.block.PaneBlock || state.getBlock() instanceof net.minecraft.block.AbstractGlassBlock)) continue;
-            if (!world.isSkyVisible(at) && !opensOut(world, at)) continue;
+            if (!world.isSkyVisible(at) && !opensOut(world, room, at)) {
+                if (debug) seen.merge("REJECTED glass: no open sky beside it", 1, Integer::sum);
+                continue;
+            }
             double d = at.getSquaredDistance(bed);
             if (d < bestD) {
                 bestD = d;
                 best = Vec3d.ofCenter(at);
             }
         }
+        if (debug) Kokuhaku.LOG.info("Knock window search round the bed at {} (reach {}): found {}; non-solid blocks: {}", bed.toShortString(), WINDOW_REACH, best, seen);
         return best;
     }
 
     /** Glass with the open air on one side of it: a window, not a cabinet. */
-    private static boolean opensOut(ServerWorld world, BlockPos at) {
+    private static boolean opensOut(ServerWorld world, Town.Home room, BlockPos at) {
         for (net.minecraft.util.math.Direction way : net.minecraft.util.math.Direction.Type.HORIZONTAL) {
-            if (world.isSkyVisible(at.offset(way)) && world.getBlockState(at.offset(way)).isAir()) return true;
+            // Under the shutters and window boxes the town hangs over its windows, the sky's a step further out.
+            if (world.getBlockState(at.offset(way)).isAir() && WindowFace.outdoors(world, room, at.offset(way), way)) return true;
         }
         return false;
     }

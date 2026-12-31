@@ -1232,6 +1232,7 @@ public final class RunManager {
             }
             Kokuhaku.LOG.info("{} front doors for {} homes", doorOwners.size(), town.homes.size());
             Interior.prepare(world, town.homes, doorOwners.keySet());
+            WindowFace.survey(world, town.homes);
         }
         return doorOwners;
     }

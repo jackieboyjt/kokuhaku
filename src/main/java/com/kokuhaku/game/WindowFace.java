@@ -140,6 +140,14 @@ final class WindowFace {
         nights.add(p.getUuid() + ":" + s.day);
         SetPieces.markCount(p, s, "window");
         Kokuhaku.LOG.info("The face at the window: behind {} for {}", spot.glass().toShortString(), p.getGameProfile().getName());
+        // Developer testing only: KOKUHAKU_WINDOWLOOK=1, a while later you turn round to the window, the way a person would.
+        if (System.getenv("KOKUHAKU_WINDOWLOOK") != null) {
+            Vec3d glassAt = Vec3d.ofCenter(spot.glass());
+            RunManager.later(100, () -> {
+                Vec3d d = glassAt.subtract(p.getEyePos());
+                p.teleport(p.getServerWorld(), p.getX(), p.getY(), p.getZ(), (float) (Math.toDegrees(Math.atan2(d.z, d.x)) - 90), (float) -Math.toDegrees(Math.atan2(d.y, d.horizontalLength())));
+            });
+        }
         return true;
     }
 
@@ -174,6 +182,9 @@ final class WindowFace {
     }
 
     /** A pane of glass in this house, in sight, off to one side of where you're looking, with room outside it for her. */
+    /** Developer testing only: KOKUHAKU_WINDOWDEBUG=1 logs why each pane in reach was or wasn't a place for her. */
+    private static final boolean DEBUG = "1".equals(System.getenv("KOKUHAKU_WINDOWDEBUG"));
+
     private static Spot findSpot(ServerPlayerEntity p, Town.Home home, double eyeHeight, double furthest) {
         ServerWorld world = p.getServerWorld();
         Vec3d eye = p.getEyePos(), look = p.getRotationVec(1f);
@@ -182,23 +193,50 @@ final class WindowFace {
         List<Spot> good = new ArrayList<>();
         Spot best = null;
         double bestSide = 2;
+        java.util.Map<String, Integer> why = DEBUG ? new java.util.TreeMap<>() : null;
         for (BlockPos g : BlockPos.iterate(feet.add(-r, -1, -r), feet.add(r, 3, r))) {
+            if (DEBUG) {
+                var st = world.getBlockState(g);
+                if (!st.isAir() && !st.isOpaqueFullCube(world, g)) why.merge("block " + Registries.BLOCK.getId(st.getBlock()).getPath(), 1, Integer::sum);
+            }
             if (!glass(world.getBlockState(g))) continue;
             Vec3d centre = Vec3d.ofCenter(g);
             double d = centre.distanceTo(eye);
-            if (d < NEAREST || d > furthest) continue;
+            if (d < NEAREST || d > furthest) {
+                if (DEBUG) why.merge("glass: too near or far", 1, Integer::sum);
+                continue;
+            }
             Vec3d toGlass = centre.subtract(eye).normalize();
             double side = toGlass.dotProduct(look);
-            if (side > OFF_TO_THE_SIDE) continue;
+            if (side > OFF_TO_THE_SIDE) {
+                if (DEBUG) why.merge("glass: straight ahead", 1, Integer::sum);
+                continue;
+            }
             for (Direction out : Direction.Type.HORIZONTAL) {
                 BlockPos outside = g.offset(out), inside = g.offset(out.getOpposite());
-                if (!open(world, outside) || !open(world, inside)) continue;
-                if (!world.isSkyVisible(outside) || world.isSkyVisible(inside)) continue;
-                if (!Interior.contains(home, Vec3d.ofCenter(inside))) continue;
+                if (!open(world, outside) || !open(world, inside)) {
+                    if (DEBUG) why.merge("side: not open both sides", 1, Integer::sum);
+                    continue;
+                }
+                if (!outdoors(world, home, outside, out) || world.isSkyVisible(inside)) {
+                    if (DEBUG) why.merge(!world.isSkyVisible(outside) ? "side: no sky above outside (" + overhead(world, outside) + ")" : "side: sky above inside", 1, Integer::sum);
+                    continue;
+                }
+                if (!Interior.contains(home, Vec3d.ofCenter(inside))) {
+                    if (DEBUG) why.merge("side: inside not in the Interior", 1, Integer::sum);
+                    continue;
+                }
                 Vec3d at = new Vec3d(centre.x + out.getOffsetX() * BEHIND_GLASS, g.getY() + 0.5 - eyeHeight + 0.05, centre.z + out.getOffsetZ() * BEHIND_GLASS);
                 BlockPos foot = BlockPos.ofFloored(at.x, at.y + 0.05, at.z);
-                if (!open(world, foot) || !open(world, foot.up())) continue;
-                if (!sees(p, centre, g)) continue;
+                if (!open(world, foot) || !open(world, foot.up())) {
+                    if (DEBUG) why.merge("side: no room for her outside", 1, Integer::sum);
+                    continue;
+                }
+                if (!sees(p, centre, g)) {
+                    if (DEBUG) why.merge("side: can't see the pane", 1, Integer::sum);
+                    continue;
+                }
+                if (DEBUG) why.merge("GOOD", 1, Integer::sum);
                 Spot spot = new Spot(g.toImmutable(), at);
                 good.add(spot);
                 // Best of all a quarter turn away: far enough that you haven't seen her, near enough that you will.
@@ -210,8 +248,57 @@ final class WindowFace {
                 break;
             }
         }
+        if (DEBUG) com.kokuhaku.Kokuhaku.LOG.info("Window search from {} (look {}, reach {}): {}", feet.toShortString(), String.format("%.2f,%.2f,%.2f", look.x, look.y, look.z), r, why);
         if (good.isEmpty()) return null;
         return SetPieces.RANDOM.nextInt(3) == 0 ? good.get(SetPieces.RANDOM.nextInt(good.size())) : best;
+    }
+
+    /**
+     * Out in the open, on the far side of a window: not one of the home's own cells, and the sky above it or a step or
+     * two further out. The town hangs shutters, awnings and window boxes over its windows, so the sky straight above the
+     * glass is usually behind a trapdoor or a flower.
+     */
+    static boolean outdoors(ServerWorld world, Town.Home home, BlockPos outside, Direction out) {
+        if (Interior.cells(home).contains(outside)) return false;
+        for (int step = 0; step <= 2; step++) if (world.isSkyVisible(outside.offset(out, step))) return true;
+        return false;
+    }
+
+    /** Developer testing only (KOKUHAKU_WINDOWDEBUG): of the town's homes, how many have a window she could stand behind, by the old rule and this one. */
+    static void survey(ServerWorld world, List<Town.Home> homes) {
+        if (!DEBUG) return;
+        int none = 0, oldOk = 0, newOk = 0;
+        for (Town.Home home : homes) {
+            Set<BlockPos> cells = Interior.cells(home);
+            if (cells.isEmpty()) {
+                none++;
+                continue;
+            }
+            boolean anyOld = false, anyNew = false;
+            Set<BlockPos> seen = new java.util.HashSet<>();
+            for (BlockPos c : cells) {
+                for (Direction d : Direction.Type.HORIZONTAL) {
+                    BlockPos g = c.offset(d);
+                    if (!seen.add(g) || !glass(world.getBlockState(g))) continue;
+                    BlockPos outside = g.offset(d);
+                    if (!open(world, outside)) continue;
+                    anyOld |= world.isSkyVisible(outside);
+                    anyNew |= outdoors(world, home, outside, d);
+                }
+            }
+            if (anyOld) oldOk++;
+            if (anyNew) newOk++;
+        }
+        com.kokuhaku.Kokuhaku.LOG.info("Window survey: {} homes, {} without worked-out rooms; a window with open air outside: {} by the sky-straight-above rule, {} by the new one", homes.size(), none, oldOk, newOk);
+    }
+
+    /** Developer testing only: what's over this spot, and how far up. */
+    private static String overhead(ServerWorld world, BlockPos from) {
+        for (int up = 1; up < 40; up++) {
+            BlockState st = world.getBlockState(from.up(up));
+            if (!st.isAir()) return Registries.BLOCK.getId(st.getBlock()).getPath() + " +" + up;
+        }
+        return "nothing in 40";
     }
 
     private static boolean glass(BlockState state) {
